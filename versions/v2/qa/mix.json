@@ -1,0 +1,261 @@
+{
+  "sample_rate": 48000,
+  "channels": 2,
+  "frames": 1440000,
+  "duration_s": 30.0,
+  "bits": 16,
+  "levels": {
+    "score_source": {
+      "rms_dbfs": -22.876,
+      "peak_lr_dbfs": [
+        -4.977,
+        -4.872
+      ]
+    },
+    "effects_source": {
+      "rms_dbfs": -24.314,
+      "peak_lr_dbfs": [
+        -5.015,
+        -5.0
+      ]
+    },
+    "score_after_eq": {
+      "rms_dbfs": -27.584,
+      "peak_lr_dbfs": [
+        -11.039,
+        -10.454
+      ]
+    },
+    "effects_balanced": {
+      "rms_dbfs": -23.942,
+      "peak_lr_dbfs": [
+        -5.267,
+        -5.253
+      ]
+    },
+    "master": {
+      "rms_dbfs": -20.634,
+      "peak_lr_dbfs": [
+        -3.251,
+        -2.151
+      ]
+    }
+  },
+  "gain_db": 1.728,
+  "master_4x_peak_dbfs": -2.15,
+  "clipped_samples": 0,
+  "sha256": {
+    "foley.wav": "94df7b347329fc335a74d44d5477082001bc804a4aac676a1a564580c2e681b9",
+    "score.wav": "ade8e520fe71220089113a5b6213091143297a5d870ea16149a8820892c6080e",
+    "mix.wav": "0fe49da6f8a155561c4c8c6800ec6f521dddbde255b2bfdb275af70b62422783"
+  },
+  "cue_rms_dbfs": [
+    {
+      "start_s": 0,
+      "end_s": 3,
+      "score_source": -28.621,
+      "effects_source": -35.442,
+      "score_after_eq": -29.794,
+      "effects_balanced": -33.846,
+      "master": -26.606
+    },
+    {
+      "start_s": 3,
+      "end_s": 5.5,
+      "score_source": -25.824,
+      "effects_source": -27.007,
+      "score_after_eq": -28.556,
+      "effects_balanced": -26.722,
+      "master": -22.791
+    },
+    {
+      "start_s": 5.5,
+      "end_s": 7.47,
+      "score_source": -27.974,
+      "effects_source": -27.593,
+      "score_after_eq": -29.683,
+      "effects_balanced": -27.014,
+      "master": -23.418
+    },
+    {
+      "start_s": 7.47,
+      "end_s": 8.23,
+      "score_source": -27.512,
+      "effects_source": -23.263,
+      "score_after_eq": -29.362,
+      "effects_balanced": -22.925,
+      "master": -20.269
+    },
+    {
+      "start_s": 8.23,
+      "end_s": 9.48,
+      "score_source": -24.806,
+      "effects_source": -27.552,
+      "score_after_eq": -26.714,
+      "effects_balanced": -27.433,
+      "master": -22.256
+    },
+    {
+      "start_s": 9.48,
+      "end_s": 10.17,
+      "score_source": -24.987,
+      "effects_source": -23.104,
+      "score_after_eq": -28.669,
+      "effects_balanced": -22.69,
+      "master": -20.003
+    },
+    {
+      "start_s": 10.17,
+      "end_s": 11.38,
+      "score_source": -22.062,
+      "effects_source": -23.654,
+      "score_after_eq": -27.329,
+      "effects_balanced": -23.013,
+      "master": -19.951
+    },
+    {
+      "start_s": 11.38,
+      "end_s": 12.38,
+      "score_source": -20.116,
+      "effects_source": -23.318,
+      "score_after_eq": -25.511,
+      "effects_balanced": -22.457,
+      "master": -18.917
+    },
+    {
+      "start_s": 12.38,
+      "end_s": 13.37,
+      "score_source": -21.083,
+      "effects_source": -25.327,
+      "score_after_eq": -26.083,
+      "effects_balanced": -24.245,
+      "master": -20.304
+    },
+    {
+      "start_s": 13.37,
+      "end_s": 15.3,
+      "score_source": -23.845,
+      "effects_source": -22.57,
+      "score_after_eq": -25.323,
+      "effects_balanced": -22.736,
+      "master": -19.124
+    },
+    {
+      "start_s": 15.3,
+      "end_s": 16.1,
+      "score_source": -23.485,
+      "effects_source": -19.25,
+      "score_after_eq": -26.656,
+      "effects_balanced": -20.163,
+      "master": -17.509
+    },
+    {
+      "start_s": 16.1,
+      "end_s": 17.59,
+      "score_source": -19.651,
+      "effects_source": -20.215,
+      "score_after_eq": -24.859,
+      "effects_balanced": -20.442,
+      "master": -17.382
+    },
+    {
+      "start_s": 17.59,
+      "end_s": 17.65,
+      "score_source": -18.405,
+      "effects_source": -19.41,
+      "score_after_eq": -31.451,
+      "effects_balanced": -19.428,
+      "master": -17.391
+    },
+    {
+      "start_s": 17.65,
+      "end_s": 17.7,
+      "score_source": -18.604,
+      "effects_source": -67.347,
+      "score_after_eq": -42.582,
+      "effects_balanced": -67.452,
+      "master": -40.832
+    },
+    {
+      "start_s": 17.7,
+      "end_s": 17.72,
+      "score_source": -19.814,
+      "effects_source": -71.893,
+      "score_after_eq": -42.051,
+      "effects_balanced": -72.077,
+      "master": -40.313
+    },
+    {
+      "start_s": 17.72,
+      "end_s": 18.15,
+      "score_source": -23.213,
+      "effects_source": -14.143,
+      "score_after_eq": -28.207,
+      "effects_balanced": -14.53,
+      "master": -12.575
+    },
+    {
+      "start_s": 18.15,
+      "end_s": 19.2,
+      "score_source": -33.583,
+      "effects_source": -21.235,
+      "score_after_eq": -32.194,
+      "effects_balanced": -21.822,
+      "master": -19.733
+    },
+    {
+      "start_s": 19.2,
+      "end_s": 20.5,
+      "score_source": -31.625,
+      "effects_source": -29.126,
+      "score_after_eq": -29.671,
+      "effects_balanced": -27.805,
+      "master": -23.847
+    },
+    {
+      "start_s": 20.5,
+      "end_s": 21.4,
+      "score_source": -35.074,
+      "effects_source": -27.184,
+      "score_after_eq": -35.189,
+      "effects_balanced": -25.741,
+      "master": -23.545
+    },
+    {
+      "start_s": 21.4,
+      "end_s": 24,
+      "score_source": -24.311,
+      "effects_source": -24.066,
+      "score_after_eq": -26.277,
+      "effects_balanced": -22.796,
+      "master": -19.405
+    },
+    {
+      "start_s": 24,
+      "end_s": 27,
+      "score_source": -19.631,
+      "effects_source": -32.402,
+      "score_after_eq": -25.761,
+      "effects_balanced": -27.775,
+      "master": -21.885
+    },
+    {
+      "start_s": 27,
+      "end_s": 28.9,
+      "score_source": -17.628,
+      "effects_source": -27.33,
+      "score_after_eq": -29.275,
+      "effects_balanced": -25.197,
+      "master": -21.998
+    },
+    {
+      "start_s": 28.9,
+      "end_s": 30,
+      "score_source": -52.841,
+      "effects_source": -28.246,
+      "score_after_eq": -56.07,
+      "effects_balanced": -27.152,
+      "master": -25.418
+    }
+  ]
+}

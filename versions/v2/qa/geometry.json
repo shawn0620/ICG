@@ -1,0 +1,72 @@
+[
+  {
+    "at": 2.1,
+    "triangles": 936,
+    "pixels": 72243
+  },
+  {
+    "at": 4.7,
+    "triangles": 854,
+    "pixels": 45568
+  },
+  {
+    "at": 7.5,
+    "triangles": 936,
+    "pixels": 29873
+  },
+  {
+    "at": 9.25,
+    "triangles": 1140,
+    "pixels": 18312
+  },
+  {
+    "at": 11.4,
+    "triangles": 1120,
+    "pixels": 31401
+  },
+  {
+    "at": 14.9,
+    "triangles": 976,
+    "pixels": 57757
+  },
+  {
+    "at": 15.92,
+    "triangles": 1338,
+    "pixels": 31594
+  },
+  {
+    "at": 16.91,
+    "triangles": 1938,
+    "pixels": 40798
+  },
+  {
+    "at": 17.84,
+    "triangles": 2844,
+    "pixels": 41154
+  },
+  {
+    "at": 19.3,
+    "triangles": 1060,
+    "pixels": 71717
+  },
+  {
+    "at": 20.64,
+    "triangles": 1078,
+    "pixels": 17582
+  },
+  {
+    "at": 22.75,
+    "triangles": 1104,
+    "pixels": 34359
+  },
+  {
+    "at": 24.91,
+    "triangles": 1140,
+    "pixels": 31305
+  },
+  {
+    "at": 28.71,
+    "triangles": 1156,
+    "pixels": 49941
+  }
+]
