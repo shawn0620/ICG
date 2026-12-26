@@ -1,0 +1,58 @@
+[
+  {
+    "event": "take",
+    "sec": 7.47,
+    "nearest_frame": 448,
+    "offset_samples": 0,
+    "correlation": 0.99997
+  },
+  {
+    "event": "dive",
+    "sec": 10.17,
+    "nearest_frame": 610,
+    "offset_samples": 0,
+    "correlation": 0.999935
+  },
+  {
+    "event": "slide",
+    "sec": 12.38,
+    "nearest_frame": 743,
+    "offset_samples": 0,
+    "correlation": 0.999808
+  },
+  {
+    "event": "fire",
+    "sec": 15.3,
+    "nearest_frame": 918,
+    "offset_samples": 0,
+    "correlation": 0.999986
+  },
+  {
+    "event": "ice",
+    "sec": 16.1,
+    "nearest_frame": 966,
+    "offset_samples": 0,
+    "correlation": 0.999952
+  },
+  {
+    "event": "burst",
+    "sec": 17.72,
+    "nearest_frame": 1063,
+    "offset_samples": 0,
+    "correlation": 0.999979
+  },
+  {
+    "event": "plop",
+    "sec": 20.5,
+    "nearest_frame": 1230,
+    "offset_samples": 0,
+    "correlation": 0.999997
+  },
+  {
+    "event": "nuzzle",
+    "sec": 27.567,
+    "nearest_frame": 1654,
+    "offset_samples": 0,
+    "correlation": 0.999883
+  }
+]

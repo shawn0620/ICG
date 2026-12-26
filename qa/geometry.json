@@ -1,72 +1,72 @@
 [
   {
     "at": 2.1,
-    "triangles": 608,
-    "pixels": 75640
+    "triangles": 936,
+    "pixels": 70806
   },
   {
     "at": 4.7,
-    "triangles": 608,
-    "pixels": 46436
+    "triangles": 854,
+    "pixels": 42656
   },
   {
     "at": 7.5,
-    "triangles": 608,
-    "pixels": 26134
+    "triangles": 936,
+    "pixels": 28154
   },
   {
     "at": 9.25,
-    "triangles": 1064,
-    "pixels": 35481
+    "triangles": 1140,
+    "pixels": 17766
   },
   {
     "at": 11.4,
-    "triangles": 1062,
-    "pixels": 41414
+    "triangles": 1120,
+    "pixels": 30101
   },
   {
     "at": 14.9,
-    "triangles": 642,
-    "pixels": 104219
+    "triangles": 978,
+    "pixels": 55137
   },
   {
     "at": 15.92,
-    "triangles": 1296,
-    "pixels": 54021
+    "triangles": 1338,
+    "pixels": 31107
   },
   {
     "at": 16.91,
-    "triangles": 1626,
-    "pixels": 154114
+    "triangles": 1938,
+    "pixels": 40183
   },
   {
     "at": 17.84,
-    "triangles": 2222,
-    "pixels": 99570
+    "triangles": 2844,
+    "pixels": 40721
   },
   {
     "at": 19.3,
-    "triangles": 776,
-    "pixels": 81371
+    "triangles": 1060,
+    "pixels": 70353
   },
   {
     "at": 20.64,
-    "triangles": 752,
-    "pixels": 29417
+    "triangles": 1080,
+    "pixels": 16975
   },
   {
     "at": 22.75,
-    "triangles": 776,
-    "pixels": 31424
+    "triangles": 1104,
+    "pixels": 34248
   },
   {
     "at": 24.91,
-    "triangles": 812,
-    "pixels": 33108
+    "triangles": 1140,
+    "pixels": 31051
   },
   {
     "at": 28.71,
-    "triangles": 828,
-    "pixels": 48117
+    "triangles": 1156,
+    "pixels": 48363
   }
 ]

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+report_data.json
+report.pdf
+report.sha256
+*.zip
+qa/private*
+qa/f[0-9]*.jpg
+visual.mp4
+foley.wav
+mix.wav

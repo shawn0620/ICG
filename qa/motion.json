@@ -1,0 +1,40 @@
+{
+  "fps": 60,
+  "verified_film_timestamps": true,
+  "fruit_in_paw": {
+    "frames": [
+      448,
+      458
+    ],
+    "gap_min": 0.27750674823662064,
+    "gap_max": 0.27750674823662064
+  },
+  "stride_intervals_s": [
+    0.37,
+    0.66,
+    0.47,
+    0.81,
+    0.59,
+    0.62,
+    1.0
+  ],
+  "shield": {
+    "cells": 32,
+    "projected_area": 2.598076168447733,
+    "mean_cell_displacement": 0.5182501673698425
+  },
+  "recoil": {
+    "hold_frames": [
+      1056,
+      1062
+    ],
+    "max_hold_drift": 0.0,
+    "displacement_x": [
+      -1.7162408828735352,
+      1.6495380401611328
+    ]
+  },
+  "impact_spray_particles": 112,
+  "poses_checked": 41,
+  "passed": true
+}
