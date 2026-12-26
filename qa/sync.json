@@ -1,58 +1,121 @@
 [
   {
-    "event": "take",
-    "sec": 7.47,
-    "nearest_frame": 448,
+    "event": "red",
+    "sec": 1.02,
+    "nearest_frame": 61,
     "offset_samples": 0,
-    "correlation": 0.99997
+    "correlation": 0.999964
   },
   {
-    "event": "dive",
-    "sec": 10.17,
-    "nearest_frame": 610,
+    "event": "blue",
+    "sec": 1.42,
+    "nearest_frame": 85,
     "offset_samples": 0,
-    "correlation": 0.999935
+    "correlation": 0.999966
   },
   {
-    "event": "slide",
-    "sec": 12.38,
-    "nearest_frame": 743,
+    "event": "feint",
+    "sec": 5.46,
+    "nearest_frame": 328,
     "offset_samples": 0,
-    "correlation": 0.999808
+    "correlation": 0.999982
   },
   {
-    "event": "fire",
-    "sec": 15.3,
-    "nearest_frame": 918,
+    "event": "whip",
+    "sec": 7.02,
+    "nearest_frame": 421,
     "offset_samples": 0,
-    "correlation": 0.999986
+    "correlation": 0.999938
   },
   {
-    "event": "ice",
-    "sec": 16.1,
-    "nearest_frame": 966,
+    "event": "land",
+    "sec": 8.95,
+    "nearest_frame": 537,
     "offset_samples": 0,
-    "correlation": 0.999952
+    "correlation": 0.999981
+  },
+  {
+    "event": "clouds",
+    "sec": 12.18,
+    "nearest_frame": 731,
+    "offset_samples": 0,
+    "correlation": 0.999944
+  },
+  {
+    "event": "shock",
+    "sec": 15.56,
+    "nearest_frame": 934,
+    "offset_samples": 0,
+    "correlation": 0.999977
+  },
+  {
+    "event": "leaf_touch",
+    "sec": 18.346,
+    "nearest_frame": 1101,
+    "offset_samples": 0,
+    "correlation": 0.999977
+  },
+  {
+    "event": "eye_flash",
+    "sec": 18.98,
+    "nearest_frame": 1139,
+    "offset_samples": 0,
+    "correlation": 0.999827
+  },
+  {
+    "event": "waterblade",
+    "sec": 19.53,
+    "nearest_frame": 1172,
+    "offset_samples": 0,
+    "correlation": 0.999869
+  },
+  {
+    "event": "hit",
+    "sec": 20.23,
+    "nearest_frame": 1214,
+    "offset_samples": 0,
+    "correlation": 0.99994
+  },
+  {
+    "event": "split",
+    "sec": 20.52,
+    "nearest_frame": 1231,
+    "offset_samples": 0,
+    "correlation": 0.999931
+  },
+  {
+    "event": "graze",
+    "sec": 21.67,
+    "nearest_frame": 1300,
+    "offset_samples": 0,
+    "correlation": 0.999902
+  },
+  {
+    "event": "clash",
+    "sec": 23.97,
+    "nearest_frame": 1438,
+    "offset_samples": 0,
+    "correlation": 0.999975
   },
   {
     "event": "burst",
-    "sec": 17.72,
-    "nearest_frame": 1063,
+    "sec": 24.39,
+    "nearest_frame": 1463,
     "offset_samples": 0,
-    "correlation": 0.999979
+    "correlation": 0.99999
   },
   {
-    "event": "plop",
-    "sec": 20.5,
-    "nearest_frame": 1230,
+    "event": "baby",
+    "sec": 26.77,
+    "nearest_frame": 1606,
     "offset_samples": 0,
-    "correlation": 0.999997
+    "correlation": 0.999819
   },
   {
-    "event": "nuzzle",
-    "sec": 27.567,
-    "nearest_frame": 1654,
+    "event": "laugh",
+    "sec": 29.3,
+    "nearest_frame": 1758,
     "offset_samples": 0,
-    "correlation": 0.999883
+    "correlation": 0.999947
   }
 ]

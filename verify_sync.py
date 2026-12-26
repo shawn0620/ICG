@@ -8,14 +8,16 @@ from check_movie import verified_fps
 
 
 def main():
-    movie=ROOT/'Starfruit.mp4'
+    movie=ROOT/'SlimeDuel.mp4'
     fps=verified_fps(movie)
     data=subprocess.check_output([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-i',str(movie),
                                   '-vn','-map','0:a:0','-f','f32le','pipe:1'])
     actual=np.frombuffer(data,dtype='<f4').reshape(-1,2).mean(1)
     expected=read(ROOT/'mix.wav').mean(1).astype(np.float32)
-    events={'take':7.47,'dive':10.17,'slide':12.38,'fire':15.3,'ice':16.1,
-            'burst':17.72,'plop':20.5,'nuzzle':27.567}
+    events={'red':1.02,'blue':1.42,'feint':5.46,'whip':7.02,'land':8.95,
+            'clouds':12.18,'shock':15.56,'leaf_touch':18.346,'eye_flash':18.98,'waterblade':19.53,
+            'hit':20.23,'split':20.52,'graze':21.67,'clash':23.97,'burst':24.39,
+            'baby':26.77,'laugh':29.30}
     checks=[]
     for event,t in events.items():
         frame=round(fps*t)

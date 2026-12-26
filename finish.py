@@ -1,4 +1,4 @@
-"""Mix the local score and effects with --audio-only. Without flags, mux the film."""
+"""Slime Duel. Use --audio-only to mix the existing score and effects, then run to mux."""
 import argparse
 import hashlib
 import json
@@ -40,13 +40,16 @@ def accents():
     # Time, lead-in, release and depth. Use the deepest dip where cues overlap.
     dip = np.zeros(N)
     for t, lead, release, depth in (
-        (.73,.09,.25,1.5), (3.21,.23,.43,2.4), (3.93,.31,.24,1.8),
-        (5.56,.14,.43,2.7), (6.34,.18,.38,1.6), (7.47,.15,.25,3.2),
-        (7.75,.11,.29,2.), (9.91,.22,.22,2.7), (10.17,.1,.34,2.7),
-        (11.38,.19,.37,2.8), (12.38,.17,.48,2.9), (15.3,.14,.27,2.4),
-        (16.1,.18,.34,2.4), (16.85,.08,.18,2.7), (17.23,.09,.16,2.7),
-        (17.45,.08,.14,2.7), (18.15,.10,.33,2.), (20.5,.29,.53,5.),
-        (21.46,.21,.29,2.), (27.58,.16,.55,2.4), (28.31,.18,.49,2.2),
+        (1.02,.12,.24,1.8), (1.42,.13,.26,1.8), (2.94,.19,.42,2.6),
+        (4.21,.13,.33,2.4), (5.46,.14,.37,2.3), (6.13,.14,.34,2.4),
+        (7.02,.104,.323,3.2), (8.95,.142,.41,3.), (9.70,.21,.36,2.1),
+        (10.47,.14,.48,2.6), (12.18,.21,.42,3.2), (13.15,.19,.39,1.7),
+        (15.56,.08,.25,3.6), (16.18,.12,.24,3.2), (17.32,.21,.44,3.2),
+        (18.346,.17,.31,4.1), (18.98,.09,.27,2.1), (19.53,.11,.35,2.1),
+        (20.23,.12,.13,3.4), (20.52,.13,.41,2.4), (21.67,.19,.36,3.3),
+        (23.97,.18,.23,2.9), (24.39,.19,.43,3.2), (25.807,.161,.351,2.4),
+        (26.194,.129,.38,2.4), (26.77,.17,.49,3.1), (27.77,.21,.51,3.1),
+        (28.62,.19,.34,2.4), (29.3,.17,.34,1.7),
     ):
         i, j = round((t-lead)*RATE), round((t+release)*RATE)
         x = np.arange(i, j)/RATE - t
@@ -56,21 +59,28 @@ def accents():
 
 
 def balance(score, foley):
-    # Retain the recorded timing, including the quiet passage after the impact.
-    # Leave a short pocket of stillness between the first hit and the shatter.
-    bed = curve([(0,-1.5), (1.96,1.1), (3,-2.1), (5.1,-.9), (7.3,-.3),
-                 (9.3,-1.3), (10.81,-4.2), (12.6,-4.3), (13.49,-1.1),
-                 (14.93,.1), (15.43,-.9), (16.55,-3.9), (17.53,-2.7),
-                 (17.59,-6), (17.64,-23), (17.70,-23), (17.765,-4.8),
-                 (18.12,1.), (19.18,3.4), (20.78,2.), (22.64,3.),
-                 (23.15,-1.8), (24.9,-4.5), (26.7,-6.1), (27.36,-10.9),
-                 (28.16,-9.4), (28.54,-3.), (29.5,-1.), (30,-70)])
-    detail = curve([(0,1.6), (2.8,1.6), (3.5,0), (7.41,.8), (8.1,0),
-                    (11.35,.75), (12.96,1.2), (13.8,-.3), (15.28,0),
-                    (15.58,-1.4), (16.37,-.3), (17.56,0), (17.92,-.5),
-                    (18.58,-.8), (19.03,1.), (20.5,1.5), (21.3,.2),
-                    (23.82,2.), (24.13,4.6), (26.8,4.7), (27.53,2.3),
-                    (28.21,2.), (29.4,1.), (30,0)])
+    # No changes to the score's timeline. Make room for the bubbling charge,
+    # drifting leaf and ripples, two impact pauses and final jelly chirps.
+    bed = curve([(0,1.6), (1.76,1.9), (2.73,-1.8), (4.6,-1.1), (5.34,1.1),
+                 (7.4,1.5), (8.45,-.9), (10.15,-.7), (11.56,-3.6),
+                 (12.91,-2.9), (13.46,-.9), (15.27,.4), (15.54,-5.1),
+                 (15.87,-6.4), (16.18,-11.8), (16.73,-17.8), (17.32,-29),
+                 (17.77,-29), (18.135,-20), (18.54,-18), (18.88,-1.5), (19.23,4.9),
+                 (19.405,1.2), (19.43,-23), (19.529,-23), (19.646,2.7),
+                 (20.12,5.5), (20.26,-2), (20.321,-17), (20.475,-17),
+                 (20.612,4.5), (21.83,4.1), (22.71,3.), (23.18,-1.2),
+                 (24.12,-2.3), (24.278,-11), (24.368,-11), (24.59,-2.7),
+                 (25.4,-3.5), (26.63,-5.8), (27.46,-10.1), (28.17,-9.8),
+                 (28.71,-1.6), (29.5,-1.), (30,-70)])
+    detail = curve([(0,.9), (1.65,.8), (3.2,1.1), (4.59,1.6), (5.48,.1),
+                    (6.22,0), (7.17,-.4), (8.56,.2), (8.95,-.6), (9.7,.65),
+                    (10.42,.95), (12.08,-.1), (14,-.3), (15.44,-.9),
+                    (15.65,1.), (16.18,.6), (17.32,1.1), (18.346,1.8),
+                    (18.97,.14), (19.08,.12), (19.407,-.45), (19.53,.94),
+                    (19.61,.31), (19.758,-.46), (20.17,.5), (20.52,-.48),
+                    (21.5,1.), (22.84,0.), (23.91,.1), (24.38,-.6),
+                    (25.34,-.48), (25.804,1.5), (27,2.), (28.34,1.85),
+                    (28.91,.74), (29.44,1.), (30,0)])
     # Wide, complementary zero-phase bands. The central band makes room for
     # animal calls and crackling ice without pumping the entire music track.
     f = np.fft.rfftfreq(N, 1/RATE)
@@ -111,6 +121,29 @@ def peak4(x):
     return float(peak)
 
 
+def launch_metrics(mixed):
+    """Matched short-window RMS and a mono midrange check for small speakers."""
+    result = {}
+    for name,start,end in (
+        ('compression',19.34,19.41), ('pre_launch',19.45,19.52),
+        ('launch',19.53,19.60), ('recoil',19.69,19.84),
+        ('flyby',19.84,20.16), ('contact',20.23,20.30),
+        ('stall',20.33,20.49), ('breakup',20.52,20.68)):
+        y = mixed[round(start*RATE):round(end*RATE)]
+        mono = y.mean(axis=1)
+        frequencies = np.fft.rfftfreq(len(y),1/RATE)
+        spectrum = np.fft.rfft(mono)
+        spectrum[(frequencies<350)|(frequencies>3800)] = 0
+        band = np.fft.irfft(spectrum,n=len(y))
+        result[name] = dict(start_s=start,end_s=end,rms_dbfs=rms(y),
+                            mono_350_3800hz_rms_dbfs=rms(band),
+                            peak_dbfs=float(db(np.max(np.abs(y)))),
+                            peak_at_s=round(start+int(np.abs(y).max(axis=1).argmax())/RATE,6))
+    result['change_db'] = {k:round(result['launch'][k]-result['pre_launch'][k],3)
+                           for k in ('rms_dbfs','mono_350_3800hz_rms_dbfs','peak_dbfs')}
+    return result
+
+
 def create_mix():
     score = read(ROOT/'score.wav')
     effects = read(ROOT/'foley.wav')
@@ -130,21 +163,28 @@ def create_mix():
     stems['master'] = mixed
     peak = float(db(peak4(mixed)))
     assert peak < -2 and np.max(np.abs(mixed-output)) < 5e-5
-    markers = [0,3,5.5,7.47,8.23,9.48,10.17,11.38,12.38,13.37,15.3,16.1,
-               17.59,17.65,17.70,17.72,18.15,19.2,20.5,21.4,24,27,28.9,30]
+    markers = [0,1.02,1.42,2.35,3.67,4.92,5.05,5.46,6.13,6.56,7.02,7.2,8.92,
+               8.95,9.7,10.38,12.18,12.9,13.15,13.9,15.56,16.18,16.87,17.32,
+               18.346,18.98,19.53,20.23,20.326,20.52,21.67,22.1,23.85,23.97,
+               24.273,24.39,25.4,25.807,26.194,26.66,26.77,27.7,28.62,29.3,30]
     stats = dict(sample_rate=RATE, channels=2, frames=N, duration_s=N/RATE, bits=16,
+                 waterblade=launch_metrics(mixed),
                  levels={k:levels(v) for k,v in stems.items()},
                  gain_db=round(master_db, 3), master_4x_peak_dbfs=peak,
                  clipped_samples=int(np.count_nonzero(abs(mixed)>=32767/32768)),
                  sha256={n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()
                          for n in ('foley.wav','score.wav','mix.wav')},
                  cue_rms_dbfs=[
-                     dict(start_s=t, end_s=u, **{k:rms(x[round(t*RATE):round(u*RATE)])
+                     dict(start_s=t, end_s=u, nearest_frame=round(t*60),
+                          sample=round(t*RATE),
+                          peak_dbfs=float(db(np.max(abs(mixed[round(t*RATE):round(u*RATE)])))),
+                          **{k:rms(x[round(t*RATE):round(u*RATE)])
                                                 for k,x in stems.items()})
                      for t,u in zip(markers, markers[1:])])
     (ROOT/'qa').mkdir(exist_ok=True)
     (ROOT/'qa/mix.json').write_text(json.dumps(stats, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(stats['levels'], indent=2))
+    print('Launch / pre-launch level change (dB):', stats['waterblade']['change_db'])
     print(f'{N/RATE:.3f}s, {RATE} Hz stereo PCM16. 4x peak {peak:.3f} dBFS.')
 
 
@@ -156,7 +196,7 @@ def mux():
                     '-y', '-i', str(ROOT/'visual.mp4'), '-i', str(OUT),
                     '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac',
                     '-b:a', '256k', '-ar', str(RATE), '-ac', '2', '-movflags', '+faststart',
-                    str(ROOT/'Starfruit.mp4')], check=True)
+                    str(ROOT/'SlimeDuel.mp4')], check=True)
 
 
 if __name__ == '__main__':

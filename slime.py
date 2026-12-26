@@ -1,0 +1,2084 @@
+"""Slime Duel. A self-contained OpenGL 3.3 film, Y up, characters look along local +Z."""
+import realm
+import numpy as np, moderngl as gl, imageio_ffmpeg as iof, subprocess, sys, os, argparse
+from math import pi, cos, sin, atan2, sqrt, exp, radians, floor
+from pathlib import Path
+from PIL import Image
+BASE=Path(__file__).resolve().parent
+os.chdir(BASE)
+Path('qa').mkdir(exist_ok=True)
+V=lambda *p:np.array(p,dtype='f')
+S=lambda *p:np.diag(p if len(p)==3 else (p[0],)*3).astype('f')
+I=S(1.)
+O=V(0,0,0)
+def X(t):
+    c,s=cos(t),sin(t)
+    return V([1,0,0],[0,c,-s],[0,s,c])
+def Y(t):
+    c,s=cos(t),sin(t)
+    return V([c,0,s],[0,1,0],[-s,0,c])
+def Z(t):
+    c,s=cos(t),sin(t)
+    return V([c,-s,0],[s,c,0],[0,0,1])
+def unit(q):return q/max(np.linalg.norm(q),1e-8)
+def fit(q):
+    y=unit(q)
+    x=unit(np.cross(y,V(0,0,1) if abs(y[2])<.95 else V(1,0,0)))
+    return np.array([x,y,np.cross(x,y)]).T
+def smooth(a,b,t):
+    k=min(1,max(0,(t-a)/(b-a)))
+    return k*k*(3-2*k)
+def window(t,a,b,c,d):return smooth(a,b,t)*smooth(d,c,t)
+def blend(a,b,f):return a+(b-a)*f
+def cam(eye,at,lens,bank=0,ortho=0):
+    back=unit(eye-at);right=unit(np.cross(V(0,1,0),back))
+    m=np.eye(4,dtype='f')
+    m[:3,:3]=Z(bank)@np.array([right,np.cross(back,right),back])
+    m[:3,3]=-m[:3,:3]@eye
+    k=1/np.tan(radians(max(lens,1)/2))
+    p=V([k*.5625,0,0,0],[0,k,0,0],[0,0,-1.002002,-.14014],[0,0,-1,0])
+    if ortho:p=np.diag([1/ortho,1/ortho,-1/28,1]);p[2,3]=-.43
+    return (p@m).astype('f')
+
+def spell_mesh(shape):
+    # Indexed, curved, two-sided maple lamina or a closed, lens-section water blade.
+    n,m=(384,22) if shape=='maple' else (24,128)
+    u,v=np.meshgrid(np.arange(n+1)/n,np.arange(m+1)/m)
+    a=2*pi*u
+    if shape=='maple':
+        def radius(a):
+            dr=np.abs((a+pi)%(2*pi)-pi)
+            r=.194+.168*np.cos(a)
+            for theta,width,reach in [(0.,.46,1.11),(.743,.441,.969),(1.513,.491,.745),(2.27,.435,.376)]:
+                f=np.maximum(0.,1.-abs(dr-theta)/width)
+                r=np.maximum(r,reach*(.234+.627*f**.88+.139*f**6.3))
+            return r*(1.+.027*np.sin(41*a)+.019*np.cos(79*a))
+        r=radius(a)*(.001+v*.999)
+        x=r*np.sin(a)
+        z=-r*np.cos(a)
+        y=.14*x**2+.079*z**2+.07*x*z+.041*np.cos(8*a)*r+.012*np.sin(22*a)*r*r
+    else:
+        x=2.*v-1.
+        f=np.maximum(.0001,1.-x*x)
+        y=-.53*x*x + (.092*np.cos(a)-.065)*f**.81
+        z=.047*np.sin(a)*f**.744
+    p=np.stack([x,y,z],axis=-1)
+    dv,du=np.gradient(p,axis=(0,1))
+    du[:,0]=du[:,-1]=.5*(p[:,1]-p[:,-2])
+    normal=np.cross(du,dv)
+    if shape=='maple':normal*=-1
+    normal/=np.maximum(np.linalg.norm(normal,axis=-1,keepdims=True),1.e-9)
+    idx=(np.arange(m)[:,None]*(n+1)+np.arange(n)).reshape(-1,1)+np.array([0,1,n+1,1,n+2,n+1])
+    return np.dstack([p,normal]).astype('f'),idx.astype('i')
+
+
+def geometry(shape):
+    if shape in ('maple','sickle'):return spell_mesh(shape)
+    # Rings and surface patches are indexed. Slimes use a fuller, flatter base.
+    if shape=='halo':
+        u,v=np.meshgrid(np.arange(97)/96*2*pi,np.arange(9)/8*2*pi)
+        ring=1.+.012*np.cos(v)
+        verts=np.stack([np.cos(u)*ring,np.sin(u)*ring,.012*np.sin(v),
+                        np.cos(u)*np.cos(v),np.sin(u)*np.cos(v),np.sin(v)],-1)
+        idx=(np.arange(8)[:,None]*97+np.arange(96)).reshape(-1,1)+np.array([0,1,97,1,98,97])
+        return verts.astype('f'),idx.astype('i')
+    n,m={'comet':(54,34),'jelly':(100,72),'drop':(24,16),'bud':(32,24),'head':(96,64),'orb':(32,20),'gem':(14,10),'bead':(10,7),'fine':(54,40),'star':(110,28),'leaf':(16,12),'thorn':(20,9),'stone':(12,8),'shard':(6,3),'crown':(192,16),'water':(368,256),'petal':(26,18),'log':(17,5)}[shape]
+    u,v=np.meshgrid(np.arange(n+1)/n,np.arange(m+1)/m)
+    a=2*pi*u;b=pi*(v-.5);sn=np.sin;cs=np.cos
+    x,y,z=cs(a)*cs(b),sn(b),sn(a)*cs(b)
+    if shape=='jelly':
+        a2=1.-.208*y+.054*cs(6*a)*np.exp(-((y+.64)/.254)**2)
+        x*=a2;z*=a2
+        y=np.where(y<-.42,-.42+.58*np.tanh((y+.42)*2.37),y)
+    if shape=='comet':
+        size=1+.061*sn(7*x+11*y)*cs(10*z-7*x)+.03*sn(18*x+13*z)+.045*cs(19*y-11*z)
+        x*=size;y*=size;z*=size
+    if shape=='drop':
+        x*=.88-.47*y;z*=.88-.47*y
+    if shape=='head':
+        x*=1+.137*np.exp(-((y+.32)/.435)**2)
+        z*=1+.062*np.exp(-((y+.22)/.45)**2)
+    if shape=='bud':
+        # Rounded, slightly recurved horn. A broad base blends into the forehead.
+        x*=1-.32*y
+        z=z*(1-.32*y)-.51*y*y
+    if shape=='water':x,y,z=2*u-1,v*0,2*v-1
+    if shape=='crown':
+        # A continuous, irregular rim folds back onto the lake. Neighbours share vertices.
+        lobes=(.5+.5*cs(11*a+.58*sn(5*a)))**1.72
+        edge=.38+.24*lobes+.104*sn(7*a+.7)+.079*cs(3*a)
+        r=.71+.126*v+.49*v*v+.105*sn(6*a)*v
+        x,z=cs(a)*r,sn(a)*r
+        y=v*edge+.054*sn(pi*v)*sn(5*a)
+    if shape=='star':
+        r=(.82+.21*cs(a*5-pi*.5)-.037*cs(a*10-pi))*(1-.35*sn(b)**2)*cs(b)
+        x,y,z=r*cs(a),r*sn(a),sn(b)*.44
+    if shape in ['leaf','petal']:
+        x*=.83+.26*y
+        z=z*.17+.31*y*y+.17*x*x
+    if shape=='thorn':
+        x=cs(a)*(1-v)**.82;z=sn(a)*(1-v)**.82;y=2*v-1
+    if shape=='shard':
+        r=np.array([0,1,.8,0])[:,None];x=cs(a)*r;z=sn(a)*r;y=2*v-1
+    if shape=='log':
+        r=(1+.08*cs(7*a)+.12*cs(4*a))*(1-v*.25)
+        x=r*cs(a);z=r*sn(a);y=2*v-1
+    if shape=='stone':
+        r=1+.14*cs(a*3)*cs(b)*sn(5*b+a*2)
+        x*=r;z*=r;y*=r
+    p=np.stack([x,y,z],axis=-1)
+    dv,du=np.gradient(p,axis=(0,1))
+    if n>2:du[:,0]=du[:,-1]=.5*(p[:,1]-p[:,-2])
+    normal=np.cross(dv,du)
+    if shape not in ('thorn','shard','log','water','crown'):
+        normal[0]=p[0]-p[m//2].mean(axis=0);normal[-1]=p[-1]-p[m//2].mean(axis=0)
+    if shape=='star':normal[1:-1]*=-1
+    if shape=='thorn':normal[-1]=[0,1,0]
+    if shape=='shard':
+        normal[0]=[0,-1,0];normal[-1]=[0,1,0]
+    normal/=np.maximum(np.linalg.norm(normal,axis=-1,keepdims=True),.000001)
+    idx=(np.arange(m)[:,None]*(n+1)+np.arange(n)).reshape(-1,1)+np.array([0,n+1,1,1,n+1,n+2])
+    if shape in ('stone','shard'):
+        q=p.reshape(-1,3)[idx.reshape(-1,3)]
+        normal=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0])
+        normal/=np.maximum(np.linalg.norm(normal,axis=-1,keepdims=True),.00001)
+        return np.hstack([q.reshape(-1,3),np.repeat(normal,3,axis=0)]).astype('f'),np.arange(idx.size,dtype='i')
+    return np.dstack([p,normal]).astype('f'),idx.astype('i')
+pal={}
+def rgb(c):
+    if c not in pal:pal[c]=tuple(i/255 for i in bytes.fromhex(c))
+    return pal[c]
+class Scene:
+    def __init__(self):
+        self.parts={};self.sparks=[];self.ripples=[];self.actors=[];self.mood=np.zeros((3,4),'f');self.gaze=np.tile(V(0,0,1,0),(3,1));self.eclipse=0.
+    def geom(self,shape,pos,size,c,tag=0,R=I):
+        A=R*size
+        self.parts.setdefault(shape,[]).append((*A[:,0],*A[:,1],*A[:,2],*pos,*rgb(c),tag))
+    def spark(self,p,size,c,power=1,mode=0,angle=0,ratio=1):
+        self.sparks.append((*p,size,*rgb(c),power,mode,angle,ratio,0.,0.,0.,0.))
+    def launch(self,p,v,age,size,c,power,kind=4):
+        self.sparks.append((*p,size,*rgb(c),power,kind,0.,1.,*v,age))
+    def ripple(self,p,age,strength):
+        if -.001<age<1.75:self.ripples.append((p[0],p[2],age,strength))
+class Rig:
+    def __init__(self,g,p=O,r=I):
+        self.g=g;self.p=p;self.r=r
+    def world(self,p):return self.p+self.r@p
+    def joint(self,p,R=I):return Rig(self.g,self.world(p),self.r@R)
+    def add(self,p,s,c,k=1,r=I,m='orb'):
+        self.g.geom(m,self.world(p),s,c,k,self.r@r)
+    def span(self,a,b,w,c,k=1,m='gem',l=1.05):
+        a,b=V(*a),V(*b);d=b-a
+        self.add((a+b)*.5,(w,l*.5*np.linalg.norm(d),w),c,k,fit(d),m)
+    def chain(self,pts,width,c,k=1):
+        for j,p in enumerate(pts):
+            self.add(p,width[j],c,k,m='gem')
+            if j:
+                self.span(pts[j-1],p,(width[j]+width[j-1])*.5,c,k,l=1.45)
+
+
+VERT="""#version 330
+in vec3 point,normal,col0,col1,col2,origin;
+in vec4 tint;
+out vec3 P,N,C,q,localView;
+uniform vec3 eye;
+flat out int k;
+uniform mat4 vp;
+uniform float t;
+
+uniform vec4 waves[4];
+void main(){
+    mat3 m=mat3(col0,col1,col2);
+    k=int(tint.w+.5);
+    q=point;
+    P=m*q+origin;
+    localView=k==41?inverse(m)*(P-eye):vec3(.0,.0,-1.);
+    N=normalize(transpose(inverse(m))*(normal+vec3(.0000001)));
+    if(k==5)P.x+=.056*sin(origin.x*2.+origin.z+t*1.8)*(.5+q.y*.5);
+    C=tint.rgb;
+    if(k==12){
+        for(int i=0;i<4;i++){
+            vec4 w=waves[i];
+            float d=length(P.xz-w.xy)-w.z*2.8;
+            P.y+=.074*w.w*exp(-4.*d*d-1.5*w.z)*sin(12.*d);
+        }
+    }
+    if(k>=40&&k<=43){
+        float f=pow(.5+.5*q.y,1.7);
+        float w=sin(6.45*t+q.y*4.+float(k));
+        P+=m*vec3(.046*w*f,.038*(1.-q.y*q.y)*sin(q.x*5.+t*6.)*f,.029*w*f);
+    }
+    if(k==68){
+        // A tapered, twisting discharge. The tail contracts without a flat cap.
+        float h=.5+.5*q.y;
+        float turn=8.9*h-22.4*t;
+        vec2 curl=vec2(cos(turn),sin(turn));
+        vec2 jet=q.xz*(.577+.365*h+.16*sin(25.*h-t*34.))+.371*curl*sin(3.14159*h);
+        P=m*vec3(jet.x,q.y,jet.y)+origin;
+    }
+    if(k==24){
+        P.y+=.056*sin(P.x*14.-t*27.+4.*P.z)*(.91+.76*q.x);
+        P.z+=.059*cos(P.x*13.-t*25.+4.*P.y);
+    }
+    if(k==17)P.x+=.024*sin(t*3.+point.y*5.);
+    gl_Position=vp*vec4(P,1);
+}
+"""
+FRAG="""#version 330
+in vec3 P,N,C,q,localView;
+uniform vec4 pockets[44];
+flat in int k;
+uniform mat4 lightspace;
+uniform vec3 eye,sun,magic,red,ice,source0,source1;
+uniform vec4 waves[4];
+uniform float t,shock,flare,blue;
+uniform int passid;
+uniform vec2 resolution;
+uniform sampler2D shadowTex,mirrorTex;
+out vec4 pixel;
+float hash(vec2 p){vec3 q=fract(p.xyx*vec3(.11369,.1031,.13787));q+=dot(q,q.yzx+19.19);return fract((q.x+q.y)*q.z);}
+float noise(vec2 p){
+    vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+float occ(vec3 n){
+    vec3 u=(lightspace*vec4(P+.012*n,1)).xyz*.5+.5;
+    if(any(greaterThan(abs(u.xy-.5),vec2(.496))))return 1.;
+    float r=0.;
+    for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)
+        r+=smoothstep(-.0008,.0008,texture(shadowTex,u.xy+vec2(x,y)*.00072).r-u.z+.00051);
+    return .35+r*(.65/9.);
+}
+float fall(vec3 pos){return 1./(.7+dot(pos-P,pos-P));}
+
+// Coordinates are local to each deforming mesh. Mood contains blink, brow,
+// mouth opening and smile, while gaze contains aim, pupil radius and charge.
+uniform vec4 mood[3],gaze[3];
+uniform sampler2D behind;
+uniform mat4 vp;
+uniform float eclipsed;
+float disc(vec2 uv,float rad){return 1.-smoothstep(rad-.008,rad+.008,length(uv));}
+float ellipse(vec2 dp,vec2 radius){
+    float d=length(dp/radius);
+    return 1.-smoothstep(.967,1.033,d);
+}
+float hairline(float d,float w){return 1.-smoothstep(w,w+.009,abs(d));}
+float fb(vec2 p){return noise(p)*.58+noise(p*2.06+1.31)*.27+noise(p*4.2)*.15;}
+vec3 atmosphere(vec3 ray){
+    vec2 uv=ray.xz/(.47+abs(ray.y));
+    vec3 horizon=mix(vec3(1.,.65,.59),vec3(.985,.789,.61),smoothstep(-.79,.66,ray.x));
+    vec3 base=mix(horizon,vec3(.46,.32,.65),smoothstep(-.035,.404,ray.y));
+    base=mix(base,vec3(.044,.078,.285),smoothstep(.18,.78,ray.y));
+    vec2 c=uv*4.+vec2(.014*t,.003*t);
+    float patchy=fb(c+.53*noise(c*1.721));
+    float cloud=smoothstep(.446,.72,patchy+.031*noise(c*16.));
+    base=mix(base,mix(vec3(1.05,.81,.699),vec3(.65,.47,.72),smoothstep(.49,.78,patchy)),cloud*.87);
+    float eclipse=eclipsed*smoothstep(-.1,.31,ray.y);
+    base=mix(base,base*vec3(.33,.24,.44)+vec3(.17,.023,.08),eclipse);
+    vec2 s=uv*51.;
+    vec2 cell=floor(s);float f=hash(cell);
+    vec2 d=fract(s)-.5;
+    float star=1.-smoothstep(.001,.024+.048*f,length(d));
+    base+=vec3(.86,.89,1.)*star*step(.78,f)*(.75+.25*sin(t*3.+f*73.))*smoothstep(.05,.53,ray.y);
+    vec3 sunDir=normalize(vec3(-.47,.314,-1.));
+    float r=distance(ray,sunDir);
+    base+=vec3(1.2,.82,.52)*(.28*exp(-6.*r)+.85*(1.-smoothstep(.066,.069,r))+.29*hairline(r-.098,.0002));
+    return base;
+}
+vec3 mascot(vec3 h,vec3 p,int who){
+    vec4 m=mood[who], g=gaze[who];
+    vec2 uv=p.xy;
+    float side=sign(uv.x);
+    vec2 a=vec2(abs(uv.x),uv.y);
+    float fade=smoothstep(.22,.53,p.z);
+    vec3 ink=vec3(.115,.038,.125);
+    vec3 white=vec3(1.22,1.18,1.13);
+    vec3 iris=who==0?vec3(1.,.407,.055):(who==1?vec3(.016,.68,1.):vec3(1.,.28,.68));
+    vec3 col=h;
+    // A translucent milk-coloured belly and warm cheek markings.
+    col=mix(col,vec3(1.,.89,.74),.49*(1.-smoothstep(.86,1.05,length(vec2(uv.x*1.4,(uv.y+.76)*2.36)))));
+    float focus=who==1?smoothstep(16.068,16.411,t)*(1.-smoothstep(19.672,20.249,t)):0.;
+    float held=focus*(1.-smoothstep(.71,1.306,m.z));
+    // A neutral, downturned lid is independent of the smiling blink in the coda.
+    col=mix(col,vec3(.054,.193,.467),.267*focus*smoothstep(-.114,.454,uv.y));
+    vec2 cheek=(a-vec2(.487,-.258))*vec2(5.7,9.9);
+    col=mix(col,vec3(1.,.233,.361),.81*(1.-.855*focus)*exp(-dot(cheek,cheek)));
+    col+=(1.-focus)*vec3(.37,.23,.18)*ellipse(cheek-vec2(.12,.06),vec2(.447,.19));
+    col+=.36*(1.-focus)*disc(a-vec2(.619,-.244),.022);
+    vec2 xy=a-vec2(.333,.017);
+    float eyeH=who==1?.185:.214;
+    float blink=m.x;
+    float smile=m.w;
+    float upper=xy.y+m.y*(-.94*xy.x-.093)+focus*(.09+.115*xy.x);
+    if(blink<.86){
+        float irisH=eyeH*(1.-.928*blink);
+        vec2 sc=vec2(.147,irisH);
+        vec2 e=xy/sc;
+        float alive=ellipse(xy,sc);
+        float lid=1.-smoothstep(.118,.138,upper);
+        if(m.y>0.)alive*=mix(1.,lid,m.y);
+        vec2 off=e-vec2(g.x*side,g.y);
+        float rad=length(off);
+        vec3 lens=mix(vec3(.129,.044,.218),iris,clamp(.43-.6*off.y,0.,1.));
+        lens*=.73+.27*cos(4.2*rad);
+        lens+=.32*iris*smoothstep(.31,.81,-off.y)*(1.-smoothstep(.7,1.,rad));
+        lens=mix(lens,vec3(.044,.014,.096),1.-smoothstep(.574*g.z,.65*g.z,rad));
+        lens=mix(ink,lens,1.-smoothstep(.786,.998,length(e)));
+        lens=mix(lens,mix(vec3(1.12,2.71,3.07),vec3(.005,.104,.448),smoothstep(.52,.969,rad)),g.w);
+        lens+=white*disc(e-vec2(-.254*side,.351),.26);
+        lens+=white*disc(e-vec2(.135*side,.52),.102);
+        lens+=white*.84*disc(e-vec2(.314*side,-.436),.121);
+        vec2 gleam=abs(e-vec2(-.24*side,-.526));
+        lens+=vec3(.95,.98,1.)*(1.-smoothstep(.116,.17,gleam.x+.52*gleam.y));
+        col=mix(col,ink,ellipse(xy-vec2(0.,.008),sc+vec2(.009,.012))*mix(1.,lid,m.y));
+        col=mix(col,lens,alive);
+        col+=g.w*vec3(.037,.26,.46)*exp(-.34*dot(e,e));
+    }
+    if(blink>=.8){
+        float line=xy.y-(.024-3.83*xy.x*xy.x)*(smile>.1?1.:-.77);
+        line=mix(line,xy.y+.046-.153*xy.x-1.46*xy.x*xy.x,focus);
+        col=mix(col,ink,hairline(line,.012+.011*cos(9.*xy.x))*(1.-smoothstep(.126,.149,abs(xy.x))));
+    }
+    float brow=xy.y-.274-.045*(1.-m.y)-.036*blink-m.y*.389*xy.x+xy.x*xy.x*1.88;
+    brow=mix(brow,xy.y-.196+.068*blink-.465*xy.x+1.69*xy.x*xy.x,focus);
+    col=mix(col,ink,hairline(brow,.013+.006*focus)*(1.-smoothstep(.083,.134,abs(xy.x)))*(.17+.77*abs(m.y)));
+    vec2 mouth=uv+vec2(0.,.18);
+    float width=.055+.108*smile+.047*held;
+    float curved=mouth.y-.07*smile*pow(min(1.1,a.x/width),2.);
+    curved+=.018*held*pow(min(1.08,a.x/width),2.);
+    float halfH=.011+m.z*.094;
+    vec2 lips=vec2(mouth.x/width,(curved+.38*halfH)/halfH);
+    // While concentrating, a low, open jaw and gently lowered corners
+    // stay visible independently of eyelid motion and the breath envelope.
+    float rim=length(lips);
+    float inside=1.-smoothstep(.91,1.04,rim);
+    vec3 inner=mix(vec3(.19,.027,.113),vec3(1.,.328,.37),disc(lips+vec2(.02,1.24),.86));
+    if(held>0.){
+        float lower=1.-smoothstep(.71,.888,length(lips+vec2(.06,1.354)));
+        vec3 cavity=mix(vec3(.068,.025,.103),vec3(.411,.111,.214),.34-.29*clamp(lips.y,-1.,1.));
+        inner=mix(inner,mix(cavity,vec3(.946,.36,.409),lower*.93),held);
+        col=mix(col,ink,held*(1.-smoothstep(.989,1.107,rim)));
+    }
+    if(who==0&&m.z>.37){
+        float fang=1.-smoothstep(.143,.188,abs(abs(lips.x)-.57)+max(.0,.64-lips.y)*.31);
+        inner=mix(inner,white,fang);
+    }
+    col=mix(col,inner,inside);
+    return mix(h,col,fade);
+}
+// The view ray is refracted into object space. Only the nearest gas pocket
+// on the visible chord contributes, and all of them are behind the face.
+vec3 carbonation(vec3 gel){
+    vec3 ray=normalize(mix(normalize(localView),-normalize(q),.229));
+    float nearest=8., radius=0.;
+    vec3 centre=vec3(0.);
+    for(int i=0;i<44;i++){
+        vec3 d=pockets[i].xyz-q;
+        float r=pockets[i].w;
+        float eyeDist=dot(d,ray);
+        float discr=r*r-dot(d,d)+eyeDist*eyeDist;
+        if(discr>0. && eyeDist>0. && r>.001){
+            float front=eyeDist-sqrt(discr);
+            if(front>0.&&front<nearest){
+                nearest=front;centre=pockets[i].xyz;radius=r;
+            }
+        }
+    }
+    if(nearest>3.) return gel;
+    vec3 b=normalize(q+ray*nearest-centre);
+    float fres=1.-clamp(-dot(ray,b),0.,1.);
+    float bright=smoothstep(.67,.99,dot(b,normalize(vec3(-.48,.584,.677))));
+    float glint=smoothstep(.93,.967,dot(b,normalize(vec3(-.32,.48,.82))));
+    float attenuation=exp(-1.02*nearest)*smoothstep(.003,.027,radius);
+    vec3 gas=mix(gel*.56+vec3(.016,.117,.239),vec3(.23,1.14,1.47),.51*pow(fres,.62));
+    gas+=vec3(.54,.715,.84)*(1.-smoothstep(.048,.124,abs(fres-.52)));
+    gas+=vec3(.42,.64,.78)*bright+.83*glint+.406*pow(max(0.,-b.y),3.);
+    return mix(gel,gas,attenuation);
+}
+
+vec3 glassBody(vec3 n,vec3 v,float shadow){
+    // Refract through an estimated chord of the soft body into the opaque scene.
+    float nv=abs(dot(n,v));
+    n=faceforward(n,-v,n);
+    vec3 ray=refract(-v,n,.737);
+    vec4 into=vp*vec4(P+ray*(.28+.95*nv),1.);
+    vec2 grab=clamp(into.xy/into.w*.5+.5,.004,.996);
+    vec3 behindColor=passid==2?texture(behind,grab).rgb:vec3(.376,.39,.655);
+    float f=pow(1.-nv,2.4);
+    vec3 tint=C;
+    if(k==43||k==44||k==45||k==46){
+        float phase=sin(7.*q.x+5.*q.y+t*3.4)+cos(5.*q.z-4.*q.y+t*2.);
+        if(k==43)tint=mix(vec3(.093,.772,1.),vec3(1.,.154,.307),.54+.41*sin(phase+t*3.));
+    }
+    float rim=1.-smoothstep(.068,.138,abs(nv-.27));
+    float caustic=pow(max(0.,dot(n,normalize(vec3(.09,-.931,.37)))),3.);
+    vec3 absorption=exp(-vec3(.58)*(1.-tint)*(.55+1.2*nv));
+    vec3 body=tint*(.727+.14*n.y+.113*shadow)+vec3(.05,.008,.099)*(.5-.43*n.y);
+    vec3 h=mix(body,behindColor*absorption+.39*tint,k==46?.96:.344+.216*f);
+    h+=caustic*(vec3(.161)+tint*.31);
+    h+=rim*.114*(vec3(.3)+tint);
+    h+=f*vec3(.437,.532,.628);
+    vec3 r=reflect(-v,n);
+    float gloss=max(0.,dot(r,normalize(vec3(-.598,.969,.05))));
+    h+=vec3(1.,.97,.937)*(pow(gloss,39.)*.39+smoothstep(.964,.978,gloss)*.45);
+    h+=vec3(.8,.98,1.)*.55*pow(max(dot(r,normalize(vec3(.61,.685,-.52))),0.),69.);
+    h+=vec3(1.23,.811,.58)*.54*pow(max(dot(r,normalize(vec3(-.75,.41,-.88))),0.),9.);
+    h+=vec3(.61,.523,.395)*smoothstep(.978,.997,dot(r,normalize(vec3(-.81,.656,.158))));
+    if(k>=40&&k<=43){
+        // Tiny trapped gas bubbles float independently behind the expression.
+        vec2 sub=q.xy*6.5+vec2(.04*sin(t*2.),-.26*t);
+        vec2 cell=floor(sub);
+        float d=length(fract(sub)-.5);
+        float amount=step(.78,hash(cell))*(1.-smoothstep(.09,.108,d))*smoothstep(.52,.91,length(q.xy));
+        h+=amount*vec3(.39,.52,.59)*smoothstep(.011,.08,d);
+        if(k==41&&t>16.02&&t<19.833)h=carbonation(h);
+        if(k<43)h=mascot(h,q,k-40);
+    }
+    return h;
+}
+
+void main(){
+    if(passid==0){if(k==61)discard;pixel=vec4(0);return;}
+    if(k==61){pixel=vec4(atmosphere(normalize(P-eye)),1.);return;}
+    if(passid==1&&P.y<.008)discard;
+    vec3 n=normalize(N),v=normalize(eye-P),l=normalize(sun);
+    float d=length(eye-P);
+    float ndv=clamp(dot(n,v),0.,1.),f=1.-ndv;
+    float sh=occ(n);
+    float dif=dot(n,l)*.5+.5;
+    float spec=clamp(dot(n,normalize(v+l)),0.,1.);
+    vec3 a=C;
+    float fleck=noise(P.xz*15.+P.yy*9.);
+    if(k==4)a*=.65+.31*noise(P.xz*vec2(35,18)+P.y*.6)+.18*fleck;
+    if(k==5||k==6)a*=.86+.21*q.y+.15*fleck;
+    if(k==1||k==2)a*=.98+.045*fleck+.05*q.y;
+    vec3 h=a*(vec3(.46,.51,.67)+.115*n.y+vec3(.72,.58,.34)*sh*dif);
+    h+=vec3(1.,.53,.24)*pow(f,2.6)*(.16+.74*sh*dif);
+    if(k==1||k==2||k==13||k==14||k==19||k==20||k==21){
+        h+=vec3(1.,.87,.72)*(.05*pow(spec,17.)+.22*pow(f,3.5));
+        h+=vec3(.09,.022,.016)*max(-n.y,0.);
+        h+=vec3(.15,.18,.28)*max(n.x*.9+n.y*.24,0.);
+    }
+    if(k==17){
+        float flow=noise(vec2(22.*q.x,q.y*2.4+t*5.8));
+        float veil=noise(vec2(q.x*37.,q.y*.7+t*1.7));
+        h=mix(vec3(.073,.47,.56),vec3(.44,.93,.99),.28+.62*flow);
+        h+=.24*smoothstep(.56,.77,veil)+.26*pow(abs(q.y),7.);
+    }
+    if(k==18){
+        float fissure=1.-smoothstep(.041,.05,abs(q.x));
+        h=mix(C*vec3(.24,.54,.81),vec3(.45,.91,1.),.28*pow(f,1.36)+fissure*.22);
+        h+=vec3(.12,.17,.21)*max(dot(n,vec3(.57,.91,.64)),0.)+.73*pow(spec,18.);
+        h+=vec3(.57,.66,.64)*fissure*smoothstep(16.72,17.54,t);
+    }
+    if(k==22){
+        float thin=sin(q.x*9.42);float gold=pow(abs(thin),3.);
+        h=mix(vec3(.48,.052,.103),vec3(1.,.34,.13),.22+.48*q.y+.35*gold);
+        h+=vec3(.22,.12,.052)*max(0.,-dot(l,n))+.055*fleck;
+    }
+    if(k==23){
+        float band=.5+.5*cos(q.y*29.+q.x*1.21);
+        h=mix(vec3(.89,.33,.051),vec3(1.,.898,.55),.53+.25*q.y+.17*band);
+        h+=.4*pow(spec,33.)+.18*pow(f,3.);
+    }
+    if(k==24){
+        vec2 flame=vec2(P.x*4.1-t*13.,P.y*5.2+P.z*1.08);
+        float hot=noise(flame)+.22*noise(flame*2.3-t);
+        float fuel=(.71+.34*hot-.58*f-.25*q.x);
+        h=mix(vec3(.85,.038,.003),vec3(1.55,.57,.023),smoothstep(.14,.78,fuel));
+        h+=vec3(.35,.39,.12)*smoothstep(.74,1.1,fuel);
+    }
+    if(k==27){
+        if(dot(n,v)<0.)n=-n;
+        float rim=pow(1.-abs(dot(v,n)),2.);
+        vec2 at=gl_FragCoord.xy/resolution;
+        vec3 lake=texture(mirrorTex,clamp(vec2(at.x,1.-at.y)+.021*n.xz,.01,.99)).rgb;
+        float foam=pow(.5+.5*sin(13.*q.x+9.*q.z+t*6.),3.);
+        h=mix(lake*.85,vec3(.033,.36,.442),.43)+vec3(.37,.68,.73)*rim;
+        h+=vec3(.63,.87,.95)*pow(abs(dot(n,normalize(l+v))),24.);
+        h+=vec3(.3,.55,.53)*smoothstep(.22,.61,q.y)*(.42+.58*foam)+.063*noise(vec2(q.x*46.,q.y*2.6-t*9.));
+    }
+    if(k==25)h=mix(vec3(.045,.375,.455),vec3(.65,.97,1.),.77*pow(f,2.)+.22*q.y+.14)+.77*pow(spec,20.);
+    if(k==5)h+=vec3(.07,.14,.04)*sh;
+    if(k==3)h+=pow(spec,38.)*vec3(1.4,1.,.75)+.24*abs(sin(n.y*7.))*a;
+    if(k==16)h*=.91+.09*smoothstep(.0,.25,fract(q.y*2.75+.16*q.x*q.x));
+    if(k==15)h=mix(vec3(.96,.27,.022),vec3(1.02,.777,.14),.51+.44*q.y+.18*q.x)+.18*max(0.,q.z)+.14*pow(f,3.);
+    if(k==7||k==26)h=C*(1.+.46*pow(f,1.4))+vec3(.18,.08,.005)*max(n.y,0.);
+    if(k==8)h=C*(1.15+.35*abs(n.y))+vec3(.36,.81,1.)*pow(f,1.25)+pow(spec,28.);
+    if(k==9)h=C*(.86+.14*q.y)+vec3(.14,.04,.09)*pow(f,2.4)+.066*max(0.,n.y)+vec3(.077,.034,.0)*cos(17.*q.x)*(.5+.5*q.y);
+
+    if(k==66){
+        // Subsurface warm backlight, raised ribs and fine, branching veins.
+        vec2 plane=vec2(abs(q.x),-q.z);
+        float len=length(plane);
+        float vein=0.;
+        float branches=0.;
+        for(int j=0;j<4;j++){
+            float theta=j==0?0.:(j==1?.743:(j==2?1.513:2.27));
+            vec2 axis=vec2(sin(theta),cos(theta));
+            float u=dot(axis,plane),v=abs(plane.x*axis.y-plane.y*axis.x);
+            float dist=abs(fract((u-.76*v)*10.8)-.5);
+            if(u>0.){
+                vein=max(vein,1.-smoothstep(.001,.014*(1.23-.77*u),v));
+                branches=max(branches,(1.-smoothstep(.005,.066,dist))*(1.-smoothstep(.09,.24,v)));
+            }
+        }
+        float speck=noise(plane*53.)*.154+fb(plane*6.194)*.29;
+        float hot=clamp(.159+.764*len+speck-.237*q.x,0.,1.);
+        h=mix(vec3(1.03,.341,.017),vec3(.748,.022,.009),smoothstep(.368,1.,hot));
+        h+=vec3(.22,.107,.036)*(noise(q.xz*39.)-.26)+.137*abs(dot(n,l));
+        h+=vec3(.128,.256,.082)*(vein+.334*branches);
+        h+=vec3(.126,.087,.02)*pow(1.-abs(dot(n,v)),3.);
+    }
+    if(k==68){
+        float along=q.y*6.-t*21.;
+        float foam=noise(vec2(q.x*4.+q.z*2.,along))+.17*sin(q.x*7.+q.z*5.+along);
+        h=mix(vec3(.008,.367,.95),vec3(.254,.94,1.08),smoothstep(.06,.86,foam));
+        h+=vec3(.617,.78,1.)*(.84*pow(f,1.13)+.76*smoothstep(.807,.913,foam));
+    }
+    if(k==67){
+        float u=q.x, section=max(.001,pow(max(0.,1.-u*u),.81));
+        float along=(q.y+.53*u*u)/section;
+        float swash=fb(vec2(abs(u)*11.-t*9.,along*7.+u*4.+.42*sin(t*8.+u*26.)));
+        float crest=smoothstep(-.014,.022,along);
+        float seam=1.-smoothstep(.008,.021,abs(along+.092-.015*sin(12.*u+9.*t)-swash*.024));
+        float edge=smoothstep(.095,.154,-along);
+        h=mix(vec3(.021,.128,.586),vec3(.016,.771,1.12),swash+.25);
+        h+=vec3(.104,.29,.33)*smoothstep(.44,.641,swash);
+        h+=vec3(.17,.35,.473)*pow(1.-abs(dot(n,v)),1.96);
+        h=mix(h,vec3(1.37,1.83,2.1),crest);
+        h+=vec3(.384,.816,.972)*(seam+.538*edge);
+    }
+    if(k==63){
+        float wave=sin(P.x*7.+P.y*5.+t*13.);
+        h=C*(.88+.146*wave)+vec3(.153,.22,.35)*pow(f,1.3)+vec3(.18,.24,.32)*smoothstep(.51,.99,q.y);
+    }
+    if(k==64){
+        float flame=fb(P.xy*vec2(1.48,.65)+vec2(P.z+t*1.55,-t*5.41));
+        h=mix(vec3(.706,.04,.051),C,.43+.52*flame);
+        h+=vec3(.75,.441,.067)*smoothstep(.33,.75,flame-.192*q.y);
+        h+=vec3(.411,.165,.037)*pow(f,1.7);
+    }
+    if(k==65){
+        float cover=fb(P.xz*2.+P.y+t*.51);
+        h=mix(vec3(.148,.065,.182),vec3(.744,.38,.357),.21+.26*n.y+.36*cover);
+        h+=vec3(.47,.223,.1)*pow(f,1.28);
+    }
+    if(k==62){
+        vec3 qq=q*1.79;
+        float vein=fb(qq.xy*3.61+2.76*qq.z)+.43*noise(qq.zy*5.98);
+        float lava=1.-smoothstep(.018,.077,abs(vein-.725));
+        float cool=.26+.74*sh*dif;
+        h=vec3(.143,.064,.149)*cool+.089*noise(q.xz*45.+q.y*34.);
+        h+=vec3(1.52,.231,.012)*lava*(.75+.27*cos(6.*t+q.y*4.));
+        h+=vec3(1.33,.173,.037)*pow(f,.9);
+        h+=vec3(1.43,.42,.057)*pow(max(0.,-n.y),2.1);
+        // The water edge reaches the near side before the two halves separate.
+        if(t>20.166&&t<20.723){
+            vec2 stepDir=vec2(-.57346,.81923);
+            float x=dot(P.xy-magic.xy,stepDir.yx*vec2(1.,-1.));
+            float y=dot(P.xy-magic.xy,stepDir);
+            float f=smoothstep(20.196,20.449,t);
+            float hit=smoothstep(.0,.074,t-20.166-.028*abs(x))*(1.-smoothstep(20.521,20.723,t));
+            float cut=abs(y+.061*x*x+.074*noise(vec2(x*22.1,3.6))-.033);
+            float soft=exp(-cut*5.77);
+            h=mix(h,vec3(.05,.44,.99),.97*hit*soft);
+            h+=hit*(vec3(.03,.641,1.32)*soft+vec3(.915,1.28,1.55)*(1.-smoothstep(.021,.056+.082*f,cut)));
+        }
+    }
+    if(k==12){
+        vec2 u=P.xz;
+        float dist=length(u-magic.xz);
+        float rip=cos(15.*dist-8.*t)*exp(-1.04*dist)*.37;
+        vec3 wave=vec3(0.);
+        vec2 tilt=-wave.gb*.74;
+        float crest=0.;
+        for(int i=0;i<4;i++){
+            vec4 w=waves[i];
+            vec2 delta=u-w.xy;
+            float a=length(delta)-w.z*2.8;
+            float env=exp(-4.6*a*a-1.9*w.z)*w.w;
+            tilt+=delta/(length(delta)+.0001)*env*cos(11.*a);
+            crest+=env*smoothstep(.50,.97,sin(16.*a));
+        }
+        float splash=max(0.,t-18.346);
+        float rho=dist-.153-splash*1.071;
+        float ring=exp(-24.*rho*rho)*cos(47.*rho)*smoothstep(18.346,18.397,t)*(1.-smoothstep(18.596,19.295,t));
+        if(t>18.346 && t<19.295){
+            tilt+=.116*ring*(u-magic.xz)/(.001+dist);
+        }
+        vec2 surf=vec2(noise(u*vec2(1.6,10.)+t*.62),noise(u*vec2(2.,7.)-t*.6))-.5;
+        vec2 uv=gl_FragCoord.xy/resolution;
+        uv.y=1.-uv.y;
+        uv+=.026*tilt+surf*vec2(.023,.052)+vec2(0.,.011)*(rip+ring*2.);
+        vec3 refl=texture(mirrorTex,clamp(uv,.001,.999)).rgb;
+        vec3 dir=refract(-v,normalize(vec3(tilt.x*.27+surf.x*.12,1.,tilt.y*.27+surf.y*.12)),.75);
+        vec2 bed=u+dir.xz*1.27/(-dir.y+.001);
+        float caustic=pow(max(0.,1.-abs(noise(bed*3.2+surf*.17+t*.14)-.49)*8.),2.);
+        vec3 floorCol=vec3(.085,.215,.347)*(.63+.33*sh+.31*noise(bed))+.067*caustic;
+        h=mix(floorCol,refl,.384+.52*pow(f,2.5))+.215*vec3(.57,.94,1.)*crest+.23*vec3(.51,.94,.99)*max(0.,wave.r*4.);
+        h+=vec3(.08,.23,.24)*max(0.,ring+.32*rip);
+        h+=vec3(.41,.528,.623)*pow(max(ring,0.),5.)+vec3(.144,.34,.438)*pow(max(-ring,0.),5.);
+        h+=vec3(1.2,.91,.58)*smoothstep(.355,.5,surf.x)*smoothstep(.1,.37,surf.y);
+        vec2 lab=u-vec2(-.15,.0);
+        float a=atan(lab.y,lab.x);float s=length(lab);
+        float filigree=hairline(s-3.54,.017)+hairline(s-3.64,.01)+hairline(s-3.15,.013);
+        filigree+=hairline(s-3.35,.09)*step(.923,cos(72.*a))+.58*hairline(s-2.87-.325*cos(a*8.),.024);
+        float macro=smoothstep(17.18,17.32,t)*(1.-smoothstep(18.76,18.89,t));
+        h+=vec3(.84,.64,.312)*filigree*.71*(1.-.97*macro);
+        h+=vec3(.03,.35,.61)*crest;
+        h*=1.-.43*eclipsed;
+        n=vec3(0.,1.,0.);
+    }
+    if(k<100&&k!=11&&k!=15&&k!=9&&k!=7&&k!=18&&k!=24&&k!=25){
+        h+=vec3(1.,.51,.13)*flare*fall(magic)*(.15+.45*max(0.,dot(n,normalize(magic-P))));
+        h+=vec3(1.,.19,.034)*blue*fall(red)*(.24+.68*max(0.,dot(n,normalize(red-P))));
+        h+=vec3(.07,.59,.96)*blue*fall(ice)*.58;
+    }
+    if(k==6||k==12||k==9||k==18||k==5){
+        vec2 d1=(P-source0).xz,d2=(P-source1).xz;
+        h*=1.-.44*exp(-dot(d1,d1)*3.6-1.53*max(0.,source0.y-P.y-.4))-.39*exp(-dot(d2,d2)*3.65-1.53*max(0.,source1.y-P.y-.4));
+    }
+    if(k>=40&&k<=46)h=glassBody(n,v,sh);
+    vec3 mist=mix(vec3(.313,.308,.558),vec3(1.01,.683,.593),smoothstep(-.79,.01,-v.y)*.88+.05);
+    float fog=1.-exp(-.00333*pow(max(d-5.,0.),2.));
+    if(k==62)fog*=.21;
+    if(k>=40&&k<=46)fog*=.41;
+    if(k==11||k==7||k==24)fog*=.62;
+    h*=1.-.53*eclipsed*float(k<=6||k==9||k==17);
+    h=mix(h,mist*(1.-.64*eclipsed),fog);
+    if(k==12&&d>12.)h=mix(h,atmosphere(normalize(P-eye)),smoothstep(12.,23.,d));
+    pixel=vec4(h,1);
+}
+"""
+PV="""#version 330
+in vec4 ps,motion;
+in vec4 tint;
+in vec3 meta;
+out vec4 col;
+out vec3 info;
+uniform mat4 vp;
+void main(){
+    vec3 x=ps.xyz;
+    col=tint;info=meta;
+    if(meta.x>3.5 && meta.x<5.5){
+        float a=motion.w;
+        vec3 vel=motion.xyz;
+        float gravity=meta.x<4.5?12.8:7.2;
+        float drag=meta.x<4.5?.95:.47;
+        x+=vel*((1.-exp(-drag*a))/drag)-vec3(0.,.5*gravity*a*a,0.);
+        vel=vel*exp(-drag*a)-vec3(0.,gravity*a,0.);
+        vec4 v0=vp*vec4(x,1),v1=vp*vec4(vel,0);
+        vec2 slope=(v1.xy*v0.w-v0.xy*v1.w)*vec2(1.7778,1.);
+        info.y=atan(slope.y,slope.x);
+        info.z=.96+min(3.9,.39*length(vel));
+        if(x.y<.004){gl_Position=vec4(0.,0.,0.,-1.);return;}
+    }
+    gl_Position=vp*vec4(x,1);gl_PointSize=ps.w;
+}
+"""
+PG="""#version 330
+layout(points) in;
+layout(triangle_strip,max_vertices=4) out;
+in vec4 col[];
+in vec3 info[];
+out vec2 uv;
+flat out vec4 c;
+flat out int kind;
+uniform float zoom;
+void main(){
+    vec4 p=gl_in[0].gl_Position;
+    if(p.w<.08)return;
+    float a=info[0].y;
+    mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a));
+    for(int j=0;j<4;j++){
+        uv=vec2((j&1)*2-1,(j>>1)*2-1);
+        vec2 xy=m*(uv*vec2(info[0].z,1.))*gl_in[0].gl_PointSize*zoom;
+        gl_Position=p+vec4(xy*vec2(.5625,1.),0,0);
+        c=col[0];kind=int(info[0].x+.5);
+        EmitVertex();
+    }
+    EndPrimitive();
+}
+"""
+PF="""#version 330
+in vec2 uv;
+flat in vec4 c;
+flat in int kind;
+out vec4 pixel;
+void main(){
+    float r=length(uv);if(r>1.)discard;
+    float a=exp(-5.*r*r)*(1.-r);
+    if(kind==1)a+=2.*pow(max(1.-sqrt(abs(uv.x))-sqrt(abs(uv.y)),0.),1.8)+.44*exp(-68.*r*r);
+    if(kind==2)a=.71*smoothstep(1.,.8,r)+.31*exp(-85.*(r-.83)*(r-.83));
+    if(kind==3)a=exp(-90.*uv.y*uv.y)*(1.-abs(uv.x));
+    if(kind==4){
+        float rim=smoothstep(.5,.86,r);
+        a=(.081+.5*rim+1.25*exp(-21.*dot(uv-vec2(.23,.42),uv-vec2(.23,.42))))*(1.-smoothstep(.86,.98,r));
+    }
+    if(kind==5)a=exp(-6.*uv.y*uv.y)*(1.-abs(uv.x));
+    if(kind==6){
+        float swirl=sin(uv.x*8.+cos(uv.y*7.1))*.069+.036*cos(12.3*uv.y+3.6*uv.x);
+        float opacity=c.a*(1.-smoothstep(.098,.94,r+swirl))*(.613+.166*uv.y);
+        pixel=vec4(c.rgb*opacity,opacity);
+        return;
+    }
+    pixel=vec4(c.rgb*c.a*a,0.);
+}
+""".replace("smoothstep(1.,.8,r)","(1.-smoothstep(.8,1.,r))")
+QUAD="""#version 330
+out vec2 st;
+void main(){st=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(2.*st-1.,0,1);}
+"""
+POST="""#version 330
+uniform sampler2D img,dep,sunDepth;
+uniform mat4 fromClip;
+uniform float focal,aperture,flash,time;
+in vec2 st;
+out vec4 outp;
+void main(){
+    float z=texture(dep,st).x;
+    float d=.07/(1.-z*.999);
+    float blur=clamp(abs(1.-focal/d)*aperture-.42,0.,4.);
+    vec3 r=textureLod(img,st,blur).rgb;
+    vec3 b=textureLod(img,st,3.).rgb*.58+textureLod(img,st,5.).rgb*.42;
+    r+= .24*max(vec3(0),b-.71)+.037*b*b;
+    vec3 shoulder=max(r-.82,vec3(0.));r=min(r,vec3(.82))+.18*(1.-exp(-shoulder*5.55));
+    // Integrate sun visibility along a view ray, with a stratified per-pixel offset.
+    float beam=0.,farD=min(15.,d);
+    vec4 nearLS=fromClip*vec4(2.*st-1.,-1.,1.);
+    vec4 farLS=fromClip*vec4(2.*st-1.,1.,1.);
+    float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+    for(int j=0;j<10;j++){
+        float s=.07+(float(j)+jitter)*farD*.1;
+        vec3 uv=mix(nearLS.xyz/nearLS.w,farLS.xyz/farLS.w,(s-.07)/69.93)*.5+.5;
+        if(max(abs(uv.x-.5),abs(uv.y-.5))<.499){
+            float shine=smoothstep(uv.z-.004,uv.z+.004,texture(sunDepth,uv.xy).r);
+            beam+=shine*(.32+.68*pow(.5+.5*sin(uv.x*37.+uv.y*21.),4.));
+        }
+    }
+    r+=vec3(1.,.731,.403)*beam*.00154*farD;
+    r=mix(r,vec3(dot(r,vec3(.299,.587,.114))),-.081);
+    r*=1.018-.45*dot(st-.5,st-.5);
+    r+=.004*(fract(sin(dot(gl_FragCoord.xy,vec2(12.3145,78.233)))*4337.)-.5);
+    float tense=smoothstep(19.316,19.462,time)*(1.-smoothstep(19.504,19.535,time));
+    float kick=smoothstep(19.519,19.55,time)*(1.-smoothstep(19.55,19.71,time));
+    float torn=smoothstep(19.906,19.973,time)*(1.-smoothstep(20.181,20.231,time));
+    if(tense>0.) r*=mix(vec3(1.),vec3(.42,.601,.73),tense);
+    if(kick+torn>.0001){
+        // Short exposure centred on the launch, leaving the middle readable.
+        vec2 source=mix(vec2(.397,.56),vec2(.411,.638),torn);
+        vec2 v=st-source;
+        float outer=smoothstep(.136,.543,length(v))*max(kick,torn);
+        vec3 acc=vec3(0.);
+        for(int j=1;j<=6;j++){
+            vec2 samplePos=st-v*(float(j)*.027*outer);
+            acc+=textureLod(img,clamp(samplePos,.002,.998),1.).rgb;
+        }
+        r=mix(r,acc/6.,.691*outer);
+        float a=atan(v.y,v.x);
+        float hash=fract(172.97*sin(floor(21.*a)*13.791));
+        float edge=abs(fract(21.*a)-.5);
+        float speed=(1.-smoothstep(.012,.047+min(.11,fwidth(edge)),edge))*step(.523,hash);
+        r+=vec3(.103,.231,.3)*speed*outer*smoothstep(.192,.374+hash*.124,length(v));
+    }
+    float strike=smoothstep(20.207,20.238,time)*(1.-smoothstep(20.24,20.306,time));
+    r+=vec3(.051,.167,.225)*strike;
+    r=mix(r,vec3(1.,.937,.86),flash);
+    outp=vec4(r,1.);
+}
+"""
+
+
+class Render:
+    def __init__(self,width):
+        self.ctx=g=gl.create_standalone_context(require=330)
+        print(g.info['GL_RENDERER'],flush=True)
+        self.size=(width,width*9//16)
+        self.mix=g.program(vertex_shader=VERT,fragment_shader=FRAG)
+        self.particles=g.program(vertex_shader=PV,geometry_shader=PG,fragment_shader=PF)
+        self.post=g.program(vertex_shader=QUAD,fragment_shader=POST)
+        self.quad=g.vertex_array(self.post,[])
+        self.grid={}
+        self.mask=g.depth_texture((1536,1536));self.mask.compare_func=''
+        self.shadow=g.framebuffer(depth_attachment=self.mask)
+        self.rtt=g.texture((width//2,width*9//32),4,dtype='f2')
+        self.mirror=g.framebuffer([self.rtt],g.depth_renderbuffer(self.rtt.size))
+        self.col=g.texture(self.size,4,dtype='f2')
+        self.dep=g.depth_texture(self.size);self.dep.compare_func=''
+        self.scene=g.framebuffer([self.col],self.dep)
+        self.aa=g.framebuffer([g.renderbuffer(self.size,4,samples=4,dtype='f2')],g.depth_renderbuffer(self.size,samples=4))
+        self.output=g.simple_framebuffer(self.size)
+        self.dummy=g.texture((2,2),4)
+        self.sbuf=g.buffer(reserve=15*4*7500,dynamic=True)
+        self.ss=g.vertex_array(self.particles,[(self.sbuf,"4f 4f 3f 4f","ps","tint","meta","motion")])
+        self.world=g.texture(self.size,4,dtype='f2')
+        self.back=g.framebuffer([self.world])
+        self.mix['behind']=3
+        self.mix['shadowTex']=0;self.mix['mirrorTex']=1;self.mix['resolution']=self.size
+        self.post['img']=0;self.post['dep']=1
+        self.env=grove()
+        self.upload(self.env,'bg')
+    def upload(self,items,batch):
+        for name,part in items.parts.items():
+            key=batch+name
+            if key not in self.grid:
+                v,idx=geometry(name);g=self.ctx
+                ib=g.buffer(reserve=4*16*max(128 if name=='halo' else 3600,len(part)),dynamic=True)
+                vao=g.vertex_array(self.mix,[(g.buffer(v),'3f 3f','point','normal'),(ib,'3f 3f 3f 3f 4f /i','col0','col1','col2','origin','tint')],g.buffer(idx))
+                self.grid[key]=ib,vao
+            ib,vao=self.grid[key];ib.write(np.asarray(part,dtype='f'))
+    def frame(self,t,effects=True,measure=False):
+        scene,eye,at,lens,bank,focus,ap=animate(t)
+        self.upload(scene,'fg')
+        g=self.ctx;m=self.mix
+        self.dummy.use(3)
+        m['eclipsed']=scene.eclipse
+        m['mood'].write(scene.mood)
+        m['gaze'].write(scene.gaze)
+        m['pockets'].write(gas_cells(t))
+        g.enable_only(gl.DEPTH_TEST)
+        self.dummy.use(0);self.dummy.use(1)
+        sun=V(-.482,1.,.24)
+        view=cam(eye,at,lens,bank)
+        target=V(at[0],.55,at[2])
+        light=cam(target+12*unit(sun),target,0,ortho=6.2)
+        m['lightspace'].write(light.T.copy())
+        m['sun']=tuple(sun);m['magic']=tuple(scene.star);m['flare']=scene.glow
+        m['blue']=scene.flashlight;m['red']=tuple(scene.flame);m['ice']=tuple(scene.ice);m['t']=t
+        for i in range(2):
+            m['source'+str(i)]=tuple(scene.actors[i] if i<len(scene.actors) else V(0,50,0))
+        rip=(scene.ripples[-4:]+[(0.,0.,0.,0.)]*4)[:4]
+        m['waves'].write(np.asarray(rip,dtype='f'))
+        for j in (0,1,2):
+            if j==0:
+                self.shadow.use();self.shadow.clear()
+                vp=light;pos=eye
+            if j==1:
+                self.mirror.use();self.mirror.clear(.98,.825,.655)
+                self.mask.use(0)
+                pos=eye*V(1,-1,1)
+                vp=cam(pos,at*V(1,-1,1),lens,-bank)
+            if j==2:
+                self.aa.use();self.aa.clear(.98,.825,.655)
+                self.rtt.use(1);vp=view;pos=eye
+            m['eye']=tuple(pos);m['passid']=j;m['vp'].write(vp.T.copy())
+            def draw(batch,collection,soft):
+                for name,parts in collection.parts.items():
+                    if (name in ('jelly','drop'))!=soft:continue
+                    if name=='water' and j!=2:continue
+                    self.grid[batch+name][1].render(instances=len(parts))
+            draw('bg',self.env,False)
+            draw('fg',scene,False)
+            if j==2:
+                # Resolve just the opaque layers. Never sample the target being drawn into.
+                g.copy_framebuffer(self.back,self.aa)
+                self.aa.use();self.world.use(3)
+            draw('fg',scene,True)
+        count=0
+        if effects and scene.sparks:
+            g.enable(gl.BLEND);g.blend_func=gl.ONE,gl.ONE_MINUS_SRC_ALPHA;self.aa.depth_mask=False
+            self.sbuf.write(np.asarray(scene.sparks,dtype='f'))
+            self.particles['vp'].write(view.T.copy());self.particles['zoom']=1/np.tan(radians(lens/2))
+            if measure:
+                qry=g.query(primitives=True)
+                with qry:self.ss.render(gl.POINTS,vertices=len(scene.sparks))
+                count=qry.primitives
+            else:self.ss.render(gl.POINTS,vertices=len(scene.sparks))
+            self.aa.depth_mask=True
+        g.copy_framebuffer(self.scene,self.aa);self.output.use();g.enable_only(0);self.col.build_mipmaps(0,5)
+        self.col.use(0);self.dep.use(1)
+        self.mask.use(2)
+        self.post['sunDepth']=2
+        self.post['fromClip'].write((light@np.linalg.inv(view)).T.astype('f').copy())
+        self.post['focal']=np.linalg.norm(eye-at)*focus;self.post['aperture']=ap
+        self.post['time']=t
+        self.post['flash']=scene.flash
+        self.quad.render(vertices=3)
+        data=self.output.read(components=3,alignment=1)
+        err=g.error
+        if err!='GL_NO_ERROR':raise RuntimeError(err)
+        return data,count
+
+
+def grove():
+    g=Scene()
+    g.geom('orb',V(-6,4,0),V(46,41,47),'ffccb5',61)
+    g.geom('water',V(-5.,0,0),V(31.,1,26.),'405399',12)
+    realm.scenery(g,Rig,V,X,Y,Z,S)
+    return g
+
+
+def newscene(t):
+    g=Scene()
+    realm.drift(g,t,Rig,V,X,Y,Z,S)
+    g.star=V(0,0,0);g.glow=.014;g.flashlight=0.;g.flash=0.
+    g.flame=g.ice=V(0,-99,0)
+    return g
+
+
+def blink(t,*times):
+    return max([window(t,q-.085,q-.021,q+.031,q+.135) for q in times]+[0.])
+
+
+def jelly(g,t,who,pos,yaw=0,tilt=0,roll=0,stretch=1.,size=1.,mood=(0,0,.12,.8),
+          gaze=(0.,0.,1.,0.),hands=0.,flap=0.):
+    # The determinant remains constant through squash, then the crown rocks on a delay.
+    base=Rig(g,pos,Y(yaw)@Z(roll)@X(tilt))
+    sx=.912*size/sqrt(stretch)
+    sy=.792*size*stretch
+    body=base.joint(O,S(sx,sy,.953*sx))
+    color=('ff3d3e','18b6fd','bf60fd')[who]
+    accent=('ffa527','82ebff','fff485')[who]
+    g.mood[who]=V(*mood);g.gaze[who]=V(*gaze)
+    if who<2:
+        g.actors.append(pos)
+        if who==0:g.flame=pos
+        else:g.ice=pos
+    body.add(O,1.,color,40+who,m='jelly')
+    # The forehead token, ears and paws are separate meshes.
+    wobble=.11*sin(t*6.4+who)+.42*(stretch-1.)+.21*flap
+    crown=base.joint((0,sy*.743,.007),Z(.071*sin(t*5.12+who))@S(size))
+    if who==0:
+        for side in (-1,1):
+            angle=.447+.13*side*sin(6*t-.3)+.1*flap
+            horn=crown.joint((side*.444,-.085,-.012),Z(-side*angle)@X(-.49-wobble))
+            horn.add((0,.211,0),(.138,.196,.138),'ffe281',23,m='bud')
+            horn.add((0,.096,0),(.156,.064,.16),'c62336',3)
+            horn.add((0,.139,0),(.145,.027,.147),'ffb745',7)
+            horn.add((0,.207,0),(.144,.014,.145),'f29629',3)
+            wing=base.joint((side*.762*size,.015,-.072),Z(-side*(.56+.29*sin(t*12)+wobble))@S(side*size,size,size))
+            for i in range(3):
+                feather=wing.joint((i*.078,-i*.069,-.09),Z(-.49-i*.52))
+                feather.add((0,.186,0),(.087,.268-i*.031,.075),('ff952f','ff5726','e92347')[i],7,m='bud')
+        tuft=crown.joint((.0,.166,-.025),X(-.27+wobble)@Z(-.35+.21*sin(5*t)))
+        tuft.add((0,.166,0),(.136,.25,.152),'ff5718',7,m='drop')
+        tuft.add((-.042,.112,.112),(.088,.176,.082),'ffcf38',7,m='drop')
+        tuft.add((-.163,.115,0),(.054,.11,.063),'ff9427',7,Z(.43),m='drop')
+        g.spark(tuft.world((0,.19,.06)),.35*size,'ff672d',.6)
+        body.add((0,.526,.759),(.097,.106,.059),'ffb652',3,m='star')
+    elif who==1:
+        for side in (-1,1):
+            tip=.51+.081*sin(t*7.5+side)-.3*flap+.29*(1.-stretch)
+            ear=crown.joint((side*.375,-.02,-.053),Z(-side*tip)@X(-.31+wobble*.51))
+            ear.add((0,.278,0),(.149,.408,.131),'cfedff',1,m='bud')
+            ear.add((0,.308,.068),(.101,.319,.091),'65cfff',8,m='bud')
+            ear.add((0,.299,.143),(.047,.214,.046),'a296f4',7,m='bud')
+            ear.add((0,.097,.006),(.172,.04,.163),'ffe192',3,m='gem')
+            for j in range(3):
+                fin=body.joint((side*.873,.101-j*.108,-.092),Z(-side*(1.26+.35*j+.133*sin(6*t))))
+                fin.add((0,.136,.02),(.088,.266,.09),'b3f5ff' if j!=1 else '6eb7ff',8,m='bud')
+        # A tiny orbit of pearls and a sapphire.
+        for i in range(-5,6):
+            a=.14*i
+            y=.578+.089*(1.-cos(3*a))
+            body.add((.85*sin(a),y,.759*cos(a)),.034,'ecfbff',3,m='bead')
+        body.add((0,.551,.796),(.114,.151,.058),'fff9b7',3,m='shard')
+        body.add((0,.553,.835),(.085,.121,.049),'3faaff',8,m='shard')
+    else:
+        crown.add((0,.31,0),(.25,.25,.16),'ffd45b',7,Z(t*.4),m='star')
+        for s in (-1,1):
+            crown.add((s*.245,.183,.014),(.067,.136,.079),'fff08f',23,Z(-.57*s),m='bud')
+    for side in (-1,1):
+        lift=hands*(1. if (side>0)==(who==0) else .44)
+        arm=base.joint((side*(.83-.244*lift)*sx,sy*(-.354+.789*lift+.046*sin(5.81*t+side)),sx*(.561+.191*lift)),Z(-side*(.97+lift*1.15)))
+        arm.add(O,V(.158,.198,.157)*size,'ff7464' if who==0 else '76ebff' if who==1 else 'e3b5ff',44,m='drop')
+    return body
+
+
+def pollen(g,t,at):
+    for j in range(162):
+        a=2.399*j
+        x=(j*1.61803+7.-at[0]+sin(a+t*.47))%15.-7.5
+        pos=V(at[0]+x,.24+(j*.12463)%8.3+.27*cos(t+j),-5.5+(j*1.4726)%4.97)
+        amp=.165+.64*(.5+.5*sin(j+t*3))
+        g.spark(pos,.047+.053*sin(j*.7)**2,'ffdf78' if j%3 else '90fff5',amp,1)
+        if j%4==0:g.spark(pos,.33,'ffac2a',amp*.37)
+
+FIRE='ff481b';GOLD='ffbc3e';CYAN='18d7ff';MOON='a2faff';PINK='f95dff'
+R0=V(-2.24,0.,0.);B0=V(2.24,0.,0.);CRASH=V(-15.,.012,.0)
+BLUE=V(-1.,0.,0.);MID=V(-5.,.0,0.);HIT=V(-5.7,6.72,.0)
+def arc(g,p,r,c,power,rot=I,count=52,w=.048):
+    for j in range(count):
+        a=j*2*pi/count
+        g.spark(p+rot@V(cos(a)*r,sin(a)*r,0),w,c,power,0)
+
+
+def line(g,a,b,r,c,mat=7,mesh='gem'):
+    d=b-a; length=np.linalg.norm(d)
+    if r>.0008 and length>.0002:g.geom(mesh,(a+b)*.5,V(r,length*.521,r),c,mat,fit(d))
+
+
+def ring(g,o,r,c,R=I,k=7):
+    if r>.007:g.geom('halo',o,r,c,k,R)
+
+
+def seal(g,t,o,r,warm,R=I,complexity=10):
+    if r<.02:return
+    a,b=(GOLD,FIRE) if warm else (MOON,CYAN)
+    m=R@Z((.766 if warm else -.691)*t)
+    for scale,c in [(1.,b),(.936,a),(.788,b),(.61,a),(.37,b)]:
+        ring(g,o,r*scale,c,m)
+    for j in range(complexity):
+        rad=j*2*pi/complexity
+        d=m@Z(rad)
+        u=d@V(r*.863,0,.014)
+        g.geom('shard',o+u,V(.024,.069,.032)*r,a,7,d@Z(1.571))
+        g.spark(o+u,.11*r,b,.47,1,rad+t)
+        line(g,o+d@V(r*.615,0,0),o+d@Z(pi*4/complexity)@V(r*.615,0,0),.006*r,a)
+        for k in (1,2,3):
+            f=d@Z(k*1.571/complexity)
+            line(g,o+f@V(.892*r,0,.0),o+f@V(.92*r,0,0),.006*r,a)
+    arc(g,o,r,b,.55,m,64,r*.082)
+
+
+def streak(g,t,points,w,c,hot,fluid=False):
+    # Tapers from a broad head to a pointed tail. End points are world positions.
+    for j,(a,b) in enumerate(zip(points,points[1:])):
+        u=j/len(points);width=w*(1-u)**.77
+        line(g,a,b,width,c,63 if fluid else 7,'orb' if fluid else 'gem')
+        g.geom('gem',a,width,c,63 if fluid else 7)
+        g.spark(a,width*2.55,c,.298)
+        if not fluid:
+            line(g,a+V(0,0,width*.66),b+V(0,0,width*.66),width*.48,hot,7)
+        if j%2==0:
+            g.spark(a+V(0,width*.67,.021),.088,hot,.88,3,.16*sin(j+t),2.1)
+
+
+def bolt(g,t,a,b,c=CYAN,w=.018,amp=.16,seed=0):
+    prev=a;step=int(t*21)*5.74+seed
+    for j in range(1,12):
+        f=j/11
+        p=blend(a,b,f)+V(sin(26.23*j+step),cos(j*36.1+step),.48*cos(24*j+step))*(amp*sin(f*pi))
+        line(g,prev,p,w,c)
+        line(g,prev+V(0,0,w),p+V(0,0,w),w*.56,'efffff')
+        g.spark(p,.145,c,1.27)
+        prev=p
+
+
+def spray(g,p,dt,power,warm=False,both=False,seed=0,small=False):
+    if not 0.<dt<1.68:return
+    g.ripple(p,dt,power*.572)
+    for j in range(54 if small else 123):
+        d=dt-.112*(j*1.732%1)
+        if d<0:continue
+        a=2.39996*j+seed
+        s=.41+.59*(j*.613%1.)
+        size=.023+.024*(j*.181%1.)
+        vel=V(cos(a)*(1.46+2.66*s),(1.4+4.57*(1-s)),sin(a)*(1.46+1.84*s))*power
+        isfire=warm if not both else j%2
+        c=('ff791c' if j%3 else 'ffe245') if isfire else ('74fcff' if j%3 else '45aaef')
+        g.launch(p,vel,d,size*power,c,1.33*smooth(1.19,.47,d),5 if isfire else 4)
+        if j%4==0 and not small:
+            s1=p+vel*((1.-exp(-d*.84))/.84)-V(0,5.54*d*d,0.)
+            if s1[1]>.028 and d<.95:
+                g.geom('drop',s1,V(.85,1.84,.85)*(size*1.63*power),FIRE if isfire else CYAN,44,fit(vel-V(0,11.*d,0)))
+    if not small and dt<.53:
+        ht=power*dt*(4.21-7.87*dt)
+        if ht>.002:
+            r=.21+dt*power*1.62
+            g.geom('crown',p,V(r,ht,r),FIRE if warm else CYAN,63,Y(dt*.76))
+
+
+def blast(g,t,p,time,scale=1.,dual=True):
+    age=t-time
+    if age<=0 or age>1.49:return
+    env=smooth(1.43,.14,age)
+    g.spark(p,(.972+1.86*age)*scale,'ffebca',env*(.71+1.64*smooth(.606,.0,age)))
+    for i in range(152):
+        a=i*2.4
+        s=.36+.96*(i*.618%1.)
+        v=V(cos(a)*7.3,6.3*sin(a)+.41,sin(6.*a)*5.14)*s*scale
+        col=CYAN if dual and i%2 else ('ff9022' if i%3 else 'ffcc53')
+        g.launch(p,v,age,(.021+i%4*.017)*scale,col,1.46*env,5)
+        if i%4==0:
+            q=p+v*age-V(0,4.74*age*age,0)
+            if q[1]>.023:
+                w=(.122-.06*(i*.412%1))*env*scale
+                g.geom('drop',q,V(.73,2.45,.73)*max(w,.004),col,44,fit(v-V(0,9.48*age,0)))
+    for j in range(3):
+        phase=age-.061*j
+        if .002<phase<.74:
+            r=scale*(.17+phase*(8.67+j*.74))
+            R=X(.48+j*.48)@Y(.37*j)
+            ring(g,p,r,(CYAN,GOLD,'ffedca')[j],R)
+            arc(g,p,r,(GOLD,CYAN,MOON)[j],.76*env,R,88,.15*scale)
+
+
+def meteor(g,t,p,size):
+    if size<.016:return
+    phase=Y(.69*t)@Z(-.281*t)
+    g.geom('comet',p,size,'481f23',62,phase)
+    g.spark(p,size*2.54,'ff430d',.93)
+    for j in range(51):
+        angle=j*2.4
+        y=.97-1.94*j/50
+        ux=sqrt(max(0.,1-y*y))
+        r=.052+.167*((j*.731)%1.)
+        v=phase@V(ux*sin(angle),y,ux*cos(angle))
+        g.geom('stone',p+size*v*(.99+.108*sin(t*4+j)),V(.87,1.3,.95)*size*r,'352031',62,phase@X(j))
+        q=V(.734*cos(angle),.423,.697*sin(angle))
+        q1=p+size*q
+        length=size*(.741+1.245*sin(j*2.57+t*3.25)**2)
+        g.geom('bud',q1+V(-.332*length,length*.58,0),V(.107*size,length*.764,.144*size),FIRE if j%2 else GOLD,64,Z(.43+.127*cos(t*3+j)))
+        f=(t*1.633+j*.3889)%1.
+        g.spark(q1+V(-.68,2.35,.073)*size*f,.188*size,'ff7521',1.34*(1.-f),3,1.92,3.2)
+    for i in range(2):
+        ring(g,p,size*(1.1+i*.09),('ff671e','ffbd57')[i],Z(t*.38)@X(1.423+i*.15))
+
+
+def water_blade(g,t,q,d,extent):
+    if extent<.012:return
+    u=unit(V(d[1],-d[0],0))
+    basis=np.stack([u,d,np.cross(u,d)],axis=1)
+    g.geom('sickle',q,extent,'15d8ff',67,basis)
+    for j in range(43):
+        x=(j/42-.5)*2.
+        p=q+extent*(u*x-d*.53*x*x)
+        bright=.62+.36*cos(3.69*x+14.5*t)
+        g.spark(p,extent*(.057+.072*(1.-x*x)),CYAN,.77*bright)
+        if j%6==0:g.spark(p,.037*extent,'efffff',1.34,1,j+t)
+        travel=(t*3.14+j*.3618)%1.
+        spraywidth=extent*(.027+.011*sin(39.*x))*(1.-.79*travel)
+        vec=-d*(.125+.419*travel)+u*travel*x*.225+V(0,0,.064*sin(3.13*j+3.77*t))
+        if j%2:
+            g.geom('drop',p+vec*extent,V(.72,1.85,.72)*spraywidth,'48dbff',44,fit(vec))
+        g.spark(p+vec*extent,.055*extent,MOON,1.04*(1.-travel),3,2.16,2.71)
+
+
+def breath_state(t):
+    # Slow intake, a beat at full stretch, then a controlled release.
+    return window(t,16.102,16.687,16.754,17.277)
+
+
+def mouth_vapour(g,t,b):
+    # One emitter at the positive local X corner, screen right in the focus shots.
+    if not (16.723<t<17.625 or 18.809<t<19.527 or 19.74<t<20.2):return
+    if t<17.625:
+        start,stop,life,volume=16.743,17.194,.388,1.
+    elif t<19.527:
+        start,stop,life,volume=18.85,19.381,.302,.731
+    else:
+        start,stop,life,volume=19.757,19.933,.23,.586
+    opening=g.mood[1,2]
+    held=window(t,16.068,16.411,19.672,20.249)*(1.-smooth(.71,1.306,opening))
+    width=.055+.108*g.mood[1,3]+.047*held
+    half_height=.011+.094*opening
+    corner=b.world((.969*width,-.18-.38*half_height-.016*held,1.058))
+    for j in range(50):
+        born=start+.012*j+.009
+        a=(t-born)/life
+        if not .0<a<1. or born>stop:continue
+        env=window(born,start,start+.047,stop-.073,stop)
+        mass=env*(1.-a**1.52)*smooth(1.,.593,a)
+        r=(.022+.156*a+.081*a*a)*(.978+.169*sin(j*1.861))*volume**.52
+        outward=1.034*a-.156*a*a+.092*a*sin(10.97*a+1.52)
+        climb=-.103*sin(pi*a)+.459*a**2+.081*a*sin(14.*a+1.)
+        disp=b.r@V(outward,climb,.363*a+.154*sin(2.765*a))
+        # As the head tilts up, let the escaping wisp drift below the eye.
+        deflect=window(t,19.139,19.355,19.475,19.516)
+        q=corner+disp*volume+V(.086,-.249,0.)*deflect*a
+        mass*=1.-.47*deflect*a
+        g.spark(q,r,'edfaff',1.097*mass,6,.44+sin(7.1*a+j*.113)*2.,1.34)
+        if j%2:
+            g.spark(q+b.r@V(.037*a,.061*a*sin(15.*a),.033*a),r*.81,
+                    'ffffff',.841*mass,6,1.41*j+a,1.42)
+
+
+SHOT=19.53
+CONTACT=20.23
+
+
+def pressure_pose(t):
+    """The last push against the lake and the slide are anchored in world space."""
+    shock=window(t,15.528,15.681,15.99,16.312)
+    ready=window(t,16.084,16.677,19.458,19.545)
+    take=window(t,19.457,19.531,19.568,19.738)
+    load=window(t,19.183,19.442,19.479,19.533)
+    dt=max(0.,t-SHOT)
+    # Water drag slows the horizontal reaction impulse.
+    slip=3.153*(1.-exp(-6.56*dt))
+    squash=window(t,19.559,19.644,19.683,19.83)
+    spring=window(t,19.703,19.791,19.809,19.931)
+    bob=.108*sin(dt*28.)*exp(-dt*5.4)
+    stretch=(1.+.135*shock-.172*ready+.019*sin(15.32*t)*ready
+             -.243*load+.196*take-.414*squash+.116*spring+bob)
+    breath=breath_state(t)
+    stretch+=.212*breath
+    yaw=-1.311+.709*ready+.174*shock-.238*load+.517*smooth(19.639,19.95,t)
+    pitch=-.423+.481*ready-.19*shock-.166*load-.285*take+.473*squash+.292*smooth(19.68,20.2,t)-.128*breath+.113*window(t,16.771,17.271,18.713,18.956)
+    bank=-.054*ready+.055*shock+.115*load-.186*take-.318*squash+.134*spring
+    # A short lunge precedes the recoil. The feet of the jelly stay in the lake.
+    x=-1.+.185*load-.386*take+slip
+    pos=V(x,.734*stretch*(1.+.119*breath)-.109*squash+.079*spring,.058*sin(8.*dt))
+    return pos,yaw,pitch,bank,stretch
+
+
+def nozzle(t):
+    pos,yaw,pitch,bank,stretch=pressure_pose(t)
+    sx=.912/sqrt(stretch)
+    return pos+(Y(yaw)@Z(bank)@X(pitch))@V(0.,-.219*.792*stretch,1.027*.953*sx)
+
+
+ORIGIN=nozzle(SHOT)
+CONTACT_POINT=HIT+V(.0,.0,2.62)
+ATTACK=unit(HIT-ORIGIN)
+CROSS=unit(V(ATTACK[1],-ATTACK[0],0.))
+NORMAL=np.cross(CROSS,ATTACK)
+
+
+def blade_path(t):
+    # Fast release, a cutaway to the skidding caster, then a pass along the
+    # near hemisphere. Avoid advancing the blade inside the rock before contact.
+    age=max(0.,t-SHOT)
+    launch=.407*(1.-exp(-13.81*age))
+    run=max(0.,(age-.303)/.397)
+    f=min(1.,launch+.59305*(.077*run+.923*run**2.84))
+    travel=blend(ORIGIN,HIT,f)
+    travel+=V(0,0,2.62)*smooth(.318,.959,f)
+    if t>=CONTACT:
+        travel=blend(CONTACT_POINT,HIT,smooth(20.268,20.392,t))
+        travel+=ATTACK*max(0.,t-20.456)*13.634
+    extent=.052+1.51*(1.-exp(-27.9*age))+1.961*smooth(.269,.708,age)
+    return travel,extent
+
+
+def pressure_wave(g,t):
+    age=t-SHOT
+    if not -.226<age<.568:return
+    if age<0.:
+        attract=smooth(-.226,-.034,age)
+        front=nozzle(t)
+        for j in range(38):
+            a=j*2.39996
+            d=V(cos(a),sin(a),.14*sin(a*4.))
+            r=(1.-attract)*(.49+.731*(j*.681%1))+.039
+            g.spark(front+d*r,.049,CYAN if j%3 else MOON,.99*attract,3,a,3.7)
+        g.spark(front,.477*attract,MOON,.77*attract)
+        return
+    # Two separate pressure fronts leave the mouth normal to the aim.
+    normal=np.stack([CROSS,NORMAL,ATTACK],axis=1)
+    for j in range(2):
+        dt=age-.057*j
+        if .0<dt<.238:
+            fade=smooth(.238,.046,dt)
+            radius=.158+dt*(13.54-2.45*j)
+            p=ORIGIN+ATTACK*(.059+dt*4.19)
+            for k in range(76):
+                a=2.*pi*k/76.
+                u=normal@V(cos(a),sin(a),0)
+                r=radius*(1.+.006*cos(13*a+age*22.))
+                g.spark(p+u*r,(.062+.021*cos(5*a))*(1.+dt),MOON if j else CYAN,fade*1.424)
+                if k%3==1:
+                    g.spark(p+u*r*1.044,.049,'f7ffff',fade*1.17,3,a,2.6)
+    flash=smooth(.209,.004,age)
+    g.spark(ORIGIN,.505,MOON,flash*.89)
+    for j in range(81):
+        a=j*2.39996
+        dt=age-.038*(j*.618%1)
+        if dt<.0:continue
+        d=CROSS*cos(a)+NORMAL*sin(a)
+        vel=ATTACK*(3.98+10.1*(j*.352%1))+d*(1.42+4.65*(j*.817%1))
+        g.launch(ORIGIN,vel,dt,.046+.016*sin(3.*a),'e2ffff' if j%4 else CYAN,.783*smooth(.306,.016,dt),5)
+
+
+def skid_wake(g,t):
+    # The stationary launch ring, staggered bow waves and final crest show
+    # the distance travelled even when the view changes focal length.
+    dt=t-SHOT
+    if not .0<dt<.921:return
+    pivot=V(-1.382,.018,0)
+    spray(g,pivot,dt,1.048,seed=4)
+    for j in range(4):
+        when=(.035,.087,.162,.246)[j]
+        d=dt-when
+        if d<=0.:continue
+        q=pressure_pose(SHOT+when)[0].copy()
+        q[1]=.025
+        power=(.614,.926,1.328,.869)[j]
+        g.ripple(q,d,.34*power)
+        for k in range(58):
+            angle=2.4*k+j
+            a=d-.059*(k*.412%1)
+            if a<=0:continue
+            speed=2.62+4.71*(k*.473%1)
+            v=V(1.21+2.68*cos(angle),speed*.807+.447*cos(angle),3.86*sin(angle))*power
+            col='78efff' if k%2 else 'd2fbff'
+            g.launch(q,v,a,.023+.037*(k*.719%1),col,.963*smooth(.61,.06,a),4)
+            if k%5==0:
+                p=q+v*((1.-exp(-a*.95))/.95)-V(0.,6.4*a*a,0.)
+                if p[1]>.042:
+                    w=(.029+.021*sin(k*4.)**2)*power
+                    g.geom('drop',p,V(w,w*2.17,w),'67dfff',44,fit(v-V(0.,12.8*a,0)))
+        if d<.329:
+            r=.139+2.12*d
+            h=power*min(1.,d*11.)*smooth(.329,.088,d)
+            if h>.008:
+                g.geom('crown',q,V(.762*r,h*1.217,r),CYAN,63,Y(j*.59))
+    # Sheets of water peel back from the trailing hemisphere.
+    f=window(dt,.034,.148,.263,.482)
+    if f>.017:
+        point=pressure_pose(t)[0]
+        for j in range(8):
+            a=j/7.
+            pts=[]
+            for k in range(11):
+                r=k/10.
+                pts.append(V(point[0]+.476+r*(.469+.469*a),
+                             .056+f*(.226+r*(.677+.658*sin(a*2.93))-.198*r**2),
+                             -.64+1.03*a+r*(a-.38)*.88))
+            streak(g,t,pts,.111*f,'46caff' if j%2 else '79efff',MOON,True)
+
+
+def blade_wake(g,t,centre,extent):
+    age=t-SHOT
+    amp=window(age,.041,.152,.674,.722)
+    if amp<.005:return
+    # Water tears off at the two tips. Smaller streaks have their own phase.
+    for j in range(43):
+        k=(j*.616+t*2.74)%1.
+        along=.62+.43*sin(j*2.4)
+        u=(1 if j%2 else -1)*extent*along
+        tail=ATTACK*(.53*extent*along**2+.119+2.676*k)
+        pos=centre+CROSS*u-tail+NORMAL*(.184*sin(j*2.4))
+        g.spark(pos,.056*amp,MOON,.98*(1.-k),3,2.26,7.69)
+    for side in (-1,1):
+        for i in range(3):
+            u=.853-.168*i
+            tip=centre+CROSS*(u*side*extent)-ATTACK*(.53*extent*u*u)
+            length=(1.959-.188*i)*amp
+            pts=[tip-ATTACK*length*v+CROSS*(.228*side*v*cos(t*24+v*5+i))+
+                 NORMAL*(.062*sin(i+t*27+v*8)) for v in (0.,.125,.25,.375,.50,.625,.75,.875,1.)]
+            streak(g,t,pts,(.043-.008*i)*amp,('75efff','168eea','a6f6ff')[i],MOON,True)
+
+
+def jet(g,t,b):
+    # Follow the transforming mouth until the stream breaks into a free crescent.
+    age=t-19.53
+    if not .0<age<1.497:return
+    lip=b.world((0,-.219,1.027))
+    detach=smooth(.103,.206,age)
+    centre,extent=blade_path(t)
+    d=unit(centre-lip) if age<.102 else ATTACK
+    # The velocity after release is independent of the caster's backwards slide.
+    water_blade(g,t,centre,ATTACK,extent)
+    blade_wake(g,t,centre,extent)
+    if age<.221:
+        power=window(age,0.,.017,.117,.199)
+        u=unit(V(d[1],-d[0],0.))
+        fan=smooth(.011,.093,age)
+        w=np.cross(u,d)
+        plume=blend(lip,centre,detach)
+        if power>.001:
+            # Start at the lips. The flow fans out into the crescent and
+            # breaks into separate filaments when the pressure drops.
+            flow=centre-plume
+            thick=.171*power*(1.-.98*detach)
+            if thick>.001 and np.linalg.norm(flow)>.014:
+                g.geom('fine',blend(plume,centre,.497),V(thick,.509*np.linalg.norm(flow),thick),
+                       CYAN,68,fit(flow))
+            for strand in range(5):
+                points=[]
+                for j in range(20):
+                    v=j/19.
+                    theta=2*pi*strand/5.+7.8*v+22.*t
+                    r=power*(.027+.15*v+.085*sin(v*2.42)**2)*(.73+.27*fan)
+                    offset=(u*cos(theta)+w*sin(theta))*r
+                    offset+=u*(strand-2.)*.288*extent*v**2.46*(.096+.904*fan)
+                    offset+=u*(.053*sin(v*7.+age*16.2)*sin(v*pi))
+                    p=blend(plume,centre,v)+offset-d*(.032+.042*(strand-2.)**2)*v**3*extent*fan
+                    points.append(p)
+                    if strand==0 and j>0:
+                        width=(.017+.028*sin(pi*v))*(1.-.68*detach)*power
+                        line(g,last,p,width,'2bccff',63,'log')
+                    last=p
+                tint=('19afff','a7fbff','228bee','e4ffff','21dfff')[strand]
+                for j,(a,p) in enumerate(zip(points,points[1:])):
+                    width=(.016+.021*(1.-j/19.))*power*(1.-.596*detach)
+                    line(g,a,p,width,tint,63,'log')
+                    g.geom('bead',p,width*1.07,tint,63)
+                    if j%2==0:g.spark(p,width*3.35,CYAN,.64)
+            g.spark(lip,.183*power,CYAN,.574)
+            for j in range(30):
+                phase=(age*4.81+j*.618)%1.
+                a=j*2.4+age*4.11+phase
+                spread=(.076+.246*phase+.168*detach)*power
+                p=blend(plume,centre,phase)+(u*sin(a)+w*cos(a))*spread*1.48
+                r=(.012+.027*sin(j*7.38)**2)*power
+                g.geom('drop',p,V(.83,2.16,.83)*r,'59dfff',44,fit(d+u*.271*sin(a)))
+    if .0<age<.21:
+        g.spark(lip,.24,CYAN,.447*smooth(.198,.059,age))
+
+
+def bounce(t,when):
+    a=t-when
+    return 0. if a<0 else -.319*exp(-a*6.33)*cos(19*a)
+
+
+def body(g,t,i,x,lift=0.,z=0.,yaw=0.,tilt=0.,roll=0.,stretch=1.,size=1.,mood=(0,0,.1,.6),gaze=(0.,0.,1.,0.),hands=0.,flap=0.):
+    p=V(x,.734*stretch*size+lift,z)
+    return jelly(g,t,i,p,yaw,tilt,roll,stretch,size,mood,gaze,hands,flap)
+
+
+def fireball(g,t,p,s):
+    if s<.01:return
+    g.geom('orb',p,.295*s,'ffcc4c',7)
+    for j in range(28):
+        f=(j*.618+t*3.)%1.
+        a=j*2.399
+        r=(.162+.178*sin(j*2+t*9)**2)*(1.-f*.47)
+        q=p+V(-1.59*f,r*cos(a),r*sin(a))*s
+        w=s*(.156-.125*f)
+        g.geom('bud',q,V(w,w*2.19,w),'ff6114' if j%3 else 'ffcc39',7,Z(1.571+.11*sin(a)))
+        g.spark(q,.22*s,'ff481b',.45)
+    g.spark(p,.771*s,'ff6215',.97)
+
+
+def crash_debris(g,t):
+    dt=t-8.95
+    if dt<0 or dt>2.82:return
+    for i in range(26):
+        a=i*2.4
+        k=(.55+.47*cos(7.51*i))
+        v=V(cos(a)*(1.1+2.6*k),1.3+4.08*(1.-.6*k),sin(a)*(1.2+2.6*k))
+        p=CRASH+V(.957*cos(a),0,.967*sin(a))+v*dt-V(0,4.95*dt*dt,0)
+        size=.116+.163*k
+        if p[1]>-.06:g.geom('stone',p,V(.9,.83,1.33)*size,'74618c' if i%2 else 'b78283',6,Y(t+i)@X(dt*5))
+        q=CRASH+V(cos(a)*(1.13+.21*k),.042,sin(a)*(1.13+.22*k))
+        g.geom('stone',q,V(.27,.145,.32),'624c67',6,Y(a))
+        line(g,q,q+V(.473*cos(a),0,.412*sin(a)),.014,GOLD)
+        g.spark(q,.32,GOLD,.81)
+    spray(g,CRASH,dt,1.055,False,True)
+
+
+def intro(g,t):
+    a=smooth(.252,1.02,t)
+    b=smooth(.687,1.42,t)
+    poses=[]
+    for i,step in enumerate((a,b)):
+        side=1-2*i
+        land=1.02+.4*i
+        tense=window(t,4.716,5.02,5.19,5.54) if not i else 0.
+        y=.77*4*step*(1-step)+3.49*(1-step)
+        snarl=window(t,2.26,2.83,3.42,3.73)
+        glance=window(t,3.7,4.03,4.46,4.81)
+        s=1.+bounce(t,land)+.042*sin(5.2*t+i*1.49)-.151*tense
+        x=side*(-2.24-.84*(1.-step))
+        yaw=side*(.688+.073*sin(2.63*t+i)) if not i else -.76+.212*glance
+        mood=(blink(t,1.11,2.43),.38+.53*snarl,.26+.42*snarl,.95) if i==0 else (blink(t,1.49,4.26),.35+.49*glance,.05,.58+.31*glance)
+        aim=(side*.162,.012,1.-.086*glance,0)
+        q=body(g,t,i,x,y,.046*sin(4*t+i),yaw,.017+.094*tense,.084*sin(4*t+i),s,1.,mood,aim,.31+.48*snarl,.53*glance)
+        poses.append(q.p)
+        spray(g,V(x,.01,0),t-land,.79,i==0,False,i,True)
+        if t>2.32 and i==0:
+            for j in range(23):
+                f=(t*1.2+.35*j)%1.
+                g.spark(q.p+V(-.64+.19*cos(j),1.03*f+.212,.414*sin(j)),.064,FIRE,1.15*(1-f),1)
+        if i and t>3.58:
+            for j in range(3):
+                r=.73+j*2.1+t*1.85
+                pos=q.p+V(1.21*cos(r),.32+.44*sin(r),.387*sin(r))
+                g.geom('shard',pos,V(.051,.14,.061)*glance+.006,'a6fcff',8,Y(r)@Z(.19*r))
+    if t<2.35:
+        f=smooth(-.32,2.81,t)
+        at=V(0,1.46-.49*f,0);eye=at+V(-2.47+3.46*f,3.85-2.82*f,11.8-2.41*f)
+        return eye,at,33.,-.053*(1-f)
+    if t<3.67:
+        at=poses[0]+V(.06,.11,0);eye=at+V(1.02,.184-.449*snarl,4.12-.48*snarl)
+        return eye,at,31.5,.043
+    at=poses[1]+V(-.06,.22,0);eye=at+V(-1.16-.23*glance,.225,4.17-.271*glance)
+    return eye,at,31.1,-.038
+
+
+def red_path(t):
+    fly=max(0.,min(1.,(t-7.065)/1.885))
+    if t>=7.065:
+        return V(.203-15.203*(fly*1.45-.45*fly**2),1.015*(1.-fly)+3.13*4.*fly*(1.-fly),-.46*sin(fly*pi))
+    a=smooth(5.84,6.97,t)
+    return V(-2.24+2.443*a,.98*4*a*(1-a)+1.015*a,-.57*sin(pi*a))
+
+
+def skirmish(g,t):
+    p=red_path(t)
+    wind=window(t,4.89,5.12,5.2,5.52)
+    recovery=window(t,5.29,5.45,5.57,5.99)
+    duck=window(t,5.784,6.066,6.28,6.626)
+    leap=window(t,5.82,6.34,6.61,6.94)
+    crack=window(t,6.903,7.04,7.106,7.32)
+    fall=smooth(7.063,8.95,t)
+    hit=window(t,7.02,7.062,7.13,7.44)
+    if t<9.73:
+        size=1.-.274*wind+.18*recovery+.13*leap-.327*hit+bounce(t,8.95)
+        red=body(g,t,0,p[0],p[1],p[2],.78-.417*fall,.234*leap-.183*hit,-.091+.119*leap+2*pi*fall,
+                 size,1.,(max(blink(t,5.13,8.94),.99*hit),.78-.52*fall,.61+.218*hit,.94-.87*fall),
+                 (.129,.093,1.-.451*hit-.26*fall,0.),.43+.53*recovery,hit)
+    if t<8.2:
+        blue=body(g,t,1,2.24-.54*smooth(6.23,6.965,t),.28*crack,0.,-1.01+.437*duck,-.106*crack,-.076+.204*crack,
+                  1.-.616*duck+.148*crack,1.,(max(blink(t,5.166),.97*duck),.72,.081+.38*crack,.4),(-.143,.041,.92,.0),.264+.659*crack,duck)
+    if t<6.59:
+        f=(t-5.46)/.67
+        charge=window(t,4.922,5.33,6.17,6.56)
+        seal(g,t,V(-1.36,1.02,.34),.861*window(t,4.95,5.38,5.61,6.),True,Y(.85))
+        fireball(g,t,V(-1.34+max(0.,f)*3.61,1.13+.231*sin(f*pi),.181),charge)
+        g.flashlight=charge*.76
+    if t<7.92:
+        f=window(t,6.23,6.964,7.12,7.66)
+        if f>.005:
+            pts=[]
+            for j in range(29):
+                u=j/28
+                a=pi*(u*.81+.104)
+                pts.append(V(1.644-f*(.802-.777*u+.051*sin(2*pi*u)),.266+f*1.453*(1-u)**.61+.431*sin(a),.382+.473*sin(u*5.52)))
+            streak(g,t,pts,.156*f,CYAN,MOON,True)
+            seal(g,t,V(1.71,.093,.11),1.33*f,False,X(1.57))
+        spray(g,V(1.87,.024,.023),t-6.3,.768)
+    if t<8.5:
+        blast(g,t,V(.784,1.82,.325),7.017,.684)
+        g.flash=.355*window(t,6.986,7.026,7.05,7.212)
+    if 7.1<t<8.99:
+        for j in range(54):
+            f=j/54
+            q=red_path(t-.237*f)
+            q[1]+=.821+(.22+.67*f)*cos(2.39*j)
+            q[2]+=.384*sin(2.39*j)
+            g.spark(q,.13,CYAN if j%3 else GOLD,.93*(1-f),3,.046,6.7)
+    if t>8.947:crash_debris(g,t)
+    if t<5.735:
+        at=V(-.47,1.1,.0);eye=at+V(-2.13+1.26*wind,.51,7.76)
+        return eye,at,35.,-.056*wind
+    if t<6.396:
+        at=V(1.378,.77+.18*duck,0);eye=at+V(-.6,.053+.24*duck,5.12)
+        return eye,at,33.,.13*duck
+    if t<7.216:
+        at=V(.72-.61*leap,1.523+.417*leap,0)
+        eye=at+V(-.16,1.024,7.143-.577*crack)
+        return eye,at,36.3,-.083+.123*crack
+    if t<8.65:
+        at=red.p+V(.313,.157,0)
+        eye=at+V(-2.23+2.55*fall,-.32+1.46*fall,5.29+.55*fall)
+        return eye,at,35.,-.192
+    impact=window(t,8.949,8.986,9.017,9.45)
+    at=V(-14.57,1.07+.067*cos(t*132)*impact,.092)
+    eye=at+V(2.48,2.73,5.76-.73*smooth(8.68,9.7,t))
+    return eye,at,35.,.08*sin(t*77)*impact
+
+def falling(t):
+    if t<13.64:
+        u=smooth(11.63,14.11,t)
+        return blend(V(-17.27,17.82,-4.48),V(-10.476,10.273,-.602),u)
+    # Continue along the line from the caster down towards the defender.
+    u=min(1.,(t-13.64)/6.59)
+    return blend(falling(13.63999),HIT,1.33*u-.33*u*u)
+
+
+def platform(g,t):
+    if t<7.14 or t>16.13:return
+    fade=smooth(8.94,9.16,t)
+    g.geom('stone',CRASH-V(0,.463,0),V(2.69,.516,2.33),'705681',6,Y(.39))
+    for j in range(22):
+        a=j*2.39996
+        q=CRASH+V(cos(a)*1.87,-.198+.017*cos(j*4),sin(a)*1.67)
+        scale=.29+.176*(.5+.5*cos(j*4.28))
+        g.geom('stone',q,V(.55,scale,.55),'5b536a',6,Y(.47*j))
+        if j%2:
+            g.geom('stone',q+V(0,.086,0),V(.55,scale*.875,.53),'407666',6,Y(.47*j))
+            for i in range(4):
+                g.geom('leaf',q+V(.17*cos(i*6),scale+.14,.18*sin(i*2)),V(.108,.237,.131),'88c398',5,Z(.31*j+.54*i)@Y(j))
+
+
+def gas_cells(t):
+    # Positions in undeformed jelly coordinates. Closed-eye anticipation and
+    # the flashback to the face share a single clock and fill/drain envelope.
+    bubbles=np.zeros((44,4),dtype='f')
+    if t<16.02 or t>19.833:return bubbles
+    amount=window(t,16.02,16.673,19.515,19.832)
+    gather=smooth(19.061,19.644,t)
+    for j in range(len(bubbles)):
+        speed=.485+.537*((j*.28179+.1862*cos(3.*j))%1)
+        f=(j*.782712+.223*sin(j*1.737)+(t-16.012)*speed)%1.
+        a=2.4*j+f*.682+t*.193+.39*cos(j*11.53)
+        height=-.773+f*1.477
+        spread=sqrt(1.-height**2)
+        x=(.713*sin(a)+.084*cos(t*6+j))*spread
+        z=(.179+.356*cos(a)+.051*sin(j*2.12+t*5))*spread
+        r=(.026+.084*((j*.734)%1)**1.76)*amount*window(f,0.,.168,.851,1.)
+        r*=min(1.,max(.0,.947-sqrt(x*x+height*height+z*z))/.136)
+        bubbles[j,:3]=blend(V(x,height,z),V(.078*sin(a),-.214+.061*cos(a),.855),gather)
+        bubbles[j,3]=r*(1.-.391*gather)
+    return bubbles
+
+
+LEAF_TOUCH=18.346
+LEAF_POND=V(-2.324,0.,1.797)
+
+
+LEAF_START=16.24
+FOLLOW_LEAF=17.205
+
+
+def drifting_maple(t):
+    # Wind carries the maple into the same shot as the exhale. Give it two
+    # shallow stalls, followed by more drag as it flattens above its reflection.
+    dt=t-LEAF_TOUCH
+    f=min(1.,max(0.,(t-LEAF_START)/(LEAF_TOUCH-LEAF_START)))
+    a=2.*pi*f
+    h=1.675*(.29*(1.-f)+.71*(1.-smooth(0.,1.,f)))+.074*sin(2*a)*sin(pi*f)
+    x=-.942*(1.-smooth(.048,.894,f))+.199*sin(1.82*a-.23)*sin(pi*f)
+    x+=.526*window(t,16.202,16.624,17.117,17.886)
+    z=-.956*(1.-smooth(.141,1.,f))+.134*sin(1.5*a)*sin(pi*f)
+    settle=smooth(17.854,18.336,t)
+    drift=max(dt,0.)
+    yaw=.576+1.477*(1.-f)+.194*sin(a*1.46)+.21*drift
+    pitch=(.878+.19*sin(2*a+.734))*(1.-settle)
+    roll=(.077+.385*cos(1.766*a))*(1.-settle)
+    rock=.114*sin(24.8*drift)*exp(-7.56*drift)
+    pos=LEAF_POND+V(x+.092*drift,.014+h+.009*sin(32.*drift)*exp(-6.58*drift),z-.12*drift)
+    R=X(pitch+rock*.49)@Z(roll+rock)@Y(yaw)
+    return pos,R
+
+
+def autumn(g,t):
+    dt=t-LEAF_TOUCH
+    pos,R=drifting_maple(t)
+    if LEAF_START<t<20.12:
+        leaf=Rig(g,pos,R@S(.258*smooth(16.237,16.452,t)))
+        leaf.add(O,1.,'ff7220',66,m='maple')
+        leaf.chain([(.0,.019,.0),(.007,.021,.18),(.049,.034,.365),(.123,.062,.542)],[.016,.013,.011,.009],'b84e19',9)
+    if 0.<dt<1.326:
+        g.ripple(LEAF_POND,dt,.129)
+    return pos
+
+
+def fragments(g,t):
+    dt=t-20.516
+    if not .0<dt<2.17:return
+    for j in range(97):
+        theta=2.4*j
+        u=cos(j*4.612)
+        d=V(cos(theta),sin(theta),u*.67)
+        rad=(.131+.27*(.5+.5*sin(j*8.511)))*smooth(1.64,.89,dt)
+        if j<6:rad*=1.97
+        if rad<.012:continue
+        # A visible gap follows the line of the cutting arc.
+        side=1 if d[0]+.71*d[1]>0. else -1
+        v=d*(2.17+4.46*(j*.671%1.))+V(1.63*side,1.43+side*.88,0)
+        q=HIT+d*(.82+1.33*(j*.618%1))+v*dt-V(0,5.73*dt**2,0)
+        if q[1]<.12:continue
+        g.geom('stone',q,V(rad,rad*1.21,rad*.85),'472229',62,X(theta+dt*3.)@Y(j*.87-dt*4.53))
+        g.spark(q,rad*1.94,'ff7327',.76)
+        if j<49:
+            for l in range(4):
+                g.spark(q-v*(.046*l),(.094-.014*l)*1.44,'ffaf39',.99,1,l)
+
+
+def invocation(g,t):
+    platform(g,t)
+    leap=smooth(9.726,10.815,t)
+    rz=V(-15.+1.23*leap-2.812*smooth(10.941,12.879,t),1.052+9.11*leap+.135*sin(4.9*t),-.023)
+    call=window(t,10.277,11.34,12.53,13.17)
+    bluepos=V(-1.,.734,0.)
+    if t<13.917:
+        if t<10.81:
+            for j in range(42):
+                f=(t*1.7+.618*j)%1
+                p=rz+V(.49*sin(j*2.4),-3.25*f,.414*cos(j*2.4))
+                g.spark(p,.105,GOLD,1.31*(1.-f),3,1.56,6.26)
+        if t<13.917:
+            jelly(g,t,0,rz,1.172-.655*call,.277-.473*call,.09*cos(t*6),1.+.19*sin(pi*leap),1.,
+                  (blink(t,10.786),.88,.671+.222*call,1.),(.14,-.11+.26*call,.93,0.),.52+.66*call,call)
+        sig=window(t,10.16,11.77,12.5,13.67)
+        seal(g,t,rz+V(0,-.921,0),2.46*sig,True,X(1.571))
+        seal(g,-t*.72,rz+V(-.63,.61,-1.27),2.87*sig,True,Y(.21),14)
+        if t>10.25:
+            for j in range(72):
+                f=(j*.618+t*.763)%1.;a=2.4*j+2.37*f
+                q=rz+V((1.77-f)*cos(a),-.91+f*2.71,(1.77-f)*sin(a))
+                g.spark(q,.128,GOLD,1.13*(1-f)*sig,1,a)
+    g.eclipse=window(t,10.24,12.27,20.58,21.52)
+    appear=smooth(11.326,12.32,t)
+    mp=falling(min(t,20.23))
+    if 11.23<t<20.86:
+        size=2.534*appear*smooth(20.767,20.503,t)
+        if t<15.55 or t>=19.913:meteor(g,t,mp,size)
+        g.star=mp;g.glow=1.73
+    if 11.39<t<13.68:
+        burst=smooth(11.886,12.72,t)
+        for i in range(95):
+            a=i*2.39996
+            r=.33+2.316*burst+1.466*(.5+.5*sin(i*7.))
+            p=V(-16.245+cos(a)*r,15.766+.212*cos(i*7.51)+.27*sin(i+t),-3.99+r*sin(a))
+            w=.46+.427*sin(i*.65)**2
+            g.geom('orb',p,V(1.5,.578,1.46)*w,'927295' if i%2 else 'c4959e',65,Y(i))
+        ring(g,V(-16.245,15.766,-3.99),3.73*burst,GOLD,X(1.571))
+    if t<10.51:
+        at=rz+V(.22,-.136,0);eye=at+V(2.312,-.7-1.86*leap,5.92)
+        return eye,at,36.,.122*leap
+    if t<11.764:
+        at=rz+V(.081,.13,.02);eye=at+V(1.296-.37*call,-.651+.22*call,4.52-.187*call)
+        return eye,at,32.2,-.062*call
+    if t<12.954:
+        at=mp+V(.022,.45,.0);eye=at+V(-1.78,-4.67,10.26)
+        return eye,at,42.6,.074
+    if t<13.917:
+        at=blend(rz,mp,.49)
+        # Downward profile with a foreground mage and the projectile by its shoulder.
+        eye=at+V(4.32,4.36,9.984)
+        return eye,at,38.29,-.106
+    shock=window(t,15.528,15.681,15.99,16.312)
+    close=window(t,16.144,16.425,18.917,19.015)
+    ready=window(t,16.084,16.623,19.457,19.555)
+    light=window(t,18.961,19.069,19.737,20.231)
+    take=window(t,19.442,19.533,19.639,19.949)
+    mouth=window(t,19.431,19.526,19.677,19.837)
+    resolve=window(t,16.077,16.47,19.462,19.524)
+    pos,yaw,pitch,bank,stretch=pressure_pose(t)
+    inhale=window(t,16.121,16.383,16.53,16.918)
+    hold=window(t,15.852,16.012,19.452,19.526)
+    aperture=max(.046*(1.-resolve)+.65*shock,
+                 (.453+.197*inhale+.045*sin(4.4*(t-16.))) * hold)
+    aperture=blend(aperture,1.516,mouth)
+    b=jelly(g,t,1,pos,yaw,pitch,bank,stretch,1.+.119*breath_state(t),
+            (close,.27+.707*ready-.16*shock,aperture,.104*(1.-resolve)+.461*mouth),
+            (-.096,.19-.237*ready,1.-.61*shock+.124*light,light),
+            .096+.129*ready+.623*take,.49*shock-.187*close+.622*take)
+    mouth_vapour(g,t,b)
+    leaf=autumn(g,t)
+    if 13.917<=t<15.55:
+        k=(t-13.917)/1.633
+        at=V(-3.884,3.39+.2*k,0.)
+        shake=.04*(.22+.78*k)
+        eye=V(2.88-.68*k,.51+.17*k,1.084-.56*k)+V(0,shake*sin(97.*t),shake*cos(76*t))
+        return eye,at,57.2-2.7*k,.012*sin(83.*t)
+    if t<16.22:
+        k=smooth(15.55,15.87,t)
+        at=b.p+V(-.17,.093,.026);eye=at+V(-1.34+.306*k,.719+.11*k,2.67-.301*k)
+        return eye,at,32.3-.617*k,.068*shock
+    if t<19.52:g.star=LEAF_POND
+    if t<FOLLOW_LEAF:
+        # The body fills the frame as the interior bubbles rise to the surface.
+        f=smooth(16.22,17.406,t)
+        at=b.p+V(-.076-.153*f-.253*smooth(16.257,17.198,t),.154-.131*f,.11+.354*f)
+        eye=at+V(-1.309-.346*f,.342-.25*f,4.329-1.072*f+.294*breath_state(t))
+        return eye,at,30.46-.934*f,-.04+.032*f
+    if t<18.763:
+        f=smooth(17.736,18.772,t)
+        breeze=sin(pi*smooth(FOLLOW_LEAF,18.303,t))
+        at=leaf+V(-.118*breeze*cos((t-17.45)*4.87),-.106*(1.-f)+.028*breeze,0.)
+        eye=at+V(-.398-.331*f,.341+.777*f,1.413+.111*f)
+        return eye,at,26.86+1.3*f,.032*cos(t*4.66)*(1.-f)
+    if light>.003:
+        for i in range(7 if t<19.49 else 2):
+            a=i*2.4+3*t
+            q=b.p+V(1.048*cos(a),.889*sin(a),-.201)
+            bolt(g,t,q,q+V(.613*cos(a),.594*sin(a),.386*cos(4*a))*light,MOON,.009,.133,i)
+        seal(g,t,b.p+V(.01,-.61,-.17),light*1.83,False,X(1.57))
+    if t<19.376:
+        at=b.p+V(-.431,-.022,.525);eye=at+V(-1.156,-.048,2.478-.399*light)
+        return eye,at,28.68,-.041
+    pressure_wave(g,t)
+    skid_wake(g,t)
+    jet(g,t,b)
+    if 20.236<t<20.706:
+        for j in range(7):
+            a=j*2.41
+            bolt(g,t,mp+V(0,0,2.84),mp+V(cos(a)*2.17,sin(a)*2.17,1.943),CYAN,.014,.114,j)
+    fragments(g,t)
+    blast(g,t,HIT,20.516,1.46)
+    g.flash=.141*window(t,19.525,19.543,19.552,19.611)+.67*window(t,20.47,20.537,20.556,20.774)
+    if t<19.913:
+        dt=t-SHOT
+        # Hold the camera on the launch site as the mage is sent skidding.
+        brace=smooth(19.385,19.488,t)
+        pull=smooth(-.012,.113,dt)
+        follow=smooth(.145,.398,dt)
+        jerk=max(0.,dt)
+        shake=window(dt,-.006,.013,.019,.176)
+        at=V(-1.341-.164*brace+.247*pull+2.133*follow,
+              .821-.113*brace+.884*pull-.636*follow+.136*window(dt,-.015,.026,.045,.102),.145)
+        at+=V(.146*cos(113.*jerk),.11*sin(131.*jerk),0)*shake
+        off=V(-1.553+.906*pull+1.026*follow,.614-.281*pull+.285*follow,
+              4.27-.44*brace+3.796*pull-1.523*follow)
+        return at+off,at,34.7+5.67*pull-5.1*follow,-.072-.052*pull+.151*follow+.049*shake*sin(jerk*91.)
+    if t<20.228:
+        # Run with the blade, then whip in above it to reveal the approaching cut.
+        f=smooth(19.913,20.228,t)
+        blade,radius=blade_path(t)
+        at=blend(blade,HIT,.117+.062*f)
+        at[1]+=.04*(1.-f)
+        eye=at+V(.933+.918*(1.-f),-1.422-1.584*(1.-f),5.743+3.264*f)
+        return eye,at,52.-9.51*f,-.223+.249*f
+    contact=window(t,20.225,20.244,20.258,20.398)
+    quake=max(contact*.79,window(t,20.468,20.556,20.583,21.211))
+    at=HIT+V(.136*quake*cos(94*t),.106*quake*sin(112*t),0)
+    return at+V(.418,-1.345,9.814-.494*contact+4.61*smooth(20.486,21.272,t)),at,40.,.052*sin(78*t)*quake
+
+def counter(g,t):
+    # The same crescent clears the rubble and grazes the side of the fire mage.
+    slip=smooth(21.504,21.797,t)
+    blinkhit=window(t,21.591,21.661,21.696,21.834)
+    grin=smooth(21.742,22.087,t)
+    pos=V(-16.582-.443*slip,10.162-.383*slip+.139*grin,-.7*slip)
+    jelly(g,t,0,pos,.566-.29*slip,-.03-.152*blinkhit,.566*slip-.531*grin,1.-.186*blinkhit,1.,
+          (blinkhit,.434+.537*grin,.463-.37*blinkhit+.279*grin,.08+.91*grin),
+          (.129,-.075,.552+.454*grin,0.),.25+.592*blinkhit,blinkhit)
+    d=unit(V(-.77,1.,0))
+    q=V(-16.302,10.21,.68)+d*(t-21.665)*17.78
+    water_blade(g,t,q,d,2.63)
+    for j in range(43):
+        a=j*2.4
+        age=t-21.636-.032*(j*.381%1.)
+        if age<=.0:continue
+        v=V(-2.+1.39*sin(a),2.37+2.18*cos(a),1.29+1.482*sin(j))
+        u=V(-16.342,10.146,.13)
+        g.launch(u,v,age,.04+.019*sin(j),GOLD if j%2 else CYAN,1.56*(1.-age),5)
+        if j%4==0:
+            g.geom('drop',u+v*age-V(0,3.7*age**2,0),V(.038,.078,.038)*(.92-age),'fd6163',44,fit(v))
+    g.flash=blinkhit*.175
+    at=pos+V(.252,.056,0.)
+    return at+V(.773,-.048,4.167-.159*grin),at,32.8,.097*blinkhit-.025*grin
+
+
+def cyclone(g,t,p,warm,force,reach):
+    # Each water / plasma helix bends away from the lake, then coils into the centre.
+    if force<.014:return
+    sign=1 if warm else -1
+    col,hot=(FIRE,'ffe555') if warm else (CYAN,MOON)
+    base=MID+V(-sign*2.982,0.098,-.482)
+    seal(g,t,base,1.693*force,warm,X(pi*.5))
+    seal(g,t,base+V(.0,1.34,-.682),1.491*force,warm,Y(sign*.458),12)
+    for j in range(3):
+        pts=[]
+        for k in range(32):
+            f=1.-k/31
+            u=f*reach
+            a=sign*(u*10.2-t*7.63)+j*2.0944
+            small=smooth(.48,1.,u)
+            wide=force*(1.231+.272*cos(f*8.6)-.934*small)
+            core=blend(base,p,smooth(.34,1.,u))
+            core[1]=.094+u*1.894+1.799*sin(pi*u)
+            pts.append(core+V(cos(a)*wide*(1.-small),.77*wide*small*cos(a),sin(a)*wide))
+        streak(g,t,pts,(.291 if j!=2 else .179)*force,col if j!=2 else hot,hot,not warm)
+        if not warm and j==0:bolt(g,t,pts[0],pts[12],MOON,.012,.196,3)
+        for k in range(15):
+            h=pts[2*k]
+            a=k*2.4+j
+            g.spark(h+V(.284*cos(a),.279*sin(a),.214*cos(a*6)),.124,hot,force,1,a+t)
+    # A hollow core leaves the crossing streams readable in three quarters view.
+    if reach>.47:
+        for j in range(7):
+            f=(t*1.43+j/7.)%1
+            u=(.3+.69*f)*reach
+            q=blend(base,p,smooth(.34,1.,u))
+            q[1]=.094+u*1.894+1.799*sin(pi*u)
+            radius=force*(1.32-.943*smooth(.43,1.,u))
+            ring(g,q,radius,col,X(1.52)@Y(1.46*sign*smooth(.346,.834,u)))
+
+
+def poolburst(g,t,p):
+    # The jets are swept volumes, their separated beads follow ballistic paths.
+    dt=t-24.39
+    if not .0<dt<1.8:return
+    blast(g,t,p,24.39,1.134)
+    for j in range(22):
+        angle=j*2.39996
+        delay=.125*((j*.618)%1)
+        age=dt-delay
+        if age<.003:continue
+        rad=2.34+3.49*((j*.2718)%1.)
+        v=V(cos(angle)*rad,2.796+4.17*(j*.717%1),sin(angle)*rad*.71)
+        col=(FIRE,'46dfff',PINK,'ffac25',MOON)[j%5]
+        head=p+v*age-V(0,6.97*age*age,0)
+        if head[1]>.013:
+            s=.084+.117*(j*.681%1)
+            g.geom('drop',head,V(1,1.63,1)*s,col,44,fit(v-V(0,13.94*age,0)))
+        if age<.73:
+            width=(.16+.16*(j*.871%1))*smooth(.73,.12,age)
+            if width<.018:continue
+            pts=[]
+            for k in range(11):
+                u=age*(1.-k/11.)
+                curve=V(-sin(angle),.0,cos(angle))*(.272*sin(u*10+j)*sin(u*4.9))
+                pts.append(p+v*u-V(0,6.97*u*u,0)+curve)
+            streak(g,t,pts,width,col,'ffeddd',True)
+        for k in range(4):
+            dv=V(1.17*sin(k*1.34),-.768*cos(k*j),.771*cos(k*2.39))
+            g.launch(p,v+dv,age,.052+.017*k,col,1.05*smooth(1.12,.49,age),4)
+
+
+def meadow(g,t):
+    bud=smooth(24.56,25.809,t)
+    if bud<.009:return
+    g.geom('orb',MID+V(0,-.38+.161*bud,0),V(4.85*bud,.449,2.89*bud),'528f47',6)
+    for j in range(119):
+        a=2.39996*j
+        f=.57+.408*((j*.7231)%1)
+        x,z=4.53*f*cos(a),2.77*f*sin(a)
+        if abs(x)<2.56 and z>-.94 and z<1.49:continue
+        openflower=smooth(24.717+f*.661,25.878+f*.618,t)
+        if openflower<.012:continue
+        y=-.219+.432*sqrt(1.-f*f*.885)
+        p=MID+V(x*bud,y,z*bud)
+        w=(.133+.116*(j*.783%1))*openflower
+        for k in range(3):
+            g.geom('leaf',p+V(.067*cos(a*k),.4*w,.07*sin(a*k)),V(.35,.918,.231)*w,('59a354','83c64c','b1dd63')[k],5,Y(a+2.1*k)@Z(.38+.24*k))
+        if j%3==0:continue
+        c=('ff85b5','fff5c2','ffc357','9cdfff','ff80a8','ffe89b','df9bff')[j%7]
+        o=p+V(.063*sin(a+2*t),w*.953,0)
+        R=X(.71+.67*sin(a))@Z(.379*sin(t+a))
+        for k in range(5):
+            axis=R@Y(1.2566*k)
+            g.geom('petal',o+axis@V(.312*w,0,0),V(.292,.128,.202)*w,c,9,axis)
+        g.geom('bead',o+R@V(0,.075*w,0),w*.204,'ffae3f',7)
+    for j in range(41):
+        a=j*2.4
+        q=MID+V(3.62*cos(a)+.167*sin(t),.2+((.56*j+.348*t)%2.1),1.28*sin(a)-.77)
+        g.spark(q,.104,'ffe285',.76+.45*sin(j+4.5*t),1,a+t)
+
+def finale(g,t):
+    if t<22.114:return counter(g,t)
+    melee=window(t,22.099,23.346,23.967,24.403)
+    g.eclipse=window(t,22.119,23.218,24.326,25.386)*.756
+    reach=.37+.63*smooth(22.619,23.994,t)
+    catch=smooth(23.974,24.39,t)
+    collide=MID+V(0,1.976,0)
+    age=t-24.39
+    meadow(g,t)
+    if melee>.001:
+        for j in (0,1):
+            cyclone(g,t,collide,j==0,melee,reach)
+            spray(g,MID+V(2.967*(2*j-1),.022,.02),t-22.479,.915,j==0,seed=j)
+    if 23.867<t<24.603:
+        r=(.055+.988*smooth(23.86,24.14,t)-.477*catch)*smooth(.208,.014,age)
+        if r>.002:
+            g.geom('jelly',collide,V(1.,1.1,1.)*r,'9118ff',43,Y(t*4.15))
+            for j in range(4):
+                R=Z(j*.872+t*.72)@X(1.29)
+                ring(g,collide,1.35*r,CYAN if j%2 else GOLD,R)
+                arc(g,collide,1.35*r,PINK if j%2 else MOON,.661,R,34,.18)
+            g.spark(collide,r*2.19,PINK,.83)
+            g.star=collide;g.glow=1.3
+    poolburst(g,t,collide)
+    nap=smooth(25.933,26.724,t)
+    pop=smooth(26.744,27.414,t)
+    joy=smooth(27.282,28.384,t)
+    closer=smooth(27.163,28.624,t)
+    for j in (0,1):
+        sign=2*j-1
+        ybase=.734
+        arrive=26.194 if j else 25.807
+        descend=smooth(22.09,22.836,t)
+        blastoff=max(0.,min(1.,age/(arrive-24.39)))
+        par=4.*blastoff*(1.-blastoff)
+        ease=1.-(1.-blastoff)**2
+        gleeful=window(t,28.417+.434*j,28.696+.434*j,28.905+.434*j,29.223+.434*j)
+        hug=smooth(28.28,29.59,t)
+        tired=window(t,arrive-.191,arrive-.033,26.704+.128*j,26.973+.129*j)
+        elated=window(t,28.012+.403*j,28.179+.403*j,28.449+.12*j,28.668+.12*j)
+        final=window(t,29.052+.135*j,29.385+.135*j,30.,30.4)
+        air=window(t,24.376,24.51,24.615,25.214)
+        flinch=window(t,23.888,24.029,24.145,24.408)
+        stretch=(1.+.042*sin(6*t+1.41*j)+.141*melee-.228*flinch-.27*air+
+                 bounce(t,arrive)-.221*tired+.087*gleeful+.047*final)
+        x=-5.+sign*(2.937-.837*reach+1.46*par-.435*ease-.365*closer-.103*hug)
+        if not j:x-=8.045*(1.-descend)
+        lift=(.671+.339*melee)*(1.-blastoff)+par*(1.879+.23*j)
+        if j:
+            lift*=descend
+            x+=1.45*(1.-descend)
+        else:lift+=4.82*(1.-descend)
+        lift+=.176*ease+.232*gleeful
+        zz=.212+.19*par-.052*ease-.191*closer
+        roll=-sign*.23*melee-sign*2*pi*ease+sign*.139*nap+sign*.12*gleeful
+        tilt=.261*tired-.151*air+.065*pop-.246*final
+        yaw=-sign*(.87-.314*par-.286*ease-.443*joy)
+        opened=(max(tired,elated,final,blink(t,22.71,24.059,27.962+.291*j)),
+                .85-.72*ease,.363+.376*melee+.227*air-.272*tired+.331*joy-.348*j*(1.-tired),.157+.804*joy+.54*(1.-ease)*(1.-j))
+        gaze=(-sign*(.103+.057*pop),.118*melee-.129*pop+.062*joy,.99-.37*air,0.)
+        b=body(g,t,j,x,lift,zz,yaw,tilt,roll,stretch,1.,opened,gaze,.24+.698*melee+.416*joy+.24*gleeful,tired+.38*air)
+        if t<22.81 and not j:
+            for k in range(51):
+                u=k/51
+                g.spark(b.p+V(-1.837*u,.677+1.4*u+.38*sin(k*3),.185*cos(k*2.4)),
+                        .17,GOLD,1.364*(1.-u)*(1.-descend),3,2.39,4.32)
+        if arrive<t<arrive+.943:
+            spray(g,V(x,.138,zz),t-arrive,.729,not j,small=True,seed=j*3)
+    # A remnant of the fused spell drips onto the grass, sleeps, then springs to life.
+    if t>24.52:
+        drop=smooth(24.59,26.381,t)
+        speed=max(.0,min(1.,(t-26.768)/.718))
+        hop=4.*speed*(1.-speed)
+        dance=window(t,27.614,27.839,27.92,28.227)*.274+window(t,28.846,29.177,29.251,29.598)*.326
+        z=.347+.426*drop+.141*hop
+        sx=-5.+.222*sin(4.2*t)*window(t,26.75,27.565,28.334,29.638)
+        size=.247*smooth(24.529,25.297,t)+.235*smooth(26.189,26.917,t)
+        deform=1.-.522*window(t,26.119,26.491,26.707,26.978)+.184*hop+bounce(t,27.486)
+        lift=.149+1.78*(1.-drop)+.867*hop+dance
+        if size>.001:
+            if t<26.77:
+                g.geom('jelly',V(sx,lift+.358*deform,z),V(.474/sqrt(deform),.352*deform,.443/sqrt(deform))*size/.418,'e76cff',43,Y(t*3.41))
+                for i in range(9):
+                    a=i*2.4+4*t
+                    q=V(sx,lift+.367*deform,z)+V(cos(a),.41*sin(a*3),sin(a))*(.51+1.43*(1.-drop))
+                    g.spark(q,.142,PINK if i%2 else MOON,.96,1,t)
+            else:
+                body(g,t,2,sx,lift,z,.624*sin(4.1*t)*(1.-closer),-.157,-.298*sin(4.764*t)*(1.-closer*.75),
+                     deform,size,(max(blink(t,27.496,28.348),smooth(29.344,29.628,t)),.02,.83,.998),(.02,.089,.94,0.),.84)
+                burst=t-26.763
+                if burst<.83:
+                    for i in range(27):
+                        a=i*2.4
+                        g.launch(V(-5.,.401,.68),V(cos(a)*2.75,3.83+.562*sin(i*3),sin(a)*1.41),burst,.028+i%4*.012,
+                                 GOLD if i%3 else PINK,1.42*smooth(.867,.242,burst),5)
+    g.flash=.23*window(t,23.91,23.983,24.028,24.14)+.722*window(t,24.358,24.413,24.469,24.66)
+    if t<22.798:
+        k=smooth(22.114,22.817,t)
+        at=V(-8.17+2.33*k,3.04-1.442*k,0)
+        return at+V(-4.23+1.88*k,2.29-1.378*k,13.36-3.11*k),at,40.2,.093-.15*k
+    shake=window(t,24.346,24.419,24.488,24.938)
+    camera=smooth(24.31,24.998,t)
+    settle=smooth(24.988,26.742,t)
+    at=V(-5.+.137*shake*cos(t*115),1.49+.521*melee+.861*camera-1.361*settle+.041*pop+.154*joy+.088*shake*sin(114*t),.337*settle)
+    truck=smooth(22.798,24.287,t)
+    offset=V(-2.34+4.21*truck-2.247*settle+.376*closer,.909-.724*truck+1.95*camera-1.125*settle+.166*joy,
+             10.496-2.583*truck+5.466*camera-5.711*settle-.974*closer)
+    return at+offset,at,36.8-5.42*settle-2.14*closer,.041*sin(87*t)*shake-.057*(1.-truck)
+
+
+def animate(t):
+    g=newscene(t)
+    if t<4.92:eye,at,lens,bank=intro(g,t)
+    elif t<9.73:
+        platform(g,t)
+        eye,at,lens,bank=skirmish(g,t)
+    elif t<21.353:eye,at,lens,bank=invocation(g,t)
+    else:eye,at,lens,bank=finale(g,t)
+    pollen(g,t,at)
+    return g,eye,at,lens,bank,1.,2.72
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser()
+    p.add_argument('--width',type=int,default=1920)
+    p.add_argument('--still',type=float,nargs='+')
+    p.add_argument('--fps',type=int,default=60)
+    p.add_argument('--out',default='visual.mp4')
+    p.add_argument('--qa',action='store_true')
+    arg=p.parse_args()
+    app=Render(arg.width)
+    if arg.still:
+        for t in arg.still:
+            data,n=app.frame(t,measure=True)
+            frame=Image.frombytes('RGB',app.size,data).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            frame.save('qa/f%04d.jpg'%round(100*t),quality=96,subsampling=0)
+            if arg.qa:
+                original=app.frame(t,False)[0]
+                delta=np.abs(np.frombuffer(data,np.uint8).astype('i2')-np.frombuffer(original,np.uint8)).reshape(-1,3)
+                changed=int((delta.max(1)>8).sum())
+                print(t,n,changed,flush=True)
+                assert n>0 and changed>10
+    else:
+        enc=subprocess.Popen([iof.get_ffmpeg_exe(),'-v','error','-y','-f','rawvideo','-pixel_format','rgb24','-video_size','%dx%d'%app.size,'-framerate',str(arg.fps),'-i','pipe:0','-vf','vflip','-c:v','libx264','-threads','4','-preset','veryfast','-pix_fmt','yuv420p','-crf','16','-movflags','+faststart',arg.out],stdin=subprocess.PIPE)
+        for j in range(30*arg.fps):
+            enc.stdin.write(app.frame(j/arg.fps)[0])
+            if j%arg.fps==0:print(j,flush=True)
+        enc.stdin.close()
+        assert enc.wait()==0

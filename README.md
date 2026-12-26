@@ -1,86 +1,68 @@
-# 星果 · Starfruit
+# 史萊姆魔法大戰　水刃篇 03
 
-小紅龍想摘一顆果子。雪貂眨了眨眼，在牠面前搶先伸了爪。兩隻一路追到湖心，一口龍焰撞碎冰盾，星果也飛了出去。
+[下載 30 秒正片](https://github.com/shawn0620/ICG/raw/refs/heads/main/SlimeDuel.mp4)　·　[只看水刃段落](https://github.com/shawn0620/ICG/raw/refs/heads/main/Waterblade.mp4)　·　[18 格分鏡](qa/storyboard.jpg)　·　[粒子效果對照](qa/geometry.jpg)
 
-第三版為 30 秒的原創 3D 動畫。1920 × 1080、每秒 60 幀、48 kHz 立體聲。以 Python、NumPy、ModernGL 和 GLSL 繪製，再用 FFmpeg 合成 H.264 與 AAC。
+![史萊姆魔法大戰劇照](qa/cover.jpg)
 
-[下載第三版成片](https://github.com/shawn0620/ICG/raw/refs/heads/main/Starfruit.mp4)　·　[看左右同步比較](https://github.com/shawn0620/ICG/raw/refs/heads/main/qa/compare.mp4)　·　[圖文技術報告](Starfruit-public.pdf)
+一部 30 秒的 OpenGL 3D 短片。紅用火球掩護近身突襲，藍把身體壓扁，順勢從腳邊捲起水鞭。紅被擊飛後借浮島起跳，在高空召來隕石。藍閉眼深吸一口氣，身體裡冒出氣泡，一縷白霧從嘴角飄出。等楓葉輕觸湖面，牠睜開眼睛，從嘴裡吐出一道月牙水刃。牠們最後一次交鋒留下的水滴，竟然也會笑。
 
-![紅龍和雪貂的追逐、交鋒與和好](qa/film.jpg)
+## 播放與逐格檢視
 
-### 三個版本
+- 直接開啟 **SlimeDuel.mp4**。影片為 H.264、1920 × 1080、60 fps、1,800 幀，聲音為 48 kHz 雙聲道 AAC。
+- 要直接看本次重做的動作，請播放 **Waterblade.mp4**。這一段取自正片第 836 至 1,326 格，共 491 格，從背後仰拍隕石一路接到紅閃過水刃。
+- 先解開整份壓縮檔，再用 Edge 或 Chrome 開啟 **storyboard.html**。點 18 段索引可跳到起點。按空白鍵播放或暫停，方向鍵每次移動一格。「循環本段」和四段速度適合看水鞭命中、壓縮回彈與水刃離口。播放器顯示的時間碼依序為分、秒、格，從第 0 格算起。
+- **qa/storyboard.jpg** 是直接從成片擷取的 18 格分鏡表。**qa/geometry.jpg** 由左至右是關閉幾何著色器粒子、開啟粒子、差異放大。場景中其他網格照常繪製。
 
-| 版本 | 成片 | 觀察重點 |
-| --- | --- | --- |
-| 第三版 | [1080p60](Starfruit.mp4) | 6.60 秒雪貂眨單眼，20.77 秒星果落水，28.50 秒兩隻分享星果 |
-| 第二版 | [900p30](versions/v2/Starfruit-v2.mp4) | 火焰碰盾、碎冰和雙向擊飛 |
-| 第一版 | [初版與程式](https://github.com/shawn0620/ICG/tree/f9ff04336c1bd12b373a67202d8fc25c3bd223e1) | 原始分鏡與角色造型 |
+## 動作節奏
 
-[第二、三版同秒對照](qa/compare.jpg)　·　[第一、二版同秒對照](versions/v2/qa/compare.jpg)　·　[幾何著色器開關對照](qa/geometry.jpg)
-
-左右比較影片以左欄顯示第二版，右欄顯示第三版，聲音取自第三版。以下重建步驟都在本頁程式所在的目錄執行。
-
-## 播放與重建
-
-解壓後請在含 `starfruit.py` 的目錄執行。課程 ZIP 內是 `src`。測試環境使用 Windows、Python 3.13、Intel UHD Graphics 與 OpenGL 3.3 Core，驅動程式需支援幾何著色器、浮點色彩附件及 4 倍 MSAA。將產生約 30 秒的無聲中間檔 visual.mp4、分軌與混音檔及完整影片 Starfruit.mp4。重新執行時會覆寫同名輸出。
-
-```powershell
-python -m pip install -r requirements.txt
-python starfruit.py --width 1920 --fps 60
-python foley.py
-python finish.py --audio-only
-python finish.py
-```
-
-若要先看角色與關鍵動作，以下命令會在 qa 目錄產生靜幀，並輸出幾何著色器生成的三角形數和受影響的像素數。靜幀檔名以百分之一秒為單位。
-
-```powershell
-python starfruit.py --width 864 --qa --still 4.12 6.60 7.55 11.15 17.94 20.77 28.50
-```
-
-## 鏡頭和程式
-
-| 片段 | 表演 | 程式位置 |
-| --- | --- | --- |
-| 0–7.86 秒 | 龍低頭盯果子、雪貂眨單眼、伸爪搶果 | starfruit.py 的 pet、fruit 和 animate |
-| 7.86–13.37 秒 | 假動作、回望、俯衝落水、冰滑 | race、FOOT 和 flying_spray |
-| 13.37–17.70 秒 | 吸氣、吐焰、火舌沿盾面散開 | firestorm 和 FRAG |
-| 17.70–20.50 秒 | 盾片分離、雙方被推開，鏡頭追著果子走 | fracture_cells、break_ice 和 animate |
-| 20.50–30 秒 | 水花、花苞、星果和解 | wavefield.py 的 solve、starfruit.py 的 lily |
-
-- 角色用局部座標逐層帶動身體、頭部、耳朵與四肢。雪貂共有 61,300 束短毛。頂點著色器讓根部固定，毛尖跟著每秒更新 120 次的阻尼彈簧偏移。這是共用的風力與慣性模型，沒有逐根計算毛髮碰撞。龍角使用圓頂曲面，翅膜在 CPU 上細分成 48 × 24 格。
-- `garden.py` 建立浮島、花、植被和瀑布。離屏繪製光源深度和鏡像相機，再畫主場景。水面會依局部波高變形，以斜率擾動倒影和程序湖床的折射方向。後製沿視線取樣陰影圖近似體積光。
-- `wavefield.py` 以固定步長計算 160 × 160 網格的阻尼波動方程。第一層是局部波高與斜率，第二層是三維連續水幕，第三層是帶初速、重力與阻力的粒子。小波紋以估算的回落位置激發，沒有使用完整三維流體解算。
-- `starfruit.py` 的 PV、PG、PF 分別處理粒子軌跡、點展開與外觀。PG 讀取 GL_POINTS，計算投影速度的方向和寬高比，逐個輸出四個頂點構成一條 triangle_strip，再結束該圖元。遠離鏡頭或沉到水面下的粒子可提前剔除。冰盾另以 32 塊擠出幾何製作，方便分開比較模型和粒子的貢獻。
-- `score.wav` 沿用本課程專案先前以 Sound 生成的原創配樂。`foley.py` 合成音效，`finish.py` 在搶果、破冰和落水等事件前後調整音量並封裝。角色造型、場景和渲染程式在 Codex 協助下製作。技術依據為 ICG 2026 HW4 簡報第 2–10 頁與課堂講義，未匯入示範影片的影音畫格或角色模型。
-
-## 驗證
-
-完成影片並保留 mix.wav 後，依序執行。每個測試在失敗時會回傳非零退出碼，較小的診斷檔位於 qa 目錄。
-
-```powershell
-python wavefield.py
-python check_movie.py Starfruit.mp4
-python verify_motion.py
-python verify_effects.py
-python verify_sync.py
-```
-
-| 檔案 | 檢查項目 |
+| 時間（秒） | 鏡頭與表演 |
 | --- | --- |
-| final.json、film.jpg | 逐幀解碼、時間戳、解析度、音訊、凍結區段和 16 張截圖 |
-| motion.json | 抓取距離、角色位置、盾片面積、衝擊停頓與反推 |
-| geometry.json、geometry.jpg | 14 個時刻的 GPU 圖元查詢。圖片由左至右為關閉粒子、開啟粒子、差值放大兩倍 |
-| mix.json、sync.json | 分軌音量、峰值、八段解碼音訊與原混音的時間差 |
+| 0.00–4.92 | 入水差半拍，個別近拍交代紅的虎牙、火苗，以及藍的視線和冰晶。 |
+| 4.92–9.73 | 火球佯攻、薄餅閃避、水鞭上挑。攝影機跟著紅翻滾到浮島，碎石從落點向外拋。 |
+| 9.73–13.92 | 紅借力升空。雙重法陣後切到隕石衝破雲層，再從紅的側上方拍它掠過。 |
+| 13.92–17.21 | 藍在畫面下緣背對鏡頭。隕石逼近，鏡頭震動。瞳孔縮小後，藍收緊眉頭、閉眼吸氣，只有畫面右邊的嘴角冒出白霧。楓葉從畫面左上方飄入。 |
+| 17.21–19.53 | 轉成楓葉特寫。從入鏡至觸水約 1.93 秒。18.346 秒漣漪推開倒影，藍才睜眼。短暫收掉環境聲，讓牠伏低身體準備出招。 |
+| 19.53–22.11 | 藍向前一挺，噴出月牙形水刃。攝影機留在發射點，讓觀眾看見藍被推開、水牆翻起。20.23 秒水刃切入隕石，20.52 秒碎石向外飛散，21.67 秒水刃掠過紅。 |
+| 22.11–25.51 | 火旋與水柱交纏，形成一顆雙色核心，爆開後留下一滴。鏡頭先後退，再跟著兩隻降落。 |
+| 25.51–30.00 | 水面長出花島，先後落地的節奏呼應開頭。26.77 秒小史萊姆出現，三隻靠近一起笑。 |
 
-## 重建對照與技術報告
+## 實作與限制
 
-影片與驗證輸出都在時，可在 Windows 上另裝 ReportLab 及 pypdf，然後產生同步比較和公開版說明。報告使用微軟正黑體及 Consolas 字型。
+- **slime.py** 負責鏡頭、角色建模、表情、時間軸與 GLSL。身體是參數網格。縱軸按 s 伸縮，另兩軸各乘 1/√s，使單純壓扁和拉伸時的體積保持固定。吸氣另用獨立的膨脹曲線，檢查變形比例時會扣除這個變化。耳朵、手、角與翅膀分開做層級變換。受力和回彈以時間曲線、拋物線與阻尼函數控制。
+- **水刃篇** 在變形前的角色座標中計算 44 個氣泡中心與半徑，片段著色器在折射方向上找出最近交點，再繪製表情。楓葉的葉尖、鋸齒和彎折由曲面網格產生，葉脈由著色器繪製。噴流起點跟隨嘴巴，每股水流在前端散開，與單獨飛行的三維月牙水刃銜接。
+- **表情與力道**　藍壓低眉頭、閉眼凝神，從吸氣到睜眼都保持嘴巴微張，發射時才張大。白霧跟著畫面右側的嘴角移動，向外捲開，避免遮住眼睛。吐氣聲也偏向右側。噴流緊貼嘴部，離口後水刃和角色各自移動。反衝配合阻尼、分段濺水、短暫運鏡震動與破空聲，0.2 秒內角色沿湖面後退約 2.69 個場景單位。
+- **realm.py** 產生湖畔橋廊、塔樓、浮島、星環與植被。渲染器依序處理光源深度、鏡面攝影機、主攝影機的不透明物件，再拷貝已繪場景供透明角色取樣，最後疊加粒子與後處理。使用深度測試、陰影貼圖、4× MSAA、景深和泛光。
+- **折射和流體** 採用螢幕空間折射、Fresnel 邊光、程序紋理、沿曲線生成的水柱、波紋及帶重力與阻力的粒子。看不到畫面外的折射資訊，沒有做全域光線追蹤、有限元素軟體或網格流體求解。
+- **Geometry Shader** 可直接搜尋 `slime.py` 的 `PG` 和 `self.ss.render`。頂點著色器計算粒子位移。幾何著色器接收 POINTS，按位置、視角、方向與長寬比，逐點呼叫四次 `EmitVertex()` 和一次 `EndPrimitive()`，輸出兩個三角形。片段著色器畫出光斑、星芒、水珠和速度線。
+- **聲音與沿用素材**　以同一個圖學專案《星果》V3 的 OpenGL 程式為起點，沿用該片以 Sound 生成的原創配樂 **score.wav**。本片 **foley.py** 合成新動作音效，**finish.py** 做配樂閃避、等化、立體聲混音和封裝。本片使用程式建模與即時計算的場景資料，以固定時間步逐格離線輸出。
+- [《星果》第三版影片與原始碼](https://github.com/shawn0620/ICG/tree/7ee1e4cea6ae5da720eb8fadc2491839b5898a0e)保存在先前的提交中。
+
+## 重新輸出
+
+在含 OpenGL 3.3 與 4 倍多重取樣支援的桌上型電腦執行。製作環境為 Windows、Python 3.13、Intel UHD Graphics。建議先複製專案到空目錄，重建指令會覆寫該份影片、音訊和檢查結果。FFmpeg 由 imageio-ffmpeg 提供。
 
 ```powershell
-python -m pip install reportlab pypdf
-python compare_cuts.py versions/v2/Starfruit-v2.mp4
-python make_report.py --public-only
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -B slime.py --width 864 --still 6.13 17.89 19.11 20.84 23.59 29.85
+.\.venv\Scripts\python.exe -B slime.py --width 1920 --fps 60
+.\.venv\Scripts\python.exe -B foley.py
+.\.venv\Scripts\python.exe -B finish.py --audio-only
+.\.venv\Scripts\python.exe -B finish.py
+.\.venv\Scripts\python.exe -B make_stills.py
+.\.venv\Scripts\python.exe -B excerpt.py
 ```
 
-公開版不含組員個資、實際討論或課程繳交資料。若需在本機產生含組員資料的作業包，可把 report_example.json 複製為 report_data.json，按實際情況填寫。執行 python make_report.py 和 python package_hw4.py --draft 產生草稿。正式包只在核對資訊並設置 confirmed 為 true 後產生，命令為 python package_hw4.py --group 加正式組號。提交資料請保留在本機。
+## 檢查結果與重跑
+
+在相同目錄使用上面的虛擬環境，執行下列各檔。需要重建 mix.wav 才能做音訊比對。
+
+| Python 程式 | 檢查項目 | 紀錄 |
+| --- | --- | --- |
+| verify_story.py | 60 組姿勢，另逐格檢查蓄氣時的口型與白霧方向，並檢查呼吸、楓葉入鏡至著水的時長、離口速度、反衝距離和水刃命中位置 | qa/motion.json |
+| check_movie.py | 解碼、時間戳、影格張數、重複格、黑畫面和停格 | qa/final.json |
+| verify_sync.py | 17 處 AAC 解碼訊號相對於混音母帶的取樣偏差。這項測試只檢查封裝前後的音訊時間 | qa/sync.json |
+| verify_effects.py | 800 × 450 下，20 個有可見特效的樣本加一個負對照。18.58 秒楓葉特寫由水面材質繪出漣漪，開關粒子時畫面相同 | qa/geometry.json |
+| finish.py --audio-only | 音源、增益、各段音量、四倍取樣峰值與削波樣本數 | qa/mix.json |
+
+選用的播放器檢查位於 qa/player_test.cjs。若已安裝 Node.js、Playwright 及 Edge，可用 `node qa/player_test.cjs --edge` 以離線模式測試。這些工具僅供檢查播放器，播放影片與重建 3D 畫面不需安裝。

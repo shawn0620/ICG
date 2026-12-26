@@ -1,4 +1,4 @@
-"""Read-only MP4 audit. Run python -B check_movie.py Starfruit.mp4."""
+"""Read-only MP4 audit. Run python -B check_movie.py SlimeDuel.mp4."""
 import argparse
 import json
 from pathlib import Path
@@ -10,8 +10,8 @@ import numpy as np
 from PIL import Image
 
 
-TIMES = (1.8, 4, 6.3, 7.74, 9.23, 11.4, 13.85, 15.9,
-         16.97, 17.66, 18.8, 20.58, 22.8, 24.6, 27.2, 29.43)
+TIMES = (1.87, 3.03, 4.12, 6.13, 7.32, 9.09, 11.28, 13.32,
+         14.81, 16.78, 18.39, 19.09, 20.79, 23.69, 24.68, 28.89)
 W, H = 400, 225
 FPS, SECONDS = 60, 30
 FRAMES = FPS * SECONDS
@@ -139,7 +139,7 @@ def audit(path, report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("movie", type=Path, nargs="?", default=QA.parent/"Starfruit.mp4")
+    parser.add_argument("movie", type=Path, nargs="?", default=QA.parent/"SlimeDuel.mp4")
     path = parser.parse_args().movie.resolve()
     QA.mkdir(exist_ok=True)
     report = {"movie": path.name, "errors": []}

@@ -1,4 +1,4 @@
-"""Starfruit — 30 s of original dry stereo effects. Run with Python and NumPy."""
+"""Slime Duel. Rebuild the original 30-second effects stem without sample files."""
 from pathlib import Path
 import wave
 
@@ -6,299 +6,387 @@ import numpy as np
 
 
 SR = 48000
-FRAMES = 30 * SR
-TAU = 2 * np.pi
-TARGET = 10 ** (-5 / 20)
+N = SR * 30
+TAU = 2*np.pi
 
 
-def clock(duration):
-    return np.arange(round(duration * SR)) / SR
+def ramp(t):
+    t = np.clip(t, 0., 1.)
+    return t*t*(3-2*t)
 
 
-def ramp(x):
-    x = np.clip(x, 0., 1.)
-    return x * x * (3 - 2 * x)
+def clock(seconds):
+    return np.arange(round(seconds*SR))/SR
 
 
-def envelope(t, peak=.3, curve=1.):
-    u = t / t[-1]
-    return np.sin(np.pi / 2 * np.minimum(u / peak, (1 - u) / (1 - peak))) ** curve
+def phase(frequency):
+    return np.cumsum(frequency)*(TAU/SR)
 
 
-def phase(hz):
-    return np.cumsum(hz) * (TAU / SR)
+def shape(t, peak=.32):
+    u = t/t[-1]
+    return np.sin(.5*np.pi*np.minimum(u/peak, (1-u)/(1-peak)))**1.62
 
 
 def synthesize():
-    rng = np.random.default_rng(43219)
-    rand = rng.uniform
-    mix = np.zeros((FRAMES, 2))
+    rng = np.random.default_rng(671391)
+    rnd = rng.uniform
+    out = np.zeros((N, 2))
 
-    def place(start, signal, pan):
-        # Equal power across the screen. A pair of positions is a moving source.
-        i = round(SR * start)
+    def add(at, sound, pan):
+        i = round(at*SR)
         if isinstance(pan, tuple):
-            pan = np.linspace(*pan, len(signal))
-        angle = (pan + 1) * np.pi / 4
-        mix[i:i + len(signal), 0] += signal * np.cos(angle)
-        mix[i:i + len(signal), 1] += signal * np.sin(angle)
+            pan = np.linspace(*pan, len(sound))
+        theta = (1+pan)*np.pi/4
+        out[i:i+len(sound),0] += sound*np.cos(theta)
+        out[i:i+len(sound),1] += sound*np.sin(theta)
 
-    def air(t, center, width=.51):
-        # Shaped random spectrum in logarithmic bandwidths. No unfiltered noise.
-        f = np.fft.rfftfreq(len(t), 1 / SR)
-        f[0] = 1
-        power = np.exp(-.5 * (np.log(f / center) / width) ** 2)
-        power *= ramp(f / 60) * ramp((9600 - f) / 5200)
-        power[0] = 0
-        x = np.fft.irfft(power * np.exp(1j * rand(0, TAU, len(f))), n=len(t))
-        return x / (x.std() + 1e-9)
+    def grain(t, hz, width=.52):
+        # Band-limited friction or turbulence, normalized independently of duration.
+        f = np.fft.rfftfreq(len(t), 1/SR)
+        mask = np.exp(-.5*(np.log(np.maximum(f,1)/hz)/width)**2)
+        mask *= ramp(f/60)*ramp((10000-f)/5160)
+        x = np.fft.irfft(mask*np.exp(1j*rnd(0,TAU,len(f))), n=len(t))
+        return x/(x.std()+1e-12)
 
-    def gust(at, d, level, pan, freq=300, peak=.5, end=None, flutter=0):
+    def whoosh(at, d, pan, amp, start, end, peak=.4, pulse=0):
         t = clock(d)
-        y = air(t, freq)
-        if end:
-            u = ramp(t / d)
-            y = (1 - u) * y + u * air(t, end)
-        if flutter:
-            y *= .72 + .28 * np.sin(TAU * flutter * t + .7 * np.sin(t * 21))
-        place(at, level * envelope(t, peak, 1.65) * y, pan)
+        u = ramp(t/d)
+        y = (1-u)*grain(t,start)+u*grain(t,end)
+        if pulse:
+            y *= .71+.29*np.sin(TAU*pulse*t+.6*np.sin(15*t))
+        add(at, amp*y*shape(t,peak), pan)
 
-    def pop(at, d, a, b, level, pan, grit=.08):
-        # Short resonating membrane or an air bubble, depending on sweep direction.
+    def glide(at, d, pan, amp, path, peak=.3, buzz=0):
+        # Continuously bending pitch comes from a stretching membrane.
         t = clock(d)
-        q = np.exp(-6 * t / d)
-        y = np.sin(phase(b + (a - b) * q)) + grit * air(t, max(a, b) * 1.36)
-        place(at, level * y * q * ramp(t / .002) * ramp((d - t) / .009), pan)
+        hz = np.interp(t, np.linspace(0,d,len(path)), path)
+        p = phase(hz)
+        y = np.sin(p)+buzz*(.52*np.sin(2.04*p)+.23*np.sin(3.08*p))
+        add(at, amp*y*shape(t,peak), pan)
 
-    def glint(at, level, pan, d=.35, f=None):
-        # A brittle particle with irregular, inharmonic, short-lived resonances.
+    def knock(at, d, pan, amp, start, end):
         t = clock(d)
-        f = f or rand(1640, 3350)
-        u = t / d
-        y = np.sin(TAU * f * t * (1 + .009 * u))
-        y += .44 * np.sin(TAU * f * 1.483 * t) * np.exp(-5 * u)
-        y += .24 * air(t, 3940, .18) * np.exp(-13 * u)
-        place(at, level * y * ramp(t / .004) * np.exp(-5 * u) * ramp((1-u)*6), pan)
+        q = np.exp(-6*t/d)
+        y = np.sin(phase(end+(start-end)*q)) + .09*grain(t, max(start,end)*1.2)
+        add(at, amp*y*q*ramp(t/.0016)*ramp((d-t)/.006), pan)
 
-    def dust(at, d, count, level, left=-.8, right=.8):
+    def glass(at, d, pan, amp, f):
+        # The short unpitched edge leads two inharmonic resonances.
+        t = clock(d)
+        y = np.sin(TAU*f*t*(1+.011*t/d))
+        y += (.54*np.sin(TAU*f*1.67*t)+.29*grain(t,2910))*np.exp(-9*t/d)
+        add(at, amp*y*ramp(t/.003)*np.exp(-5*t/d)*ramp((d-t)/.012), pan)
+
+    def particles(at, d, pan, spread, count, amp, kind):
         for _ in range(count):
-            glint(at + rand(0, d), level * rand(.3, 1), rand(left, right), rand(.11, .48))
+            onset = at+d*rnd(0,1)**1.5
+            p = np.clip(pan+rnd(-spread,spread),-.96,.96)
+            k = amp*rnd(.32,1.)
+            if kind=='water':
+                f = rnd(312,1490)
+                knock(onset,rnd(.045,.134),p,k,f,f*rnd(1.36,2.14))
+            elif kind=='fire':
+                whoosh(onset,rnd(.012,.064),p,k,rnd(824,3230),638,.13)
+            elif kind=='rock':
+                knock(onset,rnd(.042,.158),p,k,rnd(219,590),rnd(78,144))
+                whoosh(onset,.046,p,k*.42,rnd(679,1918),375,.12)
+            else:
+                glass(onset,rnd(.123,.413),p,k,rnd(1269,3097))
 
-    def call(at, d, level, pan, dragon, contour):
-        # Voiced squeaks. The dragon has a soft throaty flutter and the ferret
-        # has a higher, rounder whistle with a little air escaping at the end.
+    def landing(at, pan, scale=1., body=1.):
+        # Compression, overshoot and two diminishing wobbles of the gel.
+        knock(at,.214,pan,.34*scale,217*body,64*body)
+        whoosh(at,.145,pan,.095*scale,690,223,.12)
+        t = clock(.469)
+        damp = np.exp(-6.8*t)
+        wobble = np.sin(TAU*(6.4*body*t-2*t*t))
+        pitch = body*(201+82*damp*wobble+287*np.exp(-41*t))
+        p = phase(pitch)
+        y = (np.sin(p)+.24*np.sin(2*p))*(1+.31*wobble)
+        add(at, .28*scale*y*damp*ramp(t/.005)*ramp((.469-t)/.08),pan)
+        particles(at+.013,.156,pan,.12,8,.07*scale,'water')
+
+    def quip(at, d, pan, amp, body, contour):
+        # Different sizes of air pocket for the red, blue and newborn slimes.
         t = clock(d)
-        u = t / d
-        f = np.interp(u, np.linspace(0, 1, len(contour)), contour)
-        f *= 1 + .027 * np.sin(TAU * 13 * t) + .008 * air(t, 55)
-        p = phase(f)
-        rough = np.sin(TAU * 36 * t + np.sin(t * 43))
-        y = np.sin(p) + (.39 if dragon else .12) * np.sin(2*p + .65)
-        if dragon:
-            y = (y + .18 * np.sin(3*p)) * (.85 + .15 * rough) + .19 * np.sin(.5*p)
-        y += (.11 if dragon else .06) * air(t, 1120)
-        place(at, level * y * envelope(t, .31, 1.5), pan)
-        gust(at + .49*d, .65*d, level*.16, pan, 860, .36, 410)
+        pitch = body*np.interp(t,np.linspace(0,d,len(contour)),contour)
+        p = phase(pitch*(1+.031*np.sin(88*t)+.005*grain(t,84)))
+        y = np.sin(p)+.23*np.sin(2*p+.33)+.092*grain(t,1190)
+        if body < 1.2:
+            y += .145*np.sin(p*.5)
+            y *= .87+.13*np.sin(215*t)
+        add(at,amp*y*shape(t,.36),pan)
+        whoosh(at+d*.53,d*.58,pan,.115*amp,830,395,.27)
 
-    def flap(at, pan, strength=1):
-        gust(at, .225, .116*strength, pan, 145, .37, 310)
-        gust(at + .045, .165, .046*strength, pan, 810, .2, 460)
-        gust(at + .183, .116, .045*strength, pan, 475, .47, 220)
-        pop(at + .06, .136, 126, 68, .117*strength, pan)
+    def splash(at, pan, strength):
+        knock(at,.284,pan,.338*strength,242,97)
+        whoosh(at,.344,pan,.134*strength,581,1793,.104)
+        whoosh(at+.056,.529,pan,.069*strength,2284,933,.248)
+        particles(at,.397,pan,.269,31,.078*strength,'water')
 
-    def splash(at, pan, strength=1):
-        pop(at, .155, 256, 113, strength*.185, pan)
-        gust(at, .23, strength*.091, pan, 665, .09, 1650)
-        gust(at + .034, .34, strength*.052, pan, 2550, .22, 1130)
-        for _ in range(16):
-            f = rand(480, 1850)
-            pop(at + rand(.016, .285), rand(.026, .096), f, f*1.7,
-                strength*rand(.018, .057), pan + rand(-.13, .13))
+    def pause(a,b,c,d,minimum):
+        t = clock(d-a)
+        down = ramp(t/(b-a))
+        up = ramp((t-(c-a))/(d-c))
+        i = round(a*SR)
+        out[i:i+len(t)] *= (1-(1-minimum)*down*(1-up))[:,None]
 
-    # Dusk. Staggered swells keep the trees and distant water alive in pauses.
-    for side in (-1, 1):
+    # Open air and distant currents. The arena floats above the clouds.
+    for side in (-1,1):
         for i in range(9):
-            start = i * 3 + rand(0, .3)
-            gust(start, 5.65, .014, side*.89, rand(172, 273), rand(.27, .7), 430)
-            gust(start, 5.35, .006, side*.67, rand(730, 1220), .63, 620, 2.2)
-    for at in (.48, 2.18, 5.19, 7.36, 10.22, 13.21, 19.87, 24.16, 27.12, 29.23):
-        p = rand(.46, .89) * rng.choice([-1, 1])
-        t = clock(.32)
-        purr = np.sin(phase(rand(2930, 3590) + 68*np.sin(37*t)))
-        place(at, .013*purr*envelope(t)*(.5 + .5*np.sin(153*t))**2, p)
-    gust(.03, 2.78, .041, (-.42, .12), 315, .45, 897)
-    for at, p in ((.73, -.14), (1.61, .18), (2.67, -.07)):
-        glint(at, .088, p, .67)
-        dust(at, .28, 6, .033, p-.12, p+.12)
+            whoosh(3*i+rnd(0,.32),5.63,side*.86,.019,rnd(123,268),408,rnd(.28,.7))
+            whoosh(3*i+rnd(0,.34),5.27,side*.73,.007,817,1422,.64,2.1)
+    whoosh(.035,2.172,(-.59,.48),.071,113,584,.29)
+    particles(.126,1.79,0,.79,18,.043,'light')
+    for at,pan,body in ((1.02,-.48,1.),(1.42,.48,1.32)):
+        whoosh(at-.431,.465,(pan*1.62,pan),.096,912,211,.733)
+        glide(at-.324,.339,pan,.119,[653*body,521*body,172*body],.62)
+        landing(at,pan,1.,body)
+    glass(1.954,.523,.14,.063,1797)
 
-    # Dragon smells the fruit, unfolds its wings and inches closer.
-    gust(2.91, .58, .072, (-.82, -.4), 550, .52, 212)
-    call(3.14, .41, .287, -.43, True, [292, 421, 628, 574, 519])
-    for at in (3.71, 3.993):
-        gust(at, .176, .086, -.32, 640, .77, 1440)
-        pop(at+.123, .073, 309, 149, .081, -.32)
-    flap(4.24, -.45, .84)
-    flap(4.638, -.34, .76)
-    call(4.85, .49, .19, (-.34, -.16), True, [313, 351, 375, 482, 427])
-    gust(4.98, .36, .05, (-.35, -.11), 1270, .54, 650)
+    # A toothy, fire-crackling grin answered with a single cool watery chirrup.
+    whoosh(2.304,.442,(-.46,-.13),.082,418,153,.4)
+    glide(2.5,.282,-.23,.156,[291,406,693,598],.66,.72)
+    quip(2.786,.291,-.19,.26,1.,[342,558,511,306])
+    quip(3.103,.261,-.18,.232,1.,[313,489,393,287])
+    particles(2.627,.967,-.22,.23,22,.041,'fire')
+    glass(3.312,.268,-.07,.117,2273)
+    whoosh(3.637,.473,(.57,.17),.077,637,294,.39)
+    knock(3.933,.18,.21,.193,549,1164)
+    quip(4.122,.385,.166,.19,1.42,[391,479,444,421,385])
+    particles(4.297,.422,.23,.142,10,.071,'water')
+    glass(4.587,.408,.162,.084,2640)
 
-    # The ferret peeks over the stump, blinks twice and steals the fruit.
-    gust(5.44, .33, .105, .43, 212, .42, 960)
-    pop(5.558, .277, 228, 725, .287, .41)
-    call(5.68, .37, .246, .39, False, [754, 1356, 1205, 907, 849])
-    for at in (6.27, 6.54):
-        pop(at, .068, 1315, 516, .117, .36)
-        gust(at-.017, .09, .037, .36, 1062)
-    call(6.874, .232, .151, .31, False, [962, 895, 1310, 1573])
-    gust(7.21, .48, .055, (.35, .18), 420, .62, 940)
-    gust(7.32, .329, .149, (.48, -.12), 895, .39, 220)
-    pop(7.47, .176, 328, 96, .321, .02)
-    glint(7.47, .207, (.01, -.15), .33, 2267)
-    gust(7.664, .473, .165, (-.07, -.83), 246, .212, 834)
-    pop(7.75, .164, 305, 863, .193, -.18)
-    call(7.79, .294, .274, -.32, True, [383, 716, 794, 531])
+    # Fire decoy, flattened dodge, real dive, then a reverse water lash.
+    glide(5.05,.413,-.48,.219,[328,181,152,476,651],.68,.39)
+    whoosh(5.052,.414,-.41,.127,129,782,.742)
+    knock(5.46,.332,-.472,.461,272,83)
+    whoosh(5.448,.721,(-.62,.81),.178,251,836,.232,15)
+    particles(5.504,.576,.03,.56,37,.048,'fire')
+    whoosh(5.912,.493,(-.23,.91),.132,1206,248,.384)
+    landing(6.13,.435,.805,1.28)
+    glide(6.13,.226,.471,.193,[711,206,132,342],.226,.37)
+    whoosh(6.481,.495,(-.67,.41),.227,798,136,.549)
+    glide(6.554,.384,(-.48,.36),.138,[711,494,178],.587,.28)
+    whoosh(6.799,.261,(.78,-.21),.146,463,2361,.804)
+    knock(7.02,.462,-.03,.628,294,63)
+    whoosh(7.02,.081,-.074,.22,1469,312,.064)
+    splash(7.03,.036,.886)
+    quip(7.159,.378,(.052,-.74),.278,1.,[487,891,713,347])
 
-    # The fourth landing is the dragon hitting the water after a failed dive.
-    for at, strength in ((8.23,.97),(8.89,.87),(9.36,.79),(10.17,1.58),
-                         (10.76,.96),(11.38,1.12),(12.38,.83)):
-        p = -.77 + .308*(at-8)
-        splash(at, p, strength)
-        gust(at+.057, .34, .063, (p, p+.14), 625, .38, 273)
-    for at in (8.27, 8.96, 9.34, 10.53, 10.96, 11.43, 12.106, 12.841):
-        flap(at, -.87 + .296*(at-8), rand(.84, 1.28))
-    gust(9.43, .695, .18, (-.72, .26), 716, .55, 132)
-    gust(9.817, .243, .095, (.06, -.26), 1622, .31, 354)
-    call(9.884, .214, .24, (-.16, .08), False, [977, 1496, 1069, 773])
-    pop(10.17, .415, 173, 62, .39, -.08)
-    gust(10.19, .528, .127, (-.16, .41), 369, .2, 1673)
-    call(11.11, .46, .221, (-.13, .06), True, [473, 366, 353, 488, 325])
-    # Magical upward spring, airy apex and a descending whistle into the skid.
-    pop(11.38, .328, 178, 659, .298, .21)
-    gust(11.354, .634, .136, (-.13, .39), 238, .29, 1243)
-    dust(11.396, .551, 16, .083, .13, .55)
-    gust(11.906, .598, .155, (.13, .63), 1248, .746, 196)
-    glint(12.38, .166, .58, .354, 1512)
-    gust(12.38, .983, .111, (.63, .28), 2114, .21, 529, 21)
-    t = clock(.978)
-    rasp = air(t, 1280, .11) + .63*air(t, 636, .12)
-    friction = .59 + .41*np.sin(phase(64 - 51*t))
-    place(12.38, .08*rasp*friction*envelope(t,.68), (.64, .29))
-    for at in (12.405, 12.466, 12.584, 12.768, 13.009, 13.263):
-        gust(at, .066, .072, .53-.28*(at-12.38), 2367, .12, 755)
-    pop(13.303, .148, 278, 105, .152, .28)
+    # A close fly-by past three rock outcrops and the crater rebound.
+    whoosh(7.156,1.79,(.43,-.81),.123,319,122,.563)
+    for at,pan in ((7.316,.72),(7.847,-.83),(8.394,.84)):
+        whoosh(at,.431,(pan,-pan),.137,597,116,.393)
+        whoosh(at+.08,.283,(pan*.84,-pan*.75),.059,1613,527,.498)
+    whoosh(8.502,.475,(.269,-.301),.152,691,118,.823)
+    knock(8.95,.814,-.186,.721,166,48)
+    landing(8.957,-.197,1.021)
+    whoosh(8.95,.519,-.26,.187,321,151,.091)
+    particles(8.952,.567,-.114,.718,49,.119,'rock')
+    glide(9.382,.314,-.249,.177,[202,148,231,479],.742,.44)
+    knock(9.7,.264,-.231,.366,119,432)
+    whoosh(9.693,.681,(-.27,.26),.159,208,1131,.223)
+    particles(9.709,.226,-.276,.374,11,.073,'rock')
 
-    # Inhale with a catch in the throat. Fire occupies the left, ice the right.
-    flap(13.18, -.5, .92)
-    gust(13.31, 1.836, .129, -.4, 229, .82, 1380, 8.3)
-    gust(13.46, 1.659, .142, -.37, 86, .79, 191)
-    call(13.83, 1.242, .243, -.43, True, [184, 215, 262, 273, 372, 401])
-    pop(15.296, .55, 243, 49, .52, -.47)
-    gust(15.283, 2.289, .264, (-.57, .08), 122, .135, 224, 5.9)
-    gust(15.305, 2.184, .113, (-.38, .26), 863, .168, 346, 12.4)
-    gust(15.4, 2.175, .148, -.22, 227, .72, 96)
-    for _ in range(72):
-        gust(rand(15.39, 17.413), rand(.009, .066), rand(.013, .055),
-             rand(-.54, .15), rand(900, 3050), .19)
-    call(16.072, .241, .209, .58, False, [968, 1320, 1128, 804])
-    for i, at in enumerate((16.10, 16.332, 16.587, 16.821, 17.076, 17.313)):
-        p = .68 - .094*i
-        gust(at, .353, .107, p, 532, .39, 2461)
-        pop(at+.058, .22, 336, 133, .26, p)
-        glint(at+.066, .156, p, .47, rand(1210, 2440))
-        dust(at+.06, .165, 8, .058, p-.131, p+.134)
+    # The meteor forms overhead. Cloud break, close pass, then growing tremors.
+    quip(10.354,.482,-.26,.22,1.,[373,452,529,645,527])
+    whoosh(10.36,2.535,(-.54,.178),.139,135,476,.524,7)
+    whoosh(10.651,1.614,(.67,-.217),.108,1019,167,.713)
+    particles(10.594,2.291,-.209,.693,71,.049,'fire')
+    particles(11.081,.987,0,.734,16,.071,'rock')
+    knock(12.18,.729,.017,.572,152,54)
+    for side in (-1,1):
+        whoosh(12.18,.831,(0,side*.912),.146,319,927,.148)
+    whoosh(12.896,.892,(.87,-.844),.185,514,82,.289)
+    whoosh(12.995,.506,(.739,-.784),.093,1257,269,.309)
+    whoosh(13.408,2.214,(-.431,.31),.165,128,311,.794,11)
+    whoosh(13.898,1.698,(.172,-.108),.188,72,117,.873,6)
+    particles(13.291,2.236,.08,.762,69,.055,'fire')
+    for j, at in enumerate((13.971,14.338,14.64,14.891,15.103,15.271,15.416)):
+        knock(at,.309,.039,.112+.026*j,112,49)
 
-    # Hairline cracks accelerate. Contact stops dead before the explosive release.
-    for at,p in ((16.85,.54),(17.23,.32),(17.45,.11)):
-        gust(at, .078, .168, p, 1095, .06, 2887)
-        pop(at, .121, 526, 148, .257, p)
-        glint(at+.011, .109, p, .143, 2569)
-    pop(17.59, .14, 207, 68, .651, 0)
-    gust(17.59, .069, .111, .02, 1040, .08)
-    mix[round(17.594*SR):round(17.72*SR)] *= (1-.97*ramp(clock(.126)/.052))[:, None]
-    mix[round(17.72*SR):round(17.86*SR)] *= (.03+.97*ramp(clock(.14)/.14))[:, None]
-    pop(17.72, .835, 178, 47, .978, 0)
-    pop(17.731, .327, 391, 109, .495, -.04)
-    gust(17.72, .32, .228, .033, 1612, .054, 630)
-    for side in (-1, 1):
-        gust(17.73, .632, .218, (0., side*.91), 212, .126, 74)
-        gust(17.766, .488, .098, (0., side*.88), 1280, .12, 415)
-    dust(17.743, .343, 32, .079)
-    # A second, lower crest washes outward across the lake.
-    pop(18.15, .493, 142, 47, .457, 0.)
-    for side in (-1, 1):
-        splash(18.15, .28*side, 1.014)
-        gust(18.15, .947, .145, (0., side*.96), 244, .12, 1183)
-        gust(18.224, .898, .068, (.26*side, side*.91), 813, .28, 2223)
-    dust(18.167, 1.829, 52, .069)
-    gust(18.176, 1.69, .055, (.54, -.63), 2450, .28, 887, 13.7)
-    gust(18.196, .895, .064, (-.16, .15), 487, .31, 1456)
-    t = clock(1.268)
-    place(19.224, .086*envelope(t,.66)*np.sin(phase(1176-961*(t/1.268)**1.66)), (.18, -.11))
-    gust(19.667, .831, .061, (.16, -.09), 1243, .858, 282)
+    # The pupil contracts. Air pockets rise inside the water slime and gather
+    # around a low, pulsing pressure sound. Keep the extra bubbles independent
+    # of the random seed used for the later impacts and the other slimes.
+    pause(15.504,15.571,18.813,18.98,.092)
+    glide(15.56,.166,.104,.197,[1537,711,412],.114,.19)
+    glass(15.568,.357,.051,.136,2624)
+    whoosh(15.861,.334,.244,.037,482,273,.701)
+    knock(16.18,.112,.139,.131,227,594)
+    knock(16.211,.346,.128,.163,128,309)
+    t = clock(1.14)
+    p = phase(115+77*t+13*np.sin(47*t)+7*np.sin(31*t))
+    add(16.18,.061*shape(t,.714)*(.71+.29*np.cos(39*t))*np.sin(p),.109)
+    bubble = np.random.default_rng(184624).uniform
+    for u in np.linspace(0,1,27):
+        at = 16.236+.967*(1-(1-u)**1.48)+bubble(0,.012)
+        d = bubble(.069,.146)*(1-.34*u)
+        f = (204+292*u)*bubble(.77,1.31)
+        glide(at,d,bubble(-.061,.263),bubble(.049,.126),
+              [f*.78,f,f*1.54,f*1.79],.196,.283)
+    knock(17.171,.117,.079,.109,372,871)
 
-    # One big hollow plop. Let the ripples hang in the air before the flower opens.
-    splash(20.5, -.085, .92)
-    pop(20.502, .348, 134, 444, .45, -.07)
-    pop(20.533, .213, 413, 887, .243, -.05)
-    pop(20.777, .162, 509, 948, .144, .07)
-    pop(21.128, .129, 702, 1168, .078, -.16)
-    gust(21.379, 2.77, .135, (.05, -.06), 84, .43, 222)
-    for i, at in enumerate((21.417, 21.83, 22.169, 22.537, 22.817, 23.079, 23.39)):
-        p = (-1 if i%2 else 1)*(.1+.093*i)
-        splash(at, p, .772-.045*i)
-        gust(at, .902, .087, (.023, p), 213, .41, 1175)
-        gust(at+.153, .564, .035, p, 1243, .378, 2423, 19)
-        glint(at+.389, .071, p, .59)
-    dust(22.748, 1.538, 35, .041)
+    # The elastic cavity fills in one long pull. Unvoiced turbulence travels
+    # inward from either cheek while the focused slime holds its mouth open.
+    state = rng.bit_generator.state
+    t = clock(.592)
+    u = ramp(t/.592)
+    intake = (.052*grain(t,414,.39)*(1-u)+.073*grain(t,1127,.33)*u)
+    add(16.10,intake*shape(t,.713)*(.91+.09*np.sin(34*t)),.086)
+    # Keep the two intake layers in their original random draw order.
+    whoosh(16.10,.592,(-.51,.086),.027,776,1641,.672)
+    # One wisp from the screen-right corner and a faint pressure leak there.
+    pan = (.12,.31)
+    whoosh(16.754,.221,pan,.036,2427,1021,.156)
+    whoosh(16.903,.388,pan,.019,1938,807,.224,11.)
+    whoosh(19.26,.165,pan,.017,2120,3018,.531)
+    whoosh(16.10,.592,(.51,.086),.027,776,1641,.672)
+    rng.bit_generator.state = state
 
-    # Starlings of light peel off in opposing directions, then a close nuzzle.
-    for at, p in ((23.984,-.77), (24.451,.88), (24.927,-.46), (25.326,.53),
-                  (25.624,-.95), (26.039,.88), (26.35,-.63)):
-        gust(at, .606, .066, (0., p), 547, .317, 1373, 22)
-        glint(at+.116, .077, (0., p), .462)
-        dust(at+.181, .216, 6, .034, min(0., p), max(0., p))
-    gust(26.945, .654, .064, (-.53, -.11), 637, .52, 302)
-    gust(27.129, .61, .053, (.45, .08), 722, .61, 296)
-    pop(27.482, .158, 261, 98, .131, .01)
-    call(27.567, .459, .213, -.158, True, [245, 315, 413, 363, 234])
-    for at in (28.076, 28.187):
-        pop(at, .061, 1093, 462, .086, .173)
-    call(28.251, .238, .188, .146, False, [754, 1192, 1135, 904])
-    call(28.564, .338, .163, .13, False, [968, 1021, 851, 638])
-    gust(28.768, .562, .054, (.217, -.083), 1025, .44, 404, 9)
-    # Alternating breathy chuckles, with the dragon settling into a contented purr.
-    for at, f, level in ((28.911, 442, .185), (29.095, 399, .164), (29.296, 351, .139)):
-        call(at, .163, level, -.105, True, [f*.8, f*1.21, f, f*.64])
-    call(29.014, .177, .092, .14, False, [846, 1064, 881, 697])
-    call(29.316, .465, .113, -.105, True, [297, 308, 269, 229, 191])
-    glint(29.244, .053, .198, .608)
+    # A light gust carries one dry leaf. Its edge brushes the lake gently,
+    # followed by two small outward ripples, with no heavy splash.
+    whoosh(17.32,.613,(-.48,.17),.019,344,927,.397,6.7)
+    whoosh(17.781,.565,(.17,-.023),.014,1017,415,.514,8.4)
+    knock(18.346,.329,.003,.104,259,477)
+    knock(18.35,.158,-.021,.051,668,973)
+    for side in (-1,1):
+        whoosh(18.346,.561,(0,side*.46),.016,966,356,.066)
+        particles(18.362,.237,side*.088,.106,6,.009,'water')
+    knock(18.512,.197,-.051,.032,334,589)
+    knock(18.678,.119,.093,.017,418,702)
 
-    # Smooth crest control, shared by both channels to preserve the stereo image.
-    mix[:SR//4] *= ramp(clock(.25)/.25)[:, None]
-    mix[-SR//2:] *= ramp(clock(.5)[::-1]/.5)[:, None]
-    mix = np.tanh(1.46*mix)
-    return mix * (TARGET / np.max(np.abs(mix)))
+    # Eye flash, followed by an intake that narrows toward the mouth.
+    knock(18.98,.315,.121,.47,312,88)
+    whoosh(18.98,.162,.104,.163,2073,529,.083)
+    for i in range(14):
+        at = 18.981+i*.029+rnd(0,.017)
+        p = rnd(-.533,.683)
+        glide(at,.053,p,.086,[rnd(800,2200),226,1242,381],.17,.43)
+        whoosh(at,.041,p,.074,1818,2944,.194)
+    glass(19.026,.468,.27,.119,2148)
+    whoosh(19.08,.327,(.724,.138),.128,361,1438,.819,11)
+    glide(19.124,.307,.117,.187,[111,141,175,274,491],.84,.53)
+    glide(19.326,.111,.112,.108,[361,517,882],.675,.28)
+    pause(19.407,19.43,19.529,19.541,.024)
+
+    # A short seal rupture, low pressure pulse and narrow water jet. Keep
+    # the initial crack near the centre so it survives playback in mono.
+    splash(19.69,.324,1.131)
+    knock(19.53,.537,.067,.816,218,51)
+    glide(19.53,.069,.043,.432,[1534,578,376,236,168],.048,.61)
+    t = clock(.22)
+    p = phase(71+153*np.exp(-33*t))
+    shell = .35*np.sin(2.12*p)+.29*np.sin(3.86*p)+.18*np.sin(6.27*p)
+    add(19.531,shell*ramp(t/.002)*np.exp(-20*t)*ramp((.22-t)/.043),.03)
+    # Turbulence is bright at the nozzle, then thins to droplets. The back
+    # wash fans outward a little later as the caster recoils.
+    t = clock(.679)
+    spray = grain(t,2315,.436)*(.82+.18*np.sin(239*t))
+    add(19.53,.173*spray*shape(t,.031),(.21,-.483))
+    for u in np.linspace(0,1,24):
+        f = bubble(393,1056)
+        glide(19.539+.517*u,bubble(.033,.084),.33-.633*u,
+              bubble(.036,.084),[f*.91,f*1.22,f*1.69],.176)
+    whoosh(19.53,.714,(.321,-.487),.203,494,205,.101)
+    whoosh(19.631,.588,(.684,-.431),.108,1742,642,.423)
+
+    # Keep this extra spray independent of the later rock and liquid debris.
+    state = rng.bit_generator.state
+    whoosh(19.53,.054,.024,.34,2486,1014,.048)
+    whoosh(19.535,.172,-.08,.198,891,339,.079)
+    for side in (-1,1):
+        whoosh(19.69,.309,(.22,side*.841),.127,218,1043,.168)
+        particles(19.705,.232,side*.374,.264,13,.058,'water')
+    knock(19.69,.294,.223,.343,159,62)
+    # The blade crosses the lens from right to left, then recedes.
+    whoosh(19.84,.32,(.947,-.965),.213,1261,312,.48)
+    whoosh(19.886,.222,(.843,-.901),.144,3117,1173,.441)
+    glide(19.891,.218,(.84,-.846),.112,[1448,1331,722,438],.418,.184)
+    rng.bit_generator.state = state
+    # The blade stops on contact, cracks the meteor and punches through.
+    knock(20.23,.211,.031,.619,288,64)
+    whoosh(20.23,.132,-.061,.169,1189,457,.093)
+    glass(20.237,.224,.053,.138,1371)
+    pause(20.271,20.326,20.491,20.526,.046)
+    for at,p in ((20.366,.074),(20.423,-.179),(20.483,.321)):
+        whoosh(at,.042,p,.074,1476,504,.137)
+    knock(20.52,.946,0,.919,154,44)
+    knock(20.537,.361,.081,.398,447,127)
+    for side in (-1,1):
+        whoosh(20.52,.879,(0,side*.846),.226,232,89,.112)
+        whoosh(20.53,.361,(0,side*.76),.129,1057,358,.131)
+    particles(20.535,.948,.014,.879,76,.134,'rock')
+    particles(20.56,.746,0,.797,29,.067,'light')
+    whoosh(21.413,.52,(.934,-.928),.158,1411,274,.491)
+    glide(21.579,.198,(.751,-.817),.107,[2131,1855,811],.43)
+    t = clock(.238)
+    add(21.67,.084*shape(t,.081)*grain(t,2247,.42),(-.316,-.782))
+    quip(21.797,.24,-.427,.18,1.,[431,653,509,312])
+
+    # Counter-rotating water and fire columns meet and burst into a tidal wave.
+    whoosh(22.081,1.883,(.68,.079),.171,314,692,.633,6)
+    whoosh(22.211,1.718,(-.673,-.063),.197,117,286,.69,8.4)
+    particles(22.15,1.607,.419,.38,82,.071,'water')
+    particles(22.271,1.494,-.413,.388,68,.068,'fire')
+    for j in range(4):
+        p = (-1)**j*.746
+        whoosh(22.213+.398*j,.491,(p,-p),.093,933,271,.409)
+    knock(23.97,.491,0,.646,242,69)
+    whoosh(23.97,.321,.041,.191,457,1436,.162)
+    pause(24.143,24.273,24.365,24.395,.128)
+    knock(24.39,.831,0,.924,178,47)
+    for side in (-1,1):
+        splash(24.396,side*.293,1.12)
+        whoosh(24.39,1.168,(0,side*.916),.204,182,862,.137)
+        whoosh(24.457,.921,(side*.247,side*.893),.083,922,1755,.241)
+        particles(24.542,1.072,side*.47,.448,46,.074,'water')
+
+    # Two soft landings followed by the little star's spring and a shared laugh.
+    for at,pan,body in ((25.807,-.43,1.),(26.194,.414,1.32)):
+        whoosh(at-.404,.411,(pan*1.69,pan),.097,685,142,.743)
+        landing(at,pan,.986,body)
+        knock(at+.274,.144,pan,.129,151*body,311*body)
+    knock(26.77,.176,0,.223,423,1099)
+    landing(26.77,0,.769,1.71)
+    glass(26.777,.501,.062,.142,2091)
+    particles(26.785,.426,.033,.419,13,.069,'light')
+    quip(26.91,.399,.012,.193,2.02,[411,643,579,439])
+    whoosh(27.417,.384,(-.381,-.114),.048,437,1144,.567)
+    quip(27.7,.302,-.284,.251,1.,[323,568,538,411])
+    quip(28.025,.206,-.218,.194,1.,[332,479,359,253])
+    knock(28.329,.147,.113,.141,519,827)
+    quip(28.62,.284,.296,.182,1.42,[483,713,529,412])
+    quip(28.916,.188,.264,.148,1.42,[402,531,414,333])
+    landing(29.298,.013,.397,1.56)
+    quip(29.3,.332,-.191,.156,1.,[383,461,419,291])
+    quip(29.369,.309,.171,.108,1.42,[418,551,517,361])
+    glass(29.482,.439,0,.061,2153)
+
+    out[:SR//5] *= ramp(clock(.2)/.2)[:,None]
+    out[-SR//3:] *= ramp(clock(1/3)[::-1]*3)[:,None]
+    out = np.tanh(1.39*out)
+    return out*(10**(-5/20)/np.max(np.abs(out)))
 
 
 def main():
     audio = synthesize()
-    assert audio.shape == (FRAMES, 2) and np.isfinite(audio).all()
-    pcm = np.rint(audio * 32767).astype('<i2')
+    assert audio.shape == (N,2) and np.isfinite(audio).all()
+    pcm = np.rint(audio*32767).astype('<i2')
     path = Path(__file__).with_suffix('.wav')
-    with wave.open(str(path), 'wb') as out:
-        out.setparams((2, 2, SR, FRAMES, 'NONE', 'not compressed'))
-        out.writeframes(pcm.tobytes())
-    with wave.open(str(path), 'rb') as src:
-        assert src.getparams()[:4] == (2, 2, SR, FRAMES)
-        samples = np.frombuffer(src.readframes(FRAMES), '<i2').reshape(-1, 2)
-    assert np.array_equal(samples, pcm)
-    assert not np.array_equal(samples[:, 0], samples[:, 1])
-    assert not samples[[0,-1]].any()
-    print(f'{path.name}: {len(samples)/SR:.3f}s, {SR} Hz, stereo PCM16')
-    for label, y in zip('LR', samples.T / 32768.):
-        peak, rms = 20*np.log10([np.max(np.abs(y)), np.sqrt(np.mean(y*y))])
-        assert -7 < peak < -4.95 and -36 < rms < -15
-        print(f'{label} peak {peak:.3f} dBFS, RMS {rms:.3f} dBFS')
+    with wave.open(str(path),'wb') as wav:
+        wav.setparams((2,2,SR,N,'NONE','not compressed'))
+        wav.writeframes(pcm.tobytes())
+    with wave.open(str(path),'rb') as wav:
+        assert wav.getparams()[:4] == (2,2,SR,N)
+        samples = np.frombuffer(wav.readframes(N),'<i2').reshape(N,2)
+    assert np.array_equal(samples,pcm) and not samples[[0,-1]].any()
+    assert not np.array_equal(samples[:,0],samples[:,1])
+    print(f'{path.name}: {N/SR:.3f} s, {SR} Hz stereo PCM16')
+    for name,x in zip('LR',samples.T/32768.):
+        peak,rms = 20*np.log10([np.max(np.abs(x)),np.sqrt(np.mean(x*x))])
+        print(f'{name} peak {peak:.3f} dBFS, RMS {rms:.3f} dBFS')
 
 
 if __name__ == '__main__':

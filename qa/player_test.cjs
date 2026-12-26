@@ -1,0 +1,48 @@
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+(async()=>{
+ const opts={headless:true};
+ if(process.argv.includes('--edge'))opts.channel='msedge';
+ const browser=await chromium.launch(opts);
+ try{
+  const ctx=await browser.newContext({viewport:{width:1440,height:910},offline:true});
+  try{
+   const page=await ctx.newPage();
+   const errors=[];
+   page.on('pageerror',e=>errors.push(String(e)));
+   const btn=name=>page.getByRole('button',{name,exact:true});
+   await page.goto(pathToFileURL(path.resolve('storyboard.html')).href);
+   console.log(await page.evaluate(()=>[document.querySelector('video').canPlayType('video/mp4; codecs="avc1.64002a"'),document.querySelector('video').error?.message,document.querySelectorAll('img').length]));
+   await page.waitForFunction(()=>document.querySelector('video').readyState>=2,null,{timeout:9000});
+   assert.equal(await page.locator('.cut').count(),18);
+   assert(await page.evaluate(()=>Array.from(document.images).every(x=>x.naturalWidth>0)));
+   await page.screenshot({path:'qa/player.png'});
+   await page.getByLabel('播放速度').selectOption('.25');
+   await page.getByRole('button',{name:/吐出水刃/}).click();
+   await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime>18.82&&video.playbackRate===.25);
+   await page.keyboard.press('Space');
+   assert(await page.evaluate(()=>video.paused));
+   const f=await page.evaluate(()=>frame);
+   await page.keyboard.press('ArrowRight');
+   await page.waitForFunction(n=>!video.seeking&&frame===n&&Math.floor(video.currentTime*60)===n,f+1,{timeout:4000});
+   await btn('上一格').click();
+   await page.waitForFunction(n=>!video.seeking&&frame===n&&Math.floor(video.currentTime*60)===n,f,{timeout:4000});
+   await page.getByLabel('播放速度').selectOption('1');
+   await btn('循環本段').click();
+   await page.waitForFunction(()=>!video.seeking&&video.currentTime>19.14);
+   await page.waitForFunction(()=>!video.seeking&&video.currentTime<19.1&&video.currentTime>=18.76,null,{timeout:5000});
+   await btn('從頭播放').click();
+   await page.waitForFunction(()=>!video.seeking&&video.currentTime<1);
+   assert.equal(await btn('循環本段').getAttribute('aria-pressed'),'false');
+   await page.setViewportSize({width:390,height:844});
+   await page.getByRole('button',{name:/第三個笑聲/}).click();
+   await page.waitForFunction(()=>!video.seeking&&video.currentTime>=26.78);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.keyboard.press('Space');
+   assert.deepEqual(errors,[]);
+   console.log('PASS. Local MP4, 18 cards, 0.25x playback, step +1 and -1, loop, restart and 390px layout.');
+  } finally { await ctx.close() }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
