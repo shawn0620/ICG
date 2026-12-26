@@ -3,7 +3,8 @@ from pathlib import Path
 import json
 import numpy as np
 from slime import (animate, falling, HIT, gas_cells, drifting_maple, LEAF_TOUCH, LEAF_POND,
-                   SHOT, ORIGIN, nozzle, pressure_pose, blade_path, breath_state, cam, V)
+                   SHOT, ORIGIN, nozzle, pressure_pose, blade_path, breath_state, cam, V,
+                   story_time, screen_time, CONTACT, red_path)
 
 times = [0, .5, 1.02, 1.42, 1.92, 2.83, 4.05, 4.93, 5.32, 5.52, 6.12, 6.94,
          7.03, 7.11, 7.94, 8.5, 8.95, 9.41, 10.28, 11.48, 11.96, 12.33,
@@ -36,7 +37,63 @@ def check():
     assert max(volume_errors)<1e-5
     assert scenes[6.12].ice[1] < .41
     distance = float(scenes[7.03].flame[0]-scenes[8.95].flame[0])
-    assert distance > 14 and scenes[7.94].flame[1]>3.6
+    assert distance > 19.7 and scenes[7.94].flame[1]>8.7
+    rune=animate(story_time(6.01))[0]
+    assert len(rune.parts.get('halo',[]))>=16 and 'geyser' not in rune.parts
+    assert 'geyser' not in animate(story_time(5.92))[0].parts
+    # Conservative projected bounds of the two jelly shells for the full
+    # overhead reveal and first ascent. Require open space between silhouettes.
+    gaps=[]
+    for fr in range(336,401):
+        frame,eye,at,lens,bank,*_=animate(story_time(fr/60))
+        camera=cam(eye,at,lens,bank)
+        intervals=[]
+        for actor in (40,41):
+            shell=next(p for p in frame.parts['jelly'] if p[15]==actor)
+            centre=np.array(shell[9:12])
+            axes=np.array(shell[:9]).reshape(3,3)
+            side=np.linspace(0.,np.pi*2,36,endpoint=False)
+            ring=np.stack([np.cos(side),np.sin(side),np.zeros_like(side)],axis=1)
+            probes=np.concatenate([ring,np.roll(ring,1,axis=1),np.roll(ring,2,axis=1)])
+            xyz=centre+1.12*probes@axes
+            clips=xyz@camera[:,:3].T+camera[:,3]
+            u=.5+.5*clips[:,0]/clips[:,3]
+            intervals.append((min(u),max(u)))
+        gap=float(intervals[1][0]-intervals[0][1])
+        assert gap>.068,(fr,gap,intervals)
+        gaps.append(gap)
+    jet_heights=[]
+    for sec in [6.22,6.34,6.48,6.64,6.76]:
+        sample=animate(story_time(sec))[0]
+        column=sample.parts['geyser'][0]
+        assert column[15]==69 and abs(column[9]-.203)<.001
+        jet_heights.append(float(column[4]))
+        assert sample.flame[1]>column[4],sec
+    assert np.min(np.diff(jet_heights))>0 and jet_heights[-1]>6.
+    assert 'geyser' not in animate(story_time(7.43))[0].parts
+    impulse=red_path(story_time(6.487))-red_path(story_time(6.265))
+    assert impulse[1]>3.25 and impulse[1]>4.*abs(impulse[0]),impulse
+    arc=np.array([red_path(story_time(i/60)) for i in range(376,538)])
+    apex=int(np.argmax(arc[:,1]))
+    assert arc[apex,1]>9.5 and np.all(np.diff(arc[:apex+1,1])>0) and np.all(np.diff(arc[apex:,1])<0)
+    assert np.all(np.diff(arc[:,0])<0)
+    span_red=screen_time(8.95)-screen_time(7.065)
+    span_blade=screen_time(CONTACT)-screen_time(SHOT)
+    assert span_red>2.65 and span_blade>1.33
+    for first,last,red in [(6.25,8.95,True),(19.45,20.23,False)]:
+        # The camera must keep tracking the subject during the extended shots.
+        last_x=None
+        for sec in np.arange(first,last,1/60):
+            t=story_time(sec)
+            scene,eye,target,lens,bank,*_=animate(t)
+            pt=scene.flame if red else np.array(scene.parts['sickle'][0][9:12])
+            x,y,z,w=cam(eye,target,lens,bank)@V(*pt,1.)
+            assert w>0 and abs(x/w)<.94 and abs(y/w)<.91,(sec,x/w,y/w)
+            assert last_x is None or pt[0]<last_x,sec
+            last_x=pt[0]
+    tip_path=np.array([blade_path(story_time(t))[0] for t in np.linspace(screen_time(SHOT),screen_time(CONTACT),82)])
+    blade_distance=float(np.linalg.norm(np.diff(tip_path,axis=0),axis=1).sum())
+    assert blade_distance>9 and np.all(np.diff(tip_path[:,0])<0)
     assert scenes[11.48].flame[1]>9.8
     assert all(falling(a)[1]>falling(b)[1] for a,b in ((12.12,13.3),(13.3,15.46),(15.46,20.23)))
     assert np.linalg.norm(falling(20.23)-HIT)<.001
@@ -63,21 +120,23 @@ def check():
     assert np.linalg.norm(centres[-1]-HIT)<.002
     assert np.linalg.norm(blade_path(SHOT)[0]-nozzle(SHOT))<.0001
     burst=float(np.linalg.norm(centres[0]-ORIGIN))
-    retreat=float(scenes[19.73].ice[0]-pressure_pose(SHOT)[0][0])
+    retreat=float(pressure_pose(story_time(screen_time(SHOT)+.20))[0][0]-pressure_pose(SHOT)[0][0])
+    full_slide=float(pressure_pose(19.913)[0][0]-pressure_pose(SHOT)[0][0])
+    assert full_slide>4.1
     assert burst>1. and retreat>2.,(burst,retreat)
     assert len(scenes[19.73].parts['crown'])>=3
     assert breath_state(16.694)>.997 and breath_state(17.29)<.001
     openings=[]
     emissions=0
-    for fr in range(942,1200):
-        t=fr/60.
+    for fr in range(903,1200):
+        t=story_time(fr/60.)
         scene,eye,target,lens,bank,*_=animate(t)
         if 15.70<=t<=19.72:
             openings.append(float(scene.mood[1,2]))
         if 16.48<=t<19.42:
             assert scene.mood[1,3]<.015,t
         mist=np.asarray([p[:3] for p in scene.sparks if p[8]==6])
-        if fr in (1015,1025,1150):
+        if fr in (976,986,1111):
             assert len(mist),t
         if not len(mist):
             continue
@@ -86,7 +145,7 @@ def check():
         axes=np.array(shell[:9]).reshape(3,3)
         local=(mist-shell[9:12])@np.linalg.inv(axes)
         assert np.min(local[:,0])>.04,(t,local[:,0].min())
-        if fr in (1015,1025,1150):
+        if fr in (976,986,1111):
             near=(local[:,0]>.067)&(local[:,0]<.189)&(abs(local[:,1]+.2)<.09)
             assert np.any(near),t
             mouth=shell[9:12]+axes.T@np.array([0.,-.20,1.061])
@@ -96,8 +155,8 @@ def check():
             assert p[0]/p[3]>uv[0]/uv[3],t
     assert min(openings)>.38 and emissions>40,(min(openings),emissions)
     visible=[]
-    for fr in range(976,1101,3):
-        t=fr/60.
+    for fr in range(937,1062,3):
+        t=story_time(fr/60.)
         scene,eye,target,lens,bank,*_=animate(t)
         x,y,z,w=cam(eye,target,lens,bank)@V(*drifting_maple(t)[0],1)
         if w>0 and abs(x)<w and abs(y)<w:visible.append(t)
@@ -109,7 +168,11 @@ def check():
     assert len(scenes[24.87].parts['drop'])>30
     assert all(any(b[15]==42 for b in scenes[t].parts['jelly'])==(t>=26.77) for t in times[49:])
     assert np.all(scenes[29.85].mood[:,0]>.98) and np.all(scenes[29.85].mood[:,3]>.95)
-    answer=dict(poses=len(times),samples_s=times,largest_particle_batch=maximum,
+    answer=dict(poses=len(times),samples_s=[round(screen_time(t),5) for t in times],largest_particle_batch=maximum,
+                red_flight_s=round(span_red,3),blade_flight_s=round(span_blade,3),
+                red_apex=float(arc[apex,1]),seal_rings=len(rune.parts["halo"]),geyser_heights=jet_heights,
+                spacing_frames=len(gaps),minimum_projected_gap_fraction=min(gaps),
+                blade_distance=blade_distance,slide_at_cut=full_slide,
                 max_volume_ratio_error=float(max(volume_errors)),knockback=distance,
                 leaf_y=leaf_y,bubbles_rising=int(alive.sum()),water_blade_hit_s=20.23,
                 initial_travel_40ms=burst,slide_200ms=retreat,leaf_visible_until_contact=leaf_time,

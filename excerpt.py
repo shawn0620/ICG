@@ -1,4 +1,4 @@
-"""Export just the arrival of the meteor through the dodge. Frame ranges are half open."""
+"""Export the eruption and the longer flight to the meteor. Frame ranges are half open."""
 from pathlib import Path
 import json, re, subprocess
 import imageio_ffmpeg, numpy as np
@@ -6,22 +6,21 @@ import imageio_ffmpeg, numpy as np
 ROOT=Path(__file__).resolve().parent
 FF=imageio_ffmpeg.get_ffmpeg_exe()
 SRC=ROOT/'SlimeDuel.mp4'
-OUT=ROOT/'Waterblade.mp4'
-START,END=836,1327
 FPS,RATE=60,48000
-N=END-START
-A,B=START*800,END*800
 
 def ff(*args):
     return subprocess.check_output([FF,'-v','error','-nostdin','-xerror',*map(str,args)])
 
-def sample(path,first):
+def sample(path,first,N):
     # Decode the excerpt a second time and compare every frame with the main film.
     cut=f'trim=start_frame={first}:end_frame={first+N},setpts=PTS-STARTPTS,scale=160:90:flags=area'
     data=ff('-i',path,'-an','-vf',cut,'-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','-')
     return np.frombuffer(data,np.uint8).reshape(N,-1)
 
-def main():
+def export(name,START,END,record):
+    N=END-START
+    A,B=START*800,END*800
+    OUT=ROOT/name
     mix=ROOT/'mix.wav'
     assert mix.is_file(),'Run foley.py then finish.py --audio-only before exporting'
     ft=f'[0:v]trim=start_frame={START}:end_frame={END},setpts=PTS-STARTPTS[v];'
@@ -35,8 +34,8 @@ def main():
     num,den=map(int,tb.groups())
     pts=sorted(int(l.split(',')[2]) for l in stats.splitlines() if l and l[0]!='#')
     assert len(pts)==N and all(ts*num*FPS==j*den for j,ts in enumerate(pts))
-    f=sample(SRC,START)
-    g=sample(OUT,0)
+    f=sample(SRC,START,N)
+    g=sample(OUT,0,N)
     delta=float(np.abs(f.astype('i2')-g).mean(axis=1).max())
     assert delta<4,delta
     audio=ff('-i',OUT,'-vn','-ac','2','-ar',RATE,'-f','f32le','-')
@@ -44,7 +43,9 @@ def main():
     assert abs(len(x)-N*800)<1024 and np.isfinite(x).all() and np.max(abs(x))>.01
     summary={'start_frame':START,'end_exclusive':END,'frames':N,'seconds':N/FPS,'fps':FPS,
              'max_frame_mean_rgb_error':delta,'audio_frames':len(x),'ok':True}
-    (ROOT/'qa'/'excerpt.json').write_text(json.dumps(summary,indent=2)+'\n')
+    (ROOT/'qa'/record).write_text(json.dumps(summary,indent=2)+'\n')
     print(summary)
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    export('Geyser.mp4',296,584,'geyser.json')
+    export('Waterblade.mp4',797,1327,'excerpt.json')

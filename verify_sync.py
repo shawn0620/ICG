@@ -14,8 +14,10 @@ def main():
                                   '-vn','-map','0:a:0','-f','f32le','pipe:1'])
     actual=np.frombuffer(data,dtype='<f4').reshape(-1,2).mean(1)
     expected=read(ROOT/'mix.wav').mean(1).astype(np.float32)
-    events={'red':1.02,'blue':1.42,'feint':5.46,'whip':7.02,'land':8.95,
-            'clouds':12.18,'shock':15.56,'leaf_touch':18.346,'eye_flash':18.98,'waterblade':19.53,
+    events={'red':1.02,'blue':1.42,'feint':4.66,'water_column':6.22,
+            'first_island':7.10,'second_island':8.15,'land':8.95,
+            'clouds':11.7997,'shock':14.91,'leaf_touch':17.696,'eye_flash':18.33,
+            'waterblade':18.88,'blade_flight':19.45,
             'hit':20.23,'split':20.52,'graze':21.67,'clash':23.97,'burst':24.39,
             'baby':26.77,'laugh':29.30}
     checks=[]

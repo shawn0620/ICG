@@ -1,98 +1,116 @@
 [
   {
-    "at": 1.85,
-    "triangles": 586,
-    "pixels": 8844,
+    "at": 1.82,
+    "triangles": 560,
+    "pixels": 8643,
     "control": false
   },
   {
-    "at": 3.01,
+    "at": 2.47,
     "triangles": 606,
-    "pixels": 11265,
+    "pixels": 11413,
     "control": false
   },
   {
-    "at": 4.22,
+    "at": 3.68,
     "triangles": 606,
-    "pixels": 7365,
+    "pixels": 7713,
     "control": false
   },
   {
-    "at": 6.13,
+    "at": 5.33,
     "triangles": 618,
     "pixels": 20209,
     "control": false
   },
   {
+    "at": 6.01,
+    "triangles": 1268,
+    "pixels": 20813,
+    "control": false
+  },
+  {
+    "at": 6.49,
+    "triangles": 2584,
+    "pixels": 16680,
+    "control": false
+  },
+  {
     "at": 7.29,
-    "triangles": 1734,
-    "pixels": 60125,
+    "triangles": 830,
+    "pixels": 9849,
     "control": false
   },
   {
     "at": 9.05,
-    "triangles": 832,
-    "pixels": 6620,
+    "triangles": 842,
+    "pixels": 4517,
     "control": false
   },
   {
-    "at": 11.7,
+    "at": 11.12,
     "triangles": 1112,
-    "pixels": 30016,
+    "pixels": 40713,
     "control": false
   },
   {
-    "at": 12.54,
+    "at": 12.07,
     "triangles": 1112,
-    "pixels": 53664,
+    "pixels": 51429,
     "control": false
   },
   {
-    "at": 14.66,
+    "at": 14.01,
     "triangles": 632,
-    "pixels": 39764,
+    "pixels": 41008,
     "control": false
   },
   {
-    "at": 15.85,
+    "at": 15.2,
     "triangles": 552,
-    "pixels": 2740,
+    "pixels": 2739,
     "control": false
   },
   {
-    "at": 16.72,
+    "at": 16.07,
     "triangles": 558,
     "pixels": 7788,
     "control": false
   },
   {
-    "at": 18.58,
+    "at": 17.93,
     "triangles": 534,
     "pixels": 0,
     "control": true
   },
   {
-    "at": 19.17,
+    "at": 18.52,
     "triangles": 930,
     "pixels": 73418,
     "control": false
   },
   {
-    "at": 19.75,
-    "triangles": 2568,
-    "pixels": 46158,
+    "at": 19.18,
+    "triangles": 2562,
+    "pixels": 41189,
+    "control": false
+  },
+  {
+    "at": 19.76,
+    "triangles": 1860,
+    "pixels": 61550,
     "control": false
   },
   {
     "at": 20.26,
     "triangles": 1152,
-    "pixels": 87712,
+    "pixels": 86625,
     "control": false
   },
   {
     "at": 20.75,
     "triangles": 2270,
-    "pixels": 80352,
+    "pixels": 80230,
     "control": false
   },
   {

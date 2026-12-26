@@ -7,6 +7,7 @@ import subprocess
 import wave
 
 import numpy as np
+from foley import film_time
 
 
 ROOT = Path(__file__).resolve().parent
@@ -51,7 +52,11 @@ def accents():
         (26.194,.129,.38,2.4), (26.77,.17,.49,3.1), (27.77,.21,.51,3.1),
         (28.62,.19,.34,2.4), (29.3,.17,.34,1.7),
     ):
-        i, j = round((t-lead)*RATE), round((t+release)*RATE)
+        # Convert cues and dip edges alike. The score itself is never retimed.
+        a,b=film_time(t-lead),film_time(t+release)
+        t=film_time(t)
+        lead,release=t-a,b-t
+        i, j = round(a*RATE), round(b*RATE)
         x = np.arange(i, j)/RATE - t
         w = np.where(x < 0, x/lead, x/release)
         dip[i:j] = np.maximum(dip[i:j], depth*.5*(1+np.cos(np.pi*w)))
@@ -61,18 +66,22 @@ def accents():
 def balance(score, foley):
     # No changes to the score's timeline. Make room for the bubbling charge,
     # drifting leaf and ripples, two impact pauses and final jelly chirps.
-    bed = curve([(0,1.6), (1.76,1.9), (2.73,-1.8), (4.6,-1.1), (5.34,1.1),
-                 (7.4,1.5), (8.45,-.9), (10.15,-.7), (11.56,-3.6),
-                 (12.91,-2.9), (13.46,-.9), (15.27,.4), (15.54,-5.1),
-                 (15.87,-6.4), (16.18,-11.8), (16.73,-17.8), (17.32,-29),
-                 (17.77,-29), (18.135,-20), (18.54,-18), (18.88,-1.5), (19.23,4.9),
-                 (19.405,1.2), (19.43,-23), (19.529,-23), (19.646,2.7),
-                 (20.12,5.5), (20.26,-2), (20.321,-17), (20.475,-17),
+    # These fader moves are in final film seconds, including the loud score
+    # underneath the new leaf-touch time and a short gap at the cannon muzzle.
+    bed = curve([(0,1.6), (1.68,1.9), (2.38,-1.8), (3.87,-1.1), (4.54,1.1),
+                 (6.69,1.5), (7.10,-1.4), (7.55,.2), (8.15,-1.6),
+                 (10.08,-.7), (11.28,-3.6), (12.42,-2.9), (12.88,-.9),
+                 (14.62,.4), (14.89,-5.1), (15.22,-6.4), (15.53,-11.8),
+                 (16.08,-17.8), (16.67,-29), (17.12,-29), (17.49,-31),
+                 (17.79,-32), (17.977,-21), (18.23,-1.5), (18.58,4.9),
+                 (18.755,1.2), (18.78,-23), (18.879,-23), (19.018,2.7),
+                 (19.45,4.7), (19.96,5.5), (20.26,-2), (20.321,-17), (20.475,-17),
                  (20.612,4.5), (21.83,4.1), (22.71,3.), (23.18,-1.2),
                  (24.12,-2.3), (24.278,-11), (24.368,-11), (24.59,-2.7),
                  (25.4,-3.5), (26.63,-5.8), (27.46,-10.1), (28.17,-9.8),
                  (28.71,-1.6), (29.5,-1.), (30,-70)])
-    detail = curve([(0,.9), (1.65,.8), (3.2,1.1), (4.59,1.6), (5.48,.1),
+    detail = curve([(film_time(t),level) for t,level in [
+                    (0,.9), (1.65,.8), (3.2,1.1), (4.59,1.6), (5.48,.1),
                     (6.22,0), (7.17,-.4), (8.56,.2), (8.95,-.6), (9.7,.65),
                     (10.42,.95), (12.08,-.1), (14,-.3), (15.44,-.9),
                     (15.65,1.), (16.18,.6), (17.32,1.1), (18.346,1.8),
@@ -80,7 +89,7 @@ def balance(score, foley):
                     (19.61,.31), (19.758,-.46), (20.17,.5), (20.52,-.48),
                     (21.5,1.), (22.84,0.), (23.91,.1), (24.38,-.6),
                     (25.34,-.48), (25.804,1.5), (27,2.), (28.34,1.85),
-                    (28.91,.74), (29.44,1.), (30,0)])
+                    (28.91,.74), (29.44,1.), (30,0)]])
     # Wide, complementary zero-phase bands. The central band makes room for
     # animal calls and crackling ice without pumping the entire music track.
     f = np.fft.rfftfreq(N, 1/RATE)
@@ -125,9 +134,9 @@ def launch_metrics(mixed):
     """Matched short-window RMS and a mono midrange check for small speakers."""
     result = {}
     for name,start,end in (
-        ('compression',19.34,19.41), ('pre_launch',19.45,19.52),
-        ('launch',19.53,19.60), ('recoil',19.69,19.84),
-        ('flyby',19.84,20.16), ('contact',20.23,20.30),
+        ('compression',18.69,18.76), ('pre_launch',18.80,18.87),
+        ('launch',18.88,18.95), ('recoil',19.089,19.45),
+        ('flyby',19.45,20.23), ('contact',20.23,20.30),
         ('stall',20.33,20.49), ('breakup',20.52,20.68)):
         y = mixed[round(start*RATE):round(end*RATE)]
         mono = y.mean(axis=1)
@@ -163,9 +172,10 @@ def create_mix():
     stems['master'] = mixed
     peak = float(db(peak4(mixed)))
     assert peak < -2 and np.max(np.abs(mixed-output)) < 5e-5
-    markers = [0,1.02,1.42,2.35,3.67,4.92,5.05,5.46,6.13,6.56,7.02,7.2,8.92,
-               8.95,9.7,10.38,12.18,12.9,13.15,13.9,15.56,16.18,16.87,17.32,
-               18.346,18.98,19.53,20.23,20.326,20.52,21.67,22.1,23.85,23.97,
+    markers = [0,1.02,1.42,2.08,3.13,4.12,4.25,4.66,5.33,5.76,6.22,6.38,
+               7.1,8.15,8.95,9.7,10.279,11.8,12.408,12.619,13.253,14.91,
+               15.45,15.53,16.104,16.67,17.696,18.33,18.88,18.96,19.45,
+               20.23,20.326,20.52,21.67,22.1,23.85,23.97,
                24.273,24.39,25.4,25.807,26.194,26.66,26.77,27.7,28.62,29.3,30]
     stats = dict(sample_rate=RATE, channels=2, frames=N, duration_s=N/RATE, bits=16,
                  waterblade=launch_metrics(mixed),
