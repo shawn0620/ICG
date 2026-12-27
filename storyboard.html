@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#070d22">
-<title>新宿斷層｜逆算 · 版本 13</title>
+<title>新宿斷層・引界 · 版本 14</title>
 <style>
-:root{color-scheme:dark;--ice:#9bd9ef;--pink:#ff727a;--ink:#fff8ed;--muted:#acb7c8;--line:#30384c;--gold:#f0ce90;--num:Consolas,monospace}
+:root{color-scheme:dark;--ice:#9bd9ef;--pink:#ff727a;--ink:#fff8ed;--muted:#acb7c8;--line:#30384c;--gold:#d1affe;--num:Consolas,monospace}
 *{box-sizing:border-box}
-body{margin:0;color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft JhengHei UI",sans-serif;background:radial-gradient(ellipse at 93% -22%,#361c297a,transparent 46%),linear-gradient(145deg,#101a2b,#080c17 57%);min-height:100vh}
+body{margin:0;color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft JhengHei UI",sans-serif;background:radial-gradient(ellipse at 93% -22%,#39205589,transparent 46%),linear-gradient(145deg,#101a2b,#080c17 57%);min-height:100vh}
 main{width:min(1550px,94vw);margin:auto;padding:22px 0 28px}
-header,.brand,.links,.controls,.tools,.transport,.caption,.asideHead,.meta,.notice{display:flex;align-items:center}
+header,.brand,.links,.controls,.tools,.transport,.caption,.asideHead,.meta{display:flex;align-items:center}
 header,.controls,.caption,.asideHead{justify-content:space-between}
 header{margin:0 0 19px;gap:14px}
 .brand{gap:17px}
@@ -35,8 +35,10 @@ a:hover{color:white}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(305px,24vw,390px);gap:clamp(16px,2.15vw,32px)}
 .screen{position:relative;border:1px solid #344467;overflow:hidden;background:#030617;box-shadow:0 15px 55px #01041571;border-radius:5px;aspect-ratio:16/9}
 video{display:block;width:100%;height:100%;object-fit:contain}
-.notice{gap:7px;color:#f8c7ac;font-size:13px;letter-spacing:.02em;margin:9px 0}
-.notice svg{color:#ff7998;flex-shrink:0}
+#notice{font-size:13px;color:#f5be98;letter-spacing:.02em;margin:10px 0 7px}
+#notice summary{cursor:pointer}
+#notice summary:focus-visible{outline:2px solid var(--ice)}
+#notice p{color:var(--muted);margin:4px 0;font-size:12px;overflow-wrap:anywhere;max-width:90ch}
 .controls{flex-wrap:wrap;gap:9px;padding:9px 0 14px;border-bottom:1px solid var(--line)}
 .transport,.tools{gap:7px}
 button,select{background:#15203c;border:1px solid #354567;line-height:1.35;font-size:14px;font-family:inherit;font-weight:600;color:inherit;white-space:nowrap;border-radius:5px;cursor:pointer;padding:9px 12px}
@@ -47,13 +49,13 @@ button[aria-pressed=true]{color:#fff;background:#77294d;border-color:var(--pink)
 #play:hover{background:#c2f6ff}
 #time{font:700 clamp(15px,1.21vw,20px)/1.2 var(--num);color:var(--ice);margin-left:8px}
 #idx{font:13px var(--num);color:var(--muted)}
-#progress{display:flex;gap:0;height:22px;align-items:stretch;position:relative}
+#progress{display:flex;gap:0;height:25px;align-items:stretch;position:relative}
 #progress button{position:relative;border:0;border-radius:0;background:none;padding:0;min-width:0}
 #progress button::before{content:"";position:absolute;top:7px;bottom:7px;left:0;right:1px;border-radius:1px;background:var(--tone);opacity:.35}
 #progress button[aria-current=true]::before,#progress button:hover::before{opacity:1;top:3px;bottom:3px}
 #playhead{position:absolute;top:0;bottom:0;width:2px;pointer-events:none;background:white;box-shadow:0 0 8px #fff}
 #progress .act::before{left:2px}
-#progress .flash{position:absolute;pointer-events:none;top:0;width:7px;height:7px;transform:translateX(-50%) rotate(45deg);background:#ffd797;box-shadow:0 0 5px #ac5a33;z-index:1}
+#progress .flash{position:absolute;pointer-events:none;top:0;width:6px;height:6px;transform:translateX(-50%) rotate(45deg);background:#ffd797;box-shadow:0 0 5px #ac5a33;z-index:1}
 #playhead{z-index:2}
 .caption{align-items:flex-start;gap:20px;padding:13px 0}
 h2{display:flex;align-items:baseline;gap:10px;letter-spacing:.044em;font-size:21px}
@@ -61,7 +63,7 @@ h2{display:flex;align-items:baseline;gap:10px;letter-spacing:.044em;font-size:21
 #detail{color:#c7d5ed;margin-top:5px}
 .hint{font-size:13px;color:var(--muted);white-space:nowrap;line-height:1.85}
 kbd{border:1px solid var(--line);border-radius:4px;padding:1px 6px;font:12px var(--num);color:#d4dbf2}
-aside{display:flex;flex-direction:column;min-height:100%;height:0;background:#101729c9;border:1px solid #2b3855;border-radius:6px;overflow:hidden}
+aside{display:flex;flex-direction:column;min-height:100%;height:0;background:#12162ec9;border:1px solid #2b3855;border-radius:6px;overflow:hidden}
 .asideHead{padding:13px 15px;border-bottom:1px solid var(--line);font-weight:700;letter-spacing:.12em}
 #rowid{font:13px var(--num);color:var(--ice)}
 #cuts{overflow:auto;padding:7px;scrollbar-color:#374568 transparent;scrollbar-width:thin}
@@ -74,8 +76,8 @@ aside{display:flex;flex-direction:column;min-height:100%;height:0;background:#10
 .cut[aria-current=true] b{color:var(--tone)}
 #error{padding:13px;color:#ffc0c8;background:#53152c;border-radius:8px}
 @media(max-width:1110px){.layout{grid-template-columns:minmax(0,1fr)}aside{height:auto;min-height:0}#cuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(258px,1fr));overflow:visible}.meta{display:none}}
-@media(max-width:765px){main{padding-top:14px}.brand{gap:8px}.brand svg{width:42px}.kicker{font-size:9px;letter-spacing:.1em}h1{font-size:24px;letter-spacing:.12em}.download{font-size:12px;padding:6px 8px}.hint{display:none}header{gap:11px;margin-bottom:13px;align-items:flex-start;flex-direction:column}.links{gap:7px;justify-content:space-between;width:100%}.links em{font-size:11px}.download,.edition{font-size:12px;gap:3px}.download svg{display:none}.controls{gap:11px}.tools{width:100%;justify-content:space-between}.notice{font-size:12px}.layout{gap:9px}.cut{grid-template-columns:95px minmax(0,1fr)}button,select{padding:8px 10px}.caption{padding-top:10px}h2{font-size:19px}}
-@media(max-width:395px){#idx{display:none}.transport{justify-content:space-between;width:100%}.notice{font-size:11px}}
+@media(max-width:765px){main{padding-top:14px}.brand{gap:8px}.brand svg{width:42px}.kicker{font-size:9px;letter-spacing:.1em}h1{font-size:24px;letter-spacing:.12em}.download{font-size:12px;padding:6px 8px}.hint{display:none}header{gap:11px;margin-bottom:13px;align-items:flex-start;flex-direction:column}.links{gap:7px;justify-content:space-between;width:100%}.links em{font-size:11px}.download,.edition{font-size:12px;gap:3px}.download svg{display:none}.controls{gap:11px}.tools{width:100%;justify-content:space-between}#notice{font-size:12px}.layout{gap:9px}.cut{grid-template-columns:95px minmax(0,1fr)}button,select{padding:8px 10px}.caption{padding-top:10px}h2{font-size:19px}}
+@media(max-width:395px){#idx{display:none}.transport{justify-content:space-between;width:100%}#notice{font-size:11px}}
 </style>
 </head>
 <body>
@@ -83,27 +85,31 @@ aside{display:flex;flex-direction:column;min-height:100%;height:0;background:#10
 <header>
  <div class="brand">
  <svg viewBox="0 0 80 76" aria-hidden="true">
-  <circle cx="39" cy="38" r="32" fill="none" stroke="#cbaf84" stroke-width="1"/>
-  <path d="M63 21a29 29 0 0 0-51 25L65 24Z" fill="#ef5360"/>
-  <path d="M15 54a29 29 0 0 0 52-24L12 51Z" fill="#91cbea"/>
-  <path d="M1 64 77 16M2 53 77 19" fill="none" stroke="#f3e6d6" stroke-width="1.3"/>
-  <path d="M14 57V37h5v5h2V30h6v9h3v-7h2v14h4V35h4v13h2V28h5v10h3v-7h4v7h3V27h6v16h2v14h-6v4H26v-4Z" fill="#0b1020"/>
-  <path d="M2 59 78 19" fill="none" stroke="#efdfb8" stroke-width="1.5"/>
+  <circle cx="39" cy="38" r="31" fill="none" stroke="#9b8bb7" stroke-width="1"/>
+  <ellipse cx="39" cy="38" rx="38" ry="10" transform="rotate(-34 39 38)" stroke="#90ddff" fill="none"/>
+  <ellipse cx="39" cy="38" rx="38" ry="10" transform="rotate(34 39 38)" stroke="#ff7991" fill="none"/>
+  <circle cx="39" cy="38" r="16" fill="#b788fc"/>
+  <path d="m1 42 37-6 40-7-38 11Z" fill="#f7edff"/>
+  <circle cx="16" cy="23" r="5" fill="#ff6072"/>
+  <circle cx="67" cy="21" r="5" fill="#6ee5fa"/>
  </svg>
- <div><div class="kicker">SLIME DUEL　/　SHINJUKU　<i>V.13</i></div><h1>新宿斷層<span>｜逆算</span></h1></div>
+ <div><div class="kicker">SLIME DUEL　/　SHINJUKU　<i>V.14</i></div><h1>新宿斷層<span>・引界</span></h1></div>
  </div>
  <div class="links">
   <div class="meta"><span>1920 × 1080</span><span>60 FPS</span></div>
-  <a class="download" download href="SlimeDuel.mp4" aria-label="下載完整版">完整版 <em>45 s</em><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 14v3h14v-3"/></svg></a>
+  <a class="download" download href="SlimeDuel.mp4" aria-label="下載完整版">完整版 <em>51 s</em><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 14v3h14v-3"/></svg></a>
   <a class="edition" href="LastCut.mp4" target="_blank" rel="noopener">片尾 <em>4.55 s</em> ↗</a>
-  <a class="edition" href="Compact.mp4" target="_blank" rel="noopener" title="由完整版等距取樣">作業版 <em>30 s</em> ↗</a>
+  <a class="edition" href="Compact.mp4" target="_blank" rel="noopener" title="由完整版等比加速 1.7 倍">作業版 <em>30 s</em> ↗</a>
  </div>
 </header>
 <div class="layout">
  <section aria-label="影片播放器">
-  <div class="screen"><video controls playsinline preload="auto" src="SlimeDuel.mp4" poster="qa/cover.jpg" aria-label="新宿斷層｜逆算" aria-describedby="notice"></video></div>
+  <div class="screen"><video controls playsinline preload="auto" src="SlimeDuel.mp4" poster="qa/cover.jpg" aria-label="新宿斷層・引界" aria-describedby="notice"></video></div>
   <div id="error" role="alert" hidden>影片無法載入。請先解壓縮整個資料夾，確認 SlimeDuel.mp4 和本頁放在一起，再用 Chrome 或 Edge 開啟。</div>
-  <p class="notice" id="notice"><svg viewBox="0 0 22 22" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m11 2 10 18H1Z"/><path d="M11 8v6m0 1.4v1.8"/></svg><span>主版 <b>16.08、20.49、23.22、38.85、42.47</b> 秒附近有快速明暗切換，時間軸以菱形標示。</span></p>
+  <details id="notice">
+   <summary>開場發射、連拳、世界斬及爆炸有快速明暗切換，時間軸以菱形標示。</summary>
+   <p>完整版閃光時間（秒）<br>0.00、0.85、1.25、4.35、4.96、5.60、6.32、6.94、7.42、10.12、16.08、17.29、20.49、21.55、22.41、23.22、30.61、32.49、34.17、35.01、39.13、42.92、44.85、48.47</p>
+  </details>
   <div id="progress" role="group" aria-label="分段時間軸"><span id="playhead"></span></div>
   <div class="controls">
    <div class="transport">
@@ -111,7 +117,7 @@ aside{display:flex;flex-direction:column;min-height:100%;height:0;background:#10
     <button id="prev" title="上一格（←）" aria-label="上一格">◀Ⅰ</button>
     <button id="next" title="下一格（→）" aria-label="下一格">Ⅰ▶</button>
     <output id="time" title="分、秒、格">00:00:00</output>
-    <span id="idx">0000 / 2699</span>
+    <span id="idx">0000 / 3059</span>
    </div>
    <div class="tools"><button id="all">從頭播放</button><button id="repeat" aria-pressed="false">循環本段</button>
     <select id="rate" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value=".75">0.75 ×</option><option value="1" selected>1 ×</option></select>
@@ -120,84 +126,94 @@ aside{display:flex;flex-direction:column;min-height:100%;height:0;background:#10
   <div class="caption"><div><h2><span id="chapterNo"></span><span id="name"></span></h2><p id="detail"></p></div>
    <div class="hint"><kbd>空白鍵</kbd>　播放／暫停<br><kbd>←</kbd> <kbd>→</kbd>　逐格檢視</div>
   </div>
- <div class="footnote">分鏡與逐格檢視依 45 秒完整版編排。30 秒作業版由完整版等距取樣，時間碼不同。</div>
+ <div class="footnote">逐格檢視以 51 秒完整版為準。30 秒作業版等比加速至 1.7 倍，時間碼不同。</div>
  </section>
- <aside><div class="asideHead">分鏡索引 <span id="rowid">01 / 42</span></div>
+ <aside><div class="asideHead">分鏡索引 <span id="rowid">01 / 50</span></div>
    <label class="chapters">跳至章節<select id="chapter" aria-label="跳至章節">
-    <option value="0">壹　雨夜交鋒</option>
-    <option value="9">貳　領域攻防</option>
-    <option value="15">參　熔斷與重建</option>
-    <option value="22">肆　金輪與巨劍</option>
-    <option value="31">伍　引力與斥力</option>
-    <option value="37">陸　最後一斬</option>
+    <option value="0">壹　長程發射</option>
+    <option value="5">貳　街口交鋒</option>
+    <option value="10">參　雙重領域</option>
+    <option value="16">肆　熔斷與反擊</option>
+    <option value="23">伍　金輪與世界斬</option>
+    <option value="30">陸　晶獸與再生</option>
+    <option value="35">柒　引力與斥力</option>
+    <option value="45">捌　最後一斬</option>
    </select></label><nav id="cuts" aria-label="分鏡索引"></nav></aside>
 </div>
 </main>
 <script>
 const shots=[
-  [0,26,"雨夜對峙","新宿的霓虹映在斑馬線上。藍守住街口左側，紅在另一端等牠出招。"],
-  [45,91,"藍方蓄電","藍壓低身體，讓三道電光環對準同一條直線。"],
-  [109,134,"磁軌光炮","藍被後座力推開。鏡頭追著炮口前的電光，橫越整條街。"],
-  [151,182,"紅盾攔截","紅撐起圓盾。炮光打在盾心，連著盾和紅一起往後推。"],
-  [202,229,"碎盾突進","盾面迸成碎片。雙方趁光炮消散，同時衝向街心。"],
-  [261,298,"第一輪交拳","藍先一步命中。紅穩住身體，趁藍追近時回了一拳。"],
-  [336,380,"空中換位","藍一拳把紅打上半空。紅從高處回擊，藍彈起追上，再從上方出拳。"],
-  [445,453,"砸穿路面","鏡頭轉向地面。紅砸進柏油路，積水和碎石一起往外飛。"],
-  [499,517,"貼地反擊","紅從坑邊送出一道貼地斬擊，逼藍跳起，兩邊重新拉開距離。"],
-  [550,596,"無量空處","藍趁紅還在街口另一端，先把領域合攏。只要把對手關在球內，就能限制牠的走位。"],
-  [640,682,"星海封場","街燈被漩渦吞沒。鏡頭退向星海深處，藍色球面成了唯一看得見的邊界。"],
-  [720,772,"伏魔御廚子","紅讓神龕從街道升起，領域向四面鋪開。藍封住球內，紅就去搶球外。"],
-  [800,821,"神龕落地","神龕沉沉落下。紅的攻擊範圍越過球面，罩住整座結界。"],
-  [840,915,"由外而內","紅把斬擊接連落在球殼外側。藍越是把力量集中在裡面，外壁就越難守住。"],
-  [965,973,"球殼破碎","斬擊撕開球面，整座結界跟著碎裂。藍失去了原本封住街口的屏障。"],
-  [981,1013,"術式熔斷","藍額前的術式迴路轉灰。牠得先修好迴路，才能再次施術。"],
-  [1044,1080,"反轉重建","藍調轉力量，讓斷開的迴路一段段重新接上。紅還握有外圍的攻擊位置。"],
-  [1122,1132,"術式恢復","一聲清響，藍額前的光重新亮起。留給牠反擊的時間只有一瞬。"],
-  [1143,1195,"縮小結界","藍把剛才的大球縮到身邊。球面變小，同樣的力量就能守住更厚的外壁。"],
-  [1229,1244,"破局反擊","縮小的結界撐過斬擊。破裂的瞬間，藍搶回反擊的空隙，雙方又回到近身距離。"],
-  [1260,1345,"連拳逼近","紅連出兩拳，把藍壓向地面。藍借勢收緊身體，悄悄把力量集中到拳上。"],
-  [1393,1414,"低位重擊","藍從低處彈起，一拳打開距離。紅得先穩住身體，才能再接下一招。"],
-  [1444,1494,"召喚魔虛羅","紅趁雙方拉開距離召來魔虛羅。藍接下來得同時留意巨劍和頭頂的金輪。"],
-  [1532,1568,"金輪巨影","魔虛羅落地，巨劍占住街口。藍已經進入劍刃能掃到的範圍。"],
-  [1604,1627,"第一劍","魔虛羅揮劍掃來。藍得先打斷劍勢，才能從劍刃前脫身。"],
-  [1653,1685,"蒼命中","藍把引力聚成一顆「蒼」，正面擊中魔虛羅。留意第一次命中後的金輪。"],
-  [1715,1743,"金輪轉動","金輪轉過一格。魔虛羅開始適應「蒼」的引力。藍再打一發，試探這個變化。"],
-  [1773,1807,"同招失效","第二顆「蒼」被擋下。魔虛羅已經能抵住引力，再瞄準牠只會浪費時間。"],
-  [1837,1855,"第二劍","巨劍再度橫掃。這次藍把「蒼」留在高處，準備換一個受力的目標。"],
-  [1879,1918,"拉起自己","魔虛羅已能抵抗「蒼」，藍自己卻仍會被吸引。牠借力升空，從劍鋒上方越過。"],
-  [1945,1961,"越過劍鋒","劍刃從下方掠過，藍搶到高處的攻擊角度。32.41 秒，這一擊命中。"],
-  [1980,2012,"懸停的引力球","藍留在半空，也把引力源留在原處。這顆「蒼」還有另一個用途。"],
-  [2045,2091,"反轉術式「赫」","紅色光球從藍身邊升起。「赫」帶著斥力，正往「蒼」靠近。"],
-  [2139,2172,"攔截偏航","紅射出一道細光，想在兩球相遇前截斷路線。「蒼」的引力卻先把這一擊拉偏。"],
-  [2215,2239,"軌道交會","「蒼」與「赫」在空中相撞。藍把兩股相反的力量引向同一個位置。"],
-  [2264,2299,"留在爆心","藍留在爆炸範圍內。牠要讓衝擊波同時從四周壓過去，即使自己也會被捲進去。"],
-  [2331,2356,"虛式「茈」","紫光從兩球相撞的位置向四面爆開。街口連同藍的身影一起被強光吞沒。"],
-  [2427,2448,"雨中的藍","爆炸散去，藍站在雨裡。街口安靜下來，紅還有最後一招。"],
-  [2478,2498,"指向街道","紅睜開眼，笑著指向街道。三道細長的紅光在手邊亮起。"],
-  [2519,2536,"瞳孔一縮","鏡頭貼近藍的眼睛。牠終於察覺紅指向的是自己所在的空間。"],
-  [2548,2604,"空間斬","斬線穿過街口。42.65 秒，藍的身體沿著斬線分成兩半。"],
-  [2648,2665,"兩半落地","藍分開的兩半落回路面，各自輕輕彈起。兩圈水波在雨中散開。"]
+  [0,4,"200%「茈」發射","藍從樓頂射出經過雙層增幅的「茈」。紫光穿過樓群，在紅的雙眼中放大。紅剛抬起護盾，衝擊就到了。"],
+  [51,63,"樓頂崩裂","紫光撞上大樓，紅腳下的立足點跟著崩落。"],
+  [75,110,"斷臂","紅的一條果凍手臂被轟斷。樓頂已經站不住，牠只能往下撤。"],
+  [146,184,"落向街口","紅從樓頂墜向街口。藍趁機縮短距離，戰場從高樓之間轉到路面。"],
+  [224,231,"紅方再生","紅重新長出果凍手臂，趕在下一輪交鋒前恢復雙手。"],
+  [238,265,"突進黑閃","藍趁紅剛回到街上便縮短距離。拳頭接觸的瞬間，黑色電光在兩人之間炸開。"],
+  [298,310,"追擊的破綻","藍追近一步，正好進入紅的出拳距離。紅穩住身體，迎面回擊。"],
+  [336,400,"空中換位","藍把紅打上半空。紅從高處還擊，藍借勢彈起，追到紅的上方。"],
+  [445,459,"砸穿路面","紅重重砸進柏油路，積水和碎石一起往外飛。藍一時無法貼身追打。"],
+  [499,520,"貼地反擊","紅從坑邊送出一道貼地斬擊。藍躍起閃過，雙方重新拉開距離。"],
+  [550,584,"眼神交鋒","鏡頭貼近兩人的眼睛。雙方都在等對手先動，準備搶下展開領域的時機。"],
+  [607,619,"同時展開領域","兩人同時出手。藍要封住範圍，紅則讓斬擊向四方延伸。"],
+  [630,677,"無量空處","藍色球面在街口合攏，把紅和藍一起包進星海。從外面看，整個戰場只剩一顆大球。"],
+  [720,799,"伏魔御廚子","紅也在球內，牠展開的領域卻沒有封閉外殼。神龕升起，攻擊範圍越過了藍的球面。"],
+  [840,913,"從球外下刀","紅讓斬擊接連打在結界外壁。藍把對手關在裡面，卻沒能把斬擊也關住。"],
+  [965,973,"外壁碎裂","裂縫連成一片，球殼從外往內崩解，街景重新露了出來。"],
+  [981,1010,"術式熔斷","藍額前的迴路轉灰。術式暫時失效，牠得先靠近身攻防撐過這一刻。"],
+  [1037,1056,"突襲黑閃","藍趁近身交鋒打出黑閃。依本片的改編設定，牠接著以反轉術式修復迴路。"],
+  [1075,1117,"反轉修復","藍把力量送回額前，讓斷開的迴路重新接上。牠還有機會再開一次領域。"],
+  [1143,1190,"縮小結界","第二顆球仍把兩人一起包住，大小卻只剩剛才的一小部分。藍把防禦集中在縮小的球面上。"],
+  [1229,1244,"破局反擊","小球撐過外側的斬擊。結界破裂的一刻，藍抓住空隙反擊，兩人回到近身距離。"],
+  [1260,1346,"紅方連拳","紅連出兩拳，把藍壓向地面。藍借勢收緊身體，悄悄把力量集中到拳上。"],
+  [1393,1415,"低位黑閃","藍從低處彈起，黑閃把紅打飛。紅趁著距離拉開，準備換一種打法。"],
+  [1444,1495,"召喚魔虛羅","紅召來魔虛羅，自己也留在戰局裡。藍要同時防著兩個攻擊方向。"],
+  [1532,1563,"巨影落地","魔虛羅落地，巨劍占住街口。留意牠頭上的金輪，接下來每次轉動都會改變戰局。"],
+  [1604,1627,"巨劍橫掃","魔虛羅先用劍刃掃過街口，紅跟著出招，壓縮藍能閃避的空間。"],
+  [1653,1679,"蒼命中","藍用「蒼」正面擊中魔虛羅。第一次接觸時，引力仍能牽動巨大的身體。"],
+  [1715,1736,"金輪轉動","金輪轉過一格，魔虛羅開始適應引力。藍很快又放出一顆「蒼」，試探這個變化。"],
+  [1773,1804,"同招失效","魔虛羅擋下第二顆「蒼」。藍看出牠已能抵抗引力，繼續瞄準牠只會浪費時間。"],
+  [1837,1864,"第一道世界斬","魔虛羅一劍劃開大樓，也切斷藍的一條手臂。紅在一旁看見這道斬擊如何劃開空間。"],
+  [1894,1922,"晶獸趁隙而入","藍少了一條手臂，晶獸趁隙逼近。藍把引力轉向這個還沒適應「蒼」的新對手。"],
+  [1949,1973,"最大輸出「蒼」","強大的引力把晶獸吸碎。藍沒有解除術式，讓這顆「蒼」繼續懸在空中。"],
+  [1999,2024,"藍方再生","趁晶獸消散，藍重新長出手臂。這次輪到牠主動拉近距離。"],
+  [2050,2072,"黑閃反擊","手臂恢復後，藍立刻以黑閃反攻，把戰鬥帶回自己能連續出拳的距離。"],
+  [2101,2135,"連拳掩護","藍連續出拳，讓對手忙著防守。先前留下的「蒼」仍懸在上方。"],
+  [2179,2215,"朝天發射「赫」","藍朝天空送出一顆小型「赫」。這次牠瞄準的是高處的「蒼」。"],
+  [2255,2276,"空中攔截","魔虛羅躍起，想在兩球相遇前攔下「蒼」。牠已經能抵抗這顆球的引力。"],
+  [2300,2327,"借引力加速","「蒼」拉不動魔虛羅，卻拉得動藍自己。藍借這股力道加速升空，趕到巨劍前方。"],
+  [2348,2373,"搶先出拳","藍在空中揮拳，打斷魔虛羅的攔截。「蒼」得以留在原處，等「赫」靠近。"],
+  [2407,2433,"細針截擊","紅換了目標，向「赫」射出細針。只要提前引爆這顆光球，藍就無法完成融合。"],
+  [2467,2487,"引力回收","藍再次加強「蒼」的引力。這回牠要拉走的，是紅射出的那根細針。"],
+  [2504,2533,"細針偏航","細針在命中前被吸偏。「赫」躲過攔截，繼續沿著原來的方向飛行。"],
+  [2575,2602,"蒼赫相撞","「蒼」與「赫」在空中相撞。開場那一發「茈」橫穿了整條街，這次兩股力量就在眾人頭頂融合。"],
+  [2624,2656,"留在爆心","藍仍在爆炸範圍內。牠選擇留在近處，讓衝擊同時往四周擴散。"],
+  [2691,2720,"虛式「茈」","紫光從兩球相撞的位置向四面爆開。整個街口連同藍的身影一起被強光吞沒。"],
+  [2787,2810,"雨中的藍","爆炸散去，藍站在雨裡。街口安靜下來，紅還有最後一招。"],
+  [2838,2857,"指向街道","紅睜開眼，笑著指向街道。手邊亮起的細長紅光，勾出了先前那道劍痕的方向。"],
+  [2879,2894,"瞳孔一縮","鏡頭貼近藍的眼睛。牠終於察覺，紅瞄準的是自己所在的整片空間。"],
+  [2908,2963,"重現世界斬","紅仿照魔虛羅切開大樓的方式揮出世界斬。48.65 秒，藍的身體沿著斬線分開。"],
+  [3008,3032,"兩半落地","藍分開的兩半落回路面，各自輕輕彈起。兩圈水波在雨中散開。"]
 ];
 const $=selector=>document.querySelector(selector),video=$('video');
-const end=i=>shots[i+1]?.[0]??2700;
+const end=i=>shots[i+1]?.[0]??3060;
 const pad=(n,k=2)=>String(n).padStart(k,'0');
 const stamp=f=>'00:'+pad(Math.floor(f/60))+':'+pad(f%60);
 const seconds=f=>(f/60).toFixed(2);
 let index=-1, repeat=-1, frame=0;
 const bars=[];
 const chapters=Array.from($('#chapter').options,o=>Number(o.value));
-const flashes=[16.08,20.49,23.22,38.85,42.47];
+const flashes=[0.00,0.85,1.25,4.35,4.96,5.60,6.32,6.94,7.42,10.12,16.08,17.29,20.49,21.55,22.41,23.22,30.61,32.49,34.17,35.01,39.13,42.92,44.85,48.47];
 for(const t of flashes){
   const marker=document.createElement('span');
   marker.className='flash';
-  marker.style.left=(100*t/45)+'%';
+  marker.style.left=(100*t/51)+'%';
   marker.title=t.toFixed(2)+' 秒附近有快速明暗切換';
   $('#progress').append(marker);
 }
 const cards=shots.map(([first,poster,title],i)=>{
   const card=document.createElement('button');
   const bar=document.createElement('button');
-  const tone=[3,4,7,8,11,12,13,14,20,22,23,24,26,27,28,33,38,40].includes(i)?'var(--pink)':i>=31&&i<=36?'var(--gold)':'var(--ice)';
+  const tone=[1,2,4,6,8,9,13,14,15,21,23,24,25,27,28,29,30,36,39,46,48].includes(i)?'var(--pink)':(i>=35&&i<=44)||[0,11,31].includes(i)?'var(--gold)':'var(--ice)';
   card.className='cut';
   card.style.setProperty('--tone',tone);
   card.innerHTML='<img src="qa/'+pad(i+1)+'.jpg" alt=""><span><small><i>'+pad(i+1)+'</i>'+seconds(first)+' – '+seconds(end(i))+' s</small><b>'+title+'</b></span>';
@@ -220,10 +236,10 @@ const cards=shots.map(([first,poster,title],i)=>{
   return card;
 });
 function display(n,follow=true){
-  frame=Math.max(0,Math.min(2699,n));
+  frame=Math.max(0,Math.min(3059,n));
   $('#time').textContent=stamp(frame);
-  $('#idx').textContent=pad(frame,4)+' / 2699';
-  $('#playhead').style.left=100*frame/2700+'%';
+  $('#idx').textContent=pad(frame,4)+' / 3059';
+  $('#playhead').style.left=100*frame/3060+'%';
   let i=0;
   while(i<shots.length-1&&shots[i+1][0]<=frame)i++;
   if(i===index)return;
@@ -242,7 +258,7 @@ function display(n,follow=true){
 }
 function setLoop(i){repeat=i;$('#repeat').setAttribute('aria-pressed',String(i>=0))}
 function seek(n){
-  const f=Math.max(0,Math.min(2699,n));
+  const f=Math.max(0,Math.min(3059,n));
   if(repeat>=0&&(f<shots[repeat][0]||f>=end(repeat)))setLoop(-1);
   display(f);
   video.currentTime=(f+.12)/60;
@@ -268,7 +284,7 @@ if('requestVideoFrameCallback' in video){
 video.addEventListener('seeked',()=>{if(!video.seeking)refresh(video.currentTime)});
 video.addEventListener('play',()=>{$('#play').textContent='Ⅱ 暫停'});
 video.addEventListener('pause',()=>{$('#play').textContent='▶ 播放'});
-video.addEventListener('ended',()=>{if(repeat>=0){seek(shots[repeat][0]);start()}else display(2699)});
+video.addEventListener('ended',()=>{if(repeat>=0){seek(shots[repeat][0]);start()}else display(3059)});
 video.addEventListener('error',()=>{$('#error').hidden=false});
 if(video.error)$('#error').hidden=false;
 $('#chapter').onchange=e=>{

@@ -1,4 +1,4 @@
-"""Run python -B deliver.py after rendering visual.mp4 and building mix.wav."""
+"""Run python -B deliver.py for the 51 s master, 4.55 s tail and 1.7x class cut."""
 import hashlib
 import json
 from pathlib import Path
@@ -13,8 +13,9 @@ from soundmix import CUES, FPS, N, SR, read
 
 ROOT = Path(__file__).resolve().parent
 FRAMES = (N//SR)*FPS
-FIRST = FRAMES-273  # Zero-based frame 2427, 40.45 s.
+FIRST = FRAMES-273  # Zero-based frame 2787, 46.45 s.
 COMPACT = 30*FPS
+SPEED = FRAMES/COMPACT
 LIMIT = 85*1024**2
 SAMPLES_PER_FRAME = SR // FPS
 FF = [imageio_ffmpeg.get_ffmpeg_exe(), '-nostdin', '-hide_banner', '-v', 'error', '-xerror']
@@ -102,29 +103,31 @@ def compare(path, samples, events, first=0):
 
 
 def compact_cut(visual, mix, compact, events):
-    """Keep the first two frames of every three. Compare AAC to the actual
+    """Choose the nearest source frame for each compact frame. Compare AAC to the actual
     time-compressed PCM because atempo moves individual waveforms locally.
     """
     length = COMPACT*SAMPLES_PER_FRAME
-    chain = f'atempo=1.5,apad=whole_len={length},atrim=end_sample={length}'
+    chain = f'atempo={SPEED},apad=whole_len={length},atrim=end_sample={length}'
     raw = subprocess.check_output(FF+['-i',str(mix),'-af',chain,'-f','f32le','pipe:1'])
     fast = np.frombuffer(raw,dtype='<f4').reshape(length,2)
     if not np.isfinite(fast).all() or np.max(abs(fast))>=1.:
         raise ValueError('Invalid PCM after time compression')
-    # Explicit integral time base prevents a rounded PTS from dropping a frame.
-    # Constrained quality keeps fine rain and contour detail under the size cap.
+    # Frame i needs the nearest source frame to 17*i/10, with half frames up.
+    # Use an integer output time base to avoid any duplicate timestamps.
+    select = f"eq(n,floor(round(n*{COMPACT}/{FRAMES})*{FRAMES}/{COMPACT}+0.5))"
     subprocess.run(FF+[
         '-y','-i',str(visual),'-f','f32le','-ar',str(SR),'-ac','2','-i','pipe:0',
         '-map','0:v:0','-map','1:a:0',
-        '-vf',f"select='lt(mod(n,3),2)',settb=expr=1/{FPS},setpts=N",
+        '-vf',f"select='{select}',settb=expr=1/{FPS},setpts=N",
         '-fps_mode','passthrough','-c:v','libx264','-threads','6',
-        '-preset','fast','-crf','16','-maxrate','22M','-bufsize','28M',
+        '-preset','veryfast','-crf','16','-maxrate','21M','-bufsize','16M',
         '-pix_fmt','yuv420p',*AAC,str(compact)
     ],input=raw,check=True)
     data = check_video(compact,COMPACT)
-    data.update(compare(compact,fast,[(name,sec/1.5) for name,sec in events]))
-    data.update(tempo=1.5,reference='atempo PCM',limit_bytes=LIMIT)
-    data['passed'] &= data['size_bytes'] < LIMIT
+    data.update(compare(compact,fast,[(name,sec/SPEED) for name,sec in events]))
+    data.update(tempo=SPEED,reference='atempo PCM',limit_bytes=LIMIT,
+                average_bps=data['size_bytes']*8/data['duration_s'])
+    data['passed'] &= data['size_bytes'] < LIMIT and data['average_bps'] < 22e6
     return data
 
 

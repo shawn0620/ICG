@@ -1,7 +1,9 @@
-"""Rain duel. Run python -B soundmix.py to rebuild mix.wav and qa/audio.json.
+"""51 s cut. Run python -B soundmix.py to rebuild mix.wav and qa/audio.json.
 
 The only input is the existing stereo score. All weather, creature, physical
-and magical effects are generated here on a 48 kHz sample clock.
+and magical effects are generated here on a 48 kHz sample clock. Retain the
+original lead-in while synthesizing to preserve the effects and master gain,
+then remove exactly 144000 samples and restore the cannon's initial transient.
 """
 import hashlib
 import json
@@ -13,28 +15,39 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 SR, FPS = 48000, 60
-N = SR*45
+SOURCE_N = SR*54
+TRIM = SR*3
+ATTACK = round(.08*SR)
+N = SOURCE_N-TRIM
 TAU = 2*np.pi
 SEED = 895360
 
-# Presentation seconds. A cue is tied to the beginning of its sound, not to
-# the peak that follows a fraction later in a pressure wave or takeoff.
-CUES = {
-    'rain':0., 'rail_launch':1.70, 'shield':2.75, 'glass':3.36,
-    'dash_1':4.35, 'dash_2':4.96, 'dash_3':5.60, 'dash_4':6.32, 'dash_5':6.94,
-    'ground':7.42, 'arc_counter':8.32, 'cosmic_pull':9.17, 'cosmos':10.67,
-    'shrine_rise':12., 'shrine_lands':13.33, 'sphere_slashes':14.,
-    'field_shatter':16.08, 'burnout':16.35, 'reverse_ticks':17.4,
-    'restored':18.70, 'mini_sphere':19.05, 'rupture':20.49,
-    'red_strike':21.55, 'blue_strike':22.41, 'thunder_fist':23.22,
-    'summon':24.07, 'giant_lands':25.53, 'sword_swing':26.74,
-    'orb_hits':27.55, 'adapt':28.58, 'orb_blocked':29.55,
-    'sword_swipe':30.61, 'blue_pull':31.31, 'giant_hit':32.41,
-    'orb_arc':33., 'red_fires':34.09, 'intercept':35.65, 'collision':36.92,
-    'compression':37.73, 'city_blast':38.85,
-    'ringing':40.35, 'hidden_charge':41.64, 'space_cut':42.47,
-    'separate':43.21, 'bounce':44.14,
+# The effects and score automation run on the original production timeline.
+SOURCE_CUES = {
+    'rain':0., 'attraction':1.27, 'repulsion':1.99, 'purple_fusion':2.51,
+    'double_cannon':2.94, 'tower_hit':3.85, 'arm_break':4.25,
+    'fall':5.44, 'regrow':6.73,
+    'dash_1':7.35, 'dash_2':7.96, 'dash_3':8.60, 'dash_4':9.32, 'dash_5':9.94,
+    'ground':10.42, 'arc_counter':11.32, 'cosmic_pull':12.17, 'dual_domain':13.12,
+    'cosmos':13.67, 'shrine_rise':15., 'shrine_lands':16.33, 'sphere_slashes':17.,
+    'field_shatter':19.08, 'burnout':19.35, 'ambush':20.29, 'reverse_ticks':20.4,
+    'restored':21.70, 'mini_sphere':22.05, 'rupture':23.49,
+    'red_strike':24.55, 'blue_strike':25.41, 'thunder_fist':26.22,
+    'summon':27.07, 'giant_lands':28.53, 'sword_swing':29.74,
+    'orb_hits':30.55, 'adapt':31.58, 'orb_blocked':32.55,
+    'sword_swipe':33.61, 'tower_collapse':33.89, 'crystal_beast':34.57,
+    'vortex_crush':35.49, 'blue_regrow':36.32, 'blue_flash':37.17,
+    'combo':38.01, 'red_fires':39.32, 'giant_leap':40.59, 'acceleration':41.33,
+    'air_punch':42.13, 'needle':43.12, 'vortex_pull':44.12, 'intercept':44.74,
+    'collision':45.92, 'compression':46.73, 'city_blast':47.85,
+    'ringing':49.35, 'hidden_charge':50.64, 'space_cut':51.47,
+    'separate':52.21, 'bounce':53.14,
 }
+
+# Published cue times start at the cannon. Subtract on the integer PCM clock.
+CUES = {'double_cannon':0.}
+CUES.update({key:(round(t*SR)-TRIM)/SR for key,t in SOURCE_CUES.items()
+             if round(t*SR)>=TRIM})
 
 
 def sec(duration):
@@ -57,7 +70,7 @@ def phase(hz):
 
 def fader(points):
     """Cubic dB automation, common to the left and right channels."""
-    level = np.zeros(N)
+    level = np.zeros(SOURCE_N)
     for (a,x),(b,y) in zip(points,points[1:]):
         i,j = round(a*SR),round(b*SR)
         level[i:j] = x+(y-x)*smooth(np.arange(j-i)/(j-i))
@@ -67,10 +80,10 @@ def fader(points):
 def stage():
     rng = np.random.default_rng(SEED)
     uniform = rng.uniform
-    rain = np.zeros((N,2))
+    rain = np.zeros((SOURCE_N,2))
     action = np.zeros_like(rain)
     bus = rain
-    c = CUES
+    c = SOURCE_CUES
 
     def send(at,y,pan):
         start = round(at*SR)
@@ -182,62 +195,103 @@ def stage():
         throat += .38*texture(t,645,.33)+.12*texture(t,1334,.36)
         send(at,k*arch(t,.32)*np.tanh(throat*1.23),pan)
 
-    # Asphalt hiss, rain on signs, puddles under the camera. A separate bed
-    # lets the street become audible again after the spatial cut.
+    def flash(at,pan,k):
+        # A fast inward fold, dry crack, delayed air displacement and branching
+        # discharge. Separate attacks keep the sub-bass from hiding the knuckle.
+        side = np.sign(pan)
+        rush(at-.095,.089,(-side*.65,pan),.078*k,281,1071,.814)
+        rush(at,.049,pan,.181*k,2641,719,.092)
+        sweep(at+.008,.131,pan,.254*k,[1327,349,142,71],.074,.49)
+        thump(at+.039,.434,pan*.33,.421*k,151,43)
+        for edge in (-1,1):
+            rush(at+.031,.223,(pan,edge*.835),.094*k,233,731,.241)
+            volts(at+.003,.22,pan*.48+edge*.26,.316,11,.07*k)
+
+    def regrow(at,pan):
+        rush(at-.14,.178,(pan*.5,pan),.082,374,1426,.884)
+        sweep(at,.331,pan,.174,[138,294,573,386,296],.244,.295)
+        gel(at+.033,pan,.223,1.21)
+        spray(at,.313,pan,.253,24,.081,'water')
+        shard(at+.021,.436,pan,.081,1282)
+
+    def collapse(at,d,k,side):
+        # Successive slab failures, then a broader plume of concrete dust.
+        rush(at,d,(side*.367,-side*.372),.149*k,127,62,.427)
+        for i,(delay,pan) in enumerate(((0,.25),(.13,.61),(.301,-.37),(.578,.72))):
+            b = at+d*delay
+            thump(b,.423*d,side*pan,k*(.407-.056*i),182-i*12,51)
+            rush(b,.234*d,side*pan,.115*k,632,174,.119)
+            spray(b,.261*d,side*pan,.36,14,.092*k,'stone')
+        spray(at+.083,.641*d,side*.42,.532,37,.072*k,'glass')
+
+    # Asphalt hiss, rain on signs and puddles. A separate bed lets the street
+    # become audible again after the spatial cut.
     for side in (-1,1):
-        for j in range(14):
-            x = 2*j
-            n = min(3.96,30-x)
+        for x in range(0,53,2):
+            n = min(3.96,54-x)
             rush(x,n,side*.839,.018,1865,1169,.491)
             rush(x,n,side*.442,.012,413,242,.517)
         rush(0,.983,side*.711,.023,1017,2284,.15)
-        rush(28.414,1.585,side*.874,.016,568,1691,.66)
-    for _ in range(385):
-        at,p = uniform(.016,29.908),uniform(-.943,.944)
+        rush(52.414,1.585,side*.874,.016,568,1691,.66)
+    for _ in range(694):
+        at,p = uniform(.016,53.908),uniform(-.943,.944)
         rush(at,uniform(.014,.084),p,uniform(.006,.032),uniform(1150,3838),854,.127)
-    for _ in range(86):
+    for _ in range(155):
         f = uniform(513,1589)
-        thump(uniform(.01,29.839),.113,uniform(-.917,.917),uniform(.011,.041),f,f*1.63)
-    # Overlap the existing rain bed while the fields silence the city. The
-    # opening and final street scenes retain their original droplet timing.
-    def extend(x, start, end):
-        a,b = round(start*SR),round(end*SR)
-        phi = smooth(np.linspace(0,1,b-a))[:,None]*(np.pi/2)
-        return np.vstack((x[:a],np.cos(phi)*x[a:b]+np.sin(phi)*x[a-15*SR:b-15*SR],
-                          x[b-15*SR:30*SR]))
-    rain = extend(rain,15.5,18.9)
+        thump(uniform(.01,53.839),.113,uniform(-.917,.917),uniform(.011,.041),f,f*1.63)
     bus = action
 
-    # Lightning crawls along the rail, then the beam crosses right to left.
-    rush(.009,1.41,(-.64,.07),.064,88,322,.217)
-    volts(.106,1.356,.419,.376,31,.068)
-    draw_in(.303,1.331,.095)
-    sweep(.717,.932,(.818,.33),.095,[174,304,778,1246],.819,.53)
-    a = c['rail_launch']
-    thump(a,.56,.421,.659,233,49)
-    rush(a,.141,.312,.224,2162,629,.056)
-    sweep(a,.482,(.599,-.482),.184,[1511,947,374,182],.103,.42)
-    rush(a,1.061,(.83,-.76),.17,244,831,.191)
-    rush(a+.119,.949,(.77,-.661),.108,1679,315,.72)
-    volts(a,.916,.022,.89,25,.059)
-    a = c['shield']
-    thump(a,.681,-.247,.719,274,63)
-    rush(a,.173,-.323,.192,1182,413,.053)
+    # Rooftop pressure. One field draws the rain inward while its opposite
+    # opens outward. Fuse their paths into two offset fronts of one beam.
+    rush(.017,1.264,(-.761,.432),.054,95,279,.352)
+    rush(.16,1.122,(.828,-.193),.048,412,907,.72)
+    volts(.694,.511,.426,.347,9,.041)
+    a = c['attraction']
+    for edge in (-1,1):
+        rush(a,.598,(edge*.843,.327),.068,261,1481,.687)
+    sweep(a,.607,(.613,.328),.082,[196,242,582,899],.744,.28)
+    spray(a,.421,.382,.458,14,.047,'water')
+    a = c['repulsion']
+    thump(a,.393,.272,.427,285,72)
+    for edge in (-1,1):
+        rush(a,.413,(.281,edge*.891),.097,764,122,.198)
+    spray(a,.284,.263,.398,17,.063,'ember')
+    a = c['purple_fusion']
+    thump(a,.275,.248,.469,419,85)
+    sweep(a,.355,(.53,.139),.175,[739,164,241,963],.327,.38)
+    draw_in(a+.032,.311,.089)
+    volts(a,.32,.212,.228,15,.065)
+    a = c['double_cannon']
+    thump(a,.677,.308,.701,265,49)
+    rush(a,.159,.27,.222,2153,528,.084)
+    sweep(a,.447,(.746,-.383),.194,[1411,917,417,182],.114,.41)
+    thump(a+.053,.537,-.121,.577,164,52)
     for side in (-1,1):
-        shard(a+.005,.553,-.224+.176*side,.147,933+side*63)
-        rush(a+.018,.524,(-.24,side*.866),.125,156,544,.244)
-    for at,p in ((3.061,-.286),(3.208,-.545),(3.305,.121)):
-        rush(at,.051,p,.089,2531,731,.095)
-    a = c['glass']
-    thump(a,.291,-.195,.381,339,83)
-    rush(a,.239,(-.41,.446),.154,1326,2347,.117)
-    spray(a,.579,-.122,.83,82,.099,'glass')
-    spray(a+.09,.467,-.012,.62,34,.052,'water')
+        rush(a+.041,.884,(.387,side*.931),.173,254,698,.181)
+        rush(a+.08,.712,(side*.815,-.237),.073,1617,312,.711)
+    volts(a,.741,.056,.839,31,.068)
+    a = c['tower_hit']
+    blast(a,.94,.916)
+    spray(a,.719,-.192,.772,57,.091,'glass')
+    collapse(a+.099,.929,.52,-1)
+    a = c['arm_break']
+    sweep(a-.13,.152,-.247,.146,[125,252,571],.728,.53)
+    thump(a,.233,-.194,.381,346,94)
+    rush(a,.077,(-.069,-.731),.213,1769,467,.116)
+    gel(a+.019,-.377,.212,1.084)
+    spray(a,.414,-.352,.511,29,.094,'water')
+    a = c['fall']
+    rush(a,1.176,(-.394,.187),.154,736,128,.638)
+    sweep(a,.923,(-.363,.06),.107,[433,308,151,72],.491,.25)
+    rush(a+.387,.294,(.711,-.788),.111,1371,432,.385)
+    spray(a+.159,.857,-.083,.624,39,.071,'water')
+    regrow(c['regrow'],-.287)
 
     # Accelerating punches leave short spray fans and distinct return paths.
     for j,(p,k,side) in enumerate(((-.24,.89,1),(.273,.99,-1),(-.42,1.06,1),
                                    (.19,1.04,-1),(-.18,1.15,1)),1):
         strike(c[f'dash_{j}'],p,k,side)
+        flash(c[f'dash_{j}'],p,.714*k)
     a = c['ground']
     rush(a-.362,.364,(.499,-.133),.154,917,153,.719)
     blast(a,.83,.814)
@@ -258,12 +312,26 @@ def stage():
     for side in (-1,1):
         rush(a,.97,(side*.88,0.),.073,1087,79,.602)
         sweep(a+.08,1.41,(side*.61,-side*.34),.071,[161,92,51,115,526],.761,.42)
+    a = c['dual_domain']
+    # Both barriers open at the same sample on opposing sides of the frame.
+    thump(a,.421,-.482,.412,203,58)
+    rush(a,.671,(-.763,-.059),.117,119,496,.257)
+    spray(a,.46,-.423,.419,23,.062,'ember')
+    thump(a,.39,.488,.392,377,92)
+    rush(a,.576,(.784,.083),.126,821,233,.27)
+    spray(a,.364,.497,.319,21,.069,'glass')
     a = c['cosmos']
     thump(a,.95,.12,.531,153,41)
     for side in (-1,1):
         rush(a,2.65,(.15,side*.92),.091,114,411,.152)
         spray(a,.9,side*.44,.5,13,.041,'glass')
     a = c['shrine_rise']
+    # The shrine sounds like a single large hide stretched over a deep body.
+    t = sec(1.214)
+    q = np.exp(-t*4.24)
+    p = phase(62+64*np.exp(-t*38))
+    membrane = np.sin(p)+.54*np.sin(p*1.593)+.231*np.sin(p*2.134)+.157*texture(t,393)
+    send(a,.462*membrane*q*smooth(t/.002)*smooth((t[-1]-t)/.057),-.261)
     thump(a,.61,-.398,.426,277,72)
     creature(a,1.304,(-.55,-.16),.127,77)
     rush(a,1.33,(-.84,-.028),.131,79,432,.737)
@@ -293,6 +361,8 @@ def stage():
     rush(a,.683,(.413,.079),.083,1157,163,.137)
     volts(a,.37,.27,.241,14,.058)
 
+    strike(c['ambush'],.246,.921,-1)
+    flash(c['ambush'],.246,.978)
     # A rush of shards forms in reverse. Use increasingly close intervals
     # and moving sources so each small suction can be located in space.
     a = c['reverse_ticks']
@@ -313,13 +383,16 @@ def stage():
         rush(a,1.378,(side*.91,.07),.087,153,1134,.748)
         sweep(a+.018,1.214,(side*.653,.015),.071,[126,259,488,612+side*13],.731,.38)
     volts(a+.64,.52,.017,.215,21,.055)
-    thump(20.15,.318,.034,.324,343,81)
+    thump(23.15,.318,.034,.324,343,81)
     blast(c['rupture'],.98,.98)
-    spray(20.515,.525,.057,.917,44,.081,'glass')
+    spray(23.515,.525,.057,.917,44,.081,'glass')
 
     strike(c['red_strike'],.236,1.05,-1)
     strike(c['blue_strike'],-.321,1.124,1)
+    flash(c['red_strike'],.236,.918)
+    flash(c['blue_strike'],-.321,.964)
     a = c['thunder_fist']
+    flash(a,-.13,1.08)
     draw_in(a-.451,.431,.094)
     volts(a-.38,.357,.458,.29,17,.069)
     strike(a,-.13,1.233,1)
@@ -376,35 +449,67 @@ def stage():
     rush(a+.028,.544,(-.218,.931),.107,361,1124,.165)
     spray(a+.028,.384,.347,.578,33,.077,'glass')
     sword(c['sword_swipe'],1)
-    a = c['blue_pull']
-    draw_in(a,1.017,.104)
-    rush(a,.575,(.617,.139),.143,182,722,.249)
-    volts(a+.266,.681,.219,.417,24,.061)
-    blast(c['giant_hit'],.857,.822)
-    spray(c['giant_hit'],.402,.035,.643,31,.076,'stone')
+    a = c['sword_swipe']
+    sweep(a,.193,(.918,-.73),.154,[2463,851,176],.192,.27)
+    rush(a,.166,(.654,-.877),.127,1642,509,.093)
+    spray(a+.042,.293,.173,.811,43,.074,'glass')
+    collapse(c['tower_collapse'],1.29,.971,-1)
 
-    # Two orbs follow opposite arcs. A narrow bolt cuts through the rotating
-    # air, then the two paths collapse at centre before the city-wide wave.
-    a,b = c['orb_arc'],c['collision']
+    a = c['crystal_beast']
+    rush(a,.392,(-.819,-.142),.158,873,197,.314)
+    creature(a,.798,(-.67,-.257),.225,144)
+    shard(a+.015,.54,-.331,.109,864)
+    spray(a,.545,-.334,.43,36,.069,'glass')
+    a = c['vortex_crush']
+    draw_in(a-.486,.459,.104)
+    thump(a,.668,.129,.669,219,51)
+    sweep(a,.337,(-.624,.197),.221,[927,371,115,77],.117,.516)
+    spray(a,.432,-.084,.77,59,.092,'glass')
     for side in (-1,1):
-        t = sec(b-a)
-        u = t/t[-1]
-        p = side*(.766-.28*smooth(u))*np.cos(TAU*(.11+u*1.318))
-        strain = np.sin(phase(126+side*41+u**2*277+texture(t,62)*4))
-        y = .066*texture(t,211+side*65)+.077*strain+.039*texture(t,884)
-        send(a,y*smooth(u/.138)*smooth((1-u)/.113),p)
-        volts(a+.224,3.37,side*.506,.352,37,.056)
-        rush(b-.418,.416,(side*.716,0),.157,1514,194,.716)
+        rush(a,.543,(side*.916,.186),.143,1342,103,.418)
+    regrow(c['blue_regrow'],.398)
+    a = c['blue_flash']
+    strike(a,-.239,1.146,1)
+    flash(a,-.239,1.094)
+    a = c['combo']
+    strike(a,.159,.983,-1)
+    strike(a+.337,-.362,.878,1)
+    strike(a+.758,.117,1.062,-1)
+
+    # A small orb stays audible overhead, sweeping across the rising giant.
     a = c['red_fires']
-    thump(a,.519,-.368,.584,245,56)
-    rush(a,.857,(-.716,.533),.164,254,881,.229)
-    spray(a+.046,.741,-.11,.641,44,.048,'ember')
+    thump(a,.337,-.268,.416,259,84)
+    sweep(a,.707,(-.316,.163),.164,[137,343,881,1215,768],.258,.271)
+    rush(a,.538,(-.537,.591),.121,289,1341,.293)
+    spray(a+.038,.529,-.131,.413,27,.052,'ember')
+    a = c['giant_leap']
+    thump(a,.562,-.463,.612,217,57)
+    spray(a,.362,-.449,.451,31,.089,'stone')
+    rush(a,.675,(-.776,.218),.171,132,572,.216)
+    creature(a+.037,.598,(-.537,.017),.141,91)
+    a = c['acceleration']
+    draw_in(a-.219,.247,.077)
+    rush(a,.647,(.881,-.658),.17,259,931,.297)
+    sweep(a,.579,(.732,-.571),.134,[146,385,972,414],.407,.41)
+    volts(a,.404,.137,.511,17,.054)
+    strike(c['air_punch'],-.138,1.246,1)
+    thump(c['air_punch']+.039,.537,-.27,.382,183,55)
+    a = c['needle']
+    sweep(a,.32,(-.913,.74),.151,[2323,1289,771,375],.109,.19)
+    rush(a,.138,(-.817,.387),.123,2461,619,.159)
+    thump(a,.293,-.47,.244,382,118)
+    rush(a+.169,.893,(-.341,.734),.077,1341,586,.55)
+    a = c['vortex_pull']
+    draw_in(a,.754,.113)
+    for side in (-1,1):
+        rush(a,1.749,(side*.865,side*.065),.106,224,847,.543)
+        volts(a+.132,1.457,side*.42,.346,29,.052)
     a = c['intercept']
-    sweep(a-.163,.204,(.93,-.811),.148,[1197,1914,716,321],.604,.18)
-    rush(a,.099,(-.38,.62),.182,2308,682,.105)
-    shard(a,.378,-.063,.141,1347)
-    thump(a,.325,-.067,.462,382,78)
-    spray(a,.358,-.102,.811,23,.078,'glass')
+    sweep(a,.184,(.571,-.072),.145,[1567,813,329,77],.143,.167)
+    rush(a,.097,(.54,.11),.174,1936,771,.097)
+    thump(a,.337,.087,.396,414,71)
+    spray(a,.362,.114,.448,23,.067,'glass')
+    draw_in(a+.287,.853,.079)
     a = c['collision']
     thump(a,.73,0.,.747,269,58)
     rush(a,.147,.021,.197,2123,718,.061)
@@ -421,7 +526,9 @@ def stage():
         rush(a+.116,1.38,(0,side*.892),.143,117,348,.237)
         spray(a+.241,.912,side*.477,.462,38,.099,'glass')
         spray(a+.393,.754,side*.517,.427,24,.115,'stone')
-    rush(39.404,.921,(-.289,.207),.108,227,69,.36)
+    collapse(a+.171,1.233,.839,1)
+    collapse(a+.461,.857,.651,-1)
+    rush(48.404,.921,(-.289,.207),.108,227,69,.36)
 
     # Keep the ringing unobtrusive. Near and far grit punctuate a muffled
     # return of the street, then a very low growl gives away red's ambush.
@@ -450,7 +557,7 @@ def stage():
         rush(a,.307,(0,side*.381),.068,242,906,.507)
         thump(a+.114,.171,side*.281,.118,274,682)
         spray(a+.127,.352,side*.312,.137,10,.043,'water')
-        rush(43.748,.394,(side*.231,side*.477),.054,583,183,.846)
+        rush(52.748,.394,(side*.231,side*.477),.054,583,183,.846)
         b = c['bounce']+(.026 if side>0 else 0.)
         thump(b,.176,side*.38,.23,257,82)
         gel(b,side*.394,.23,1.34+.11*side)
@@ -466,16 +573,16 @@ def stage():
             blurred = np.convolve(action[:,1-ch],np.ones(samples)/samples,'same')
             reflected[shift:,ch] += amount*blurred[:-shift]
     action += reflected
-    weather = fader([(0,-3),(.322,2),(1.45,-1),(1.7,-5),(9,-3),(9.92,-23),
-                     (19.68,-23),(20.96,-4),(24,-5),(37,-4),(38.743,-22),
-                     (39.228,-13),(40.35,-21),(41.52,-6),(42.284,-4),(42.44,-18),
-                     (42.71,-12),(43.11,-1),(44.59,3.3),(44.967,1.4),(45,-90)])
-    dynamics = fader([(0,0),(1.58,0),(1.633,-14),(1.684,-14),(1.7,0),
-                      (20.307,0),(20.408,-13),(20.479,-13),(20.49,0),
-                      (38.675,0),(38.759,-21),(38.839,-21),(38.85,0),
-                      (40.143,0),(40.332,-14),(40.377,0),
-                      (42.32,0),(42.418,-19),(42.462,-19),(42.47,0),
-                      (44.438,0),(44.663,-72),(45,-100)])
+    weather = fader([(0,-3),(.322,2),(2.72,-1),(2.84,-8),(3.19,-5),
+                     (12,-3),(12.92,-23),(22.68,-23),(23.96,-4),(27,-5),(46,-4),
+                     (47.743,-22),(48.228,-13),(49.35,-21),(50.52,-6),(51.284,-4),
+                     (51.44,-18),(51.71,-12),(52.11,-1),(53.59,3.3),(53.967,1.4),(54,-90)])
+    dynamics = fader([(0,0),(2.81,0),(2.861,-15),(2.925,-15),(2.94,0),
+                      (23.307,0),(23.408,-13),(23.479,-13),(23.49,0),
+                      (47.675,0),(47.759,-21),(47.839,-21),(47.85,0),
+                      (49.143,0),(49.332,-14),(49.377,0),
+                      (51.32,0),(51.418,-19),(51.462,-19),(51.47,0),
+                      (53.438,0),(53.663,-72),(54,-100)])
     return .612*np.tanh(1.37*(rain*weather+action*dynamics))
 
 
@@ -487,40 +594,43 @@ def read(path, samples=N):
 
 
 def score_mix(source):
-    # Crossfade two unmodified passages of the existing 30 s recording at
-    # the burnout. No pitch change or time stretching in the long version.
-    a,b = round(16.39*SR),round(17.27*SR)
-    x = smooth(np.linspace(0,1,b-a))[:,None]*np.pi/2
-    source = np.vstack((source[:a],np.cos(x)*source[a:b]+np.sin(x)*source[a-15*SR:b-15*SR],
-                        source[b-15*SR:]))
-    bed = fader([(0,-9),(.32,1.5),(1.53,2),(1.674,-8),(1.876,.5),
-                 (2.41,.4),(3.08,-2),(4.084,-.4),(5.4,.9),(7,-.2),
-                 (7.42,-1),(8.16,1),(9.89,-.4),(11.31,-3.5),(12.74,-3.1),
-                 (13.29,-7),(13.66,-1.7),(14.849,-.3),(16.25,-3.4),
-                 (16.63,-23),(17.32,-18),(18.55,-6),(19.29,2.6),
-                 (20.42,-10),(20.73,1.9),(22.85,1.7),(24.33,.6),
-                 (25.74,-2.3),(27.96,-3.7),(29.14,-1.1),(31.75,-3.3),
-                 (32.827,-4.1),(33.382,3.7),(34.96,4.3),(36.83,4.2),
-                 (37.754,3.5),(38.215,-1.9),(38.679,-3.2),(38.752,-26),
-                 (38.84,-26),(39.042,-2.4),(39.996,-4.6),(40.337,-27),
-                 (40.946,-25),(41.622,-19.4),(42.13,-17.4),(42.435,-36),
-                 (42.493,-39),(42.735,-66),(43.06,-110),(45,-110)])
-    bed[round(43.06*SR):] = 0
-    duck = np.zeros(N)
-    for name,t in CUES.items():
-        if not t or t>=40.35:
+    # Equal-power overlaps at the field burnout and the falling tower.
+    # Each passage uses only the existing stereo recording, at native speed.
+    def overlap(track, offset, start, end):
+        a,b = round(start*SR),round(end*SR)
+        x = smooth(np.linspace(0,1,b-a))[:,None]*np.pi/2
+        return np.vstack((track[:a],np.cos(x)*track[a:b]+np.sin(x)*track[a-offset:b-offset],
+                          track[b-offset:]))
+    source = overlap(source,19*SR,19.26,20.18)
+    source = overlap(source,5*SR,33.63,34.51)
+    bed = fader([(0,-9),(.32,1.5),(1.23,2),(2.54,.9),(2.87,-11),(3.15,-1),
+                 (3.96,-2.6),(4.27,-4.1),(5.4,.9),(7,-.2),(9.44,.4),(10.42,-1),
+                 (11.16,1),(12.89,-.4),(14.31,-3.5),(15.74,-3.1),(16.29,-7),
+                 (16.66,-1.7),(17.849,-.3),(19.25,-3.4),(19.63,-23),(20.32,-18),
+                 (21.55,-6),(22.29,2.6),(23.42,-10),(23.73,1.9),(25.85,1.7),
+                 (27.33,.6),(28.74,-2.3),(30.96,-3.7),(32.14,-1.1),(33.81,-6.7),
+                 (34.61,-3.4),(36.32,-1.7),(37.23,-3.9),(39.16,-1.2),(40.75,-3.3),
+                 (41.827,-4.1),(42.382,3.7),(43.96,4.3),(45.83,4.2),
+                 (46.754,3.5),(47.215,-1.9),(47.679,-3.2),(47.752,-26),
+                 (47.84,-26),(48.042,-2.4),(48.996,-4.6),(49.337,-27),
+                 (49.946,-25),(50.622,-19.4),(51.13,-17.4),(51.435,-36),
+                 (51.493,-39),(51.735,-66),(52.06,-110),(54,-110)])
+    bed[round(52.06*SR):] = 0
+    duck = np.zeros(SOURCE_N)
+    for name,t in SOURCE_CUES.items():
+        if not t or t>=49.35:
             continue
         depth = 3.3 if name.startswith('dash') else 2.5
-        if name in ('shield','ground','field_shatter','rupture','thunder_fist','giant_lands','collision','city_blast'):
+        if name in ('double_cannon','tower_hit','ground','blue_flash','ambush','field_shatter','rupture','thunder_fist','giant_lands','collision','city_blast'):
             depth = 4.1
         i = round((t-.094)*SR)
         x = sec(.322)-.094
         dip = .5+.5*np.cos(np.pi*x/np.where(x<0,.094,.228))
         duck[i:i+len(x)] = np.maximum(duck[i:i+len(x)],depth*dip)
-    f = np.fft.rfftfreq(N,1/SR)
+    f = np.fft.rfftfreq(SOURCE_N,1/SR)
     presence = (1-1/(1+(f/299)**4))/(1+(f/4310)**4)
     source_fft = np.fft.rfft(source,axis=0)
-    middle = np.fft.irfft(source_fft*presence[:,None],axis=0,n=N)
+    middle = np.fft.irfft(source_fft*presence[:,None],axis=0,n=SOURCE_N)
     return bed*((source-middle)*10**(-.39*duck[:,None]/20)
                 +middle*10**((-.79-duck[:,None])/20))
 
@@ -575,6 +685,15 @@ def main():
     combined[:2400] *= smooth(sec(.05)/.05)[:,None]
     combined[-2400:] *= smooth(sec(.05)[::-1]/.05)[:,None]
     gain_db = min(-20.35-rms(combined),-2.35-peak4(combined))
+    # Crossfade the missed 60 ms of attack into the first 80 ms of the cut.
+    # No music offset, and all PCM after that short pickup stays unchanged.
+    onset = round(SOURCE_CUES['double_cannon']*SR)
+    attack = effects[onset:onset+ATTACK].copy()
+    effects,music,combined = effects[TRIM:],music[TRIM:],combined[TRIM:]
+    u = np.arange(ATTACK)[:,None]/(ATTACK-1)
+    blend = smooth((u-.314)/.686)
+    effects[:ATTACK] = attack*(1-blend)+effects[:ATTACK]*blend
+    combined[:ATTACK] = (effects[:ATTACK]+music[:ATTACK])*smooth(u/.019)
     mix = combined*10**(gain_db/20)
     assert np.isfinite(mix).all() and np.max(abs(mix))<.79
     with wave.open(str(target),'wb') as f:
@@ -586,6 +705,7 @@ def main():
     assert not clips and peak < -2.25 and not y[[0,-1]].any()
     assert np.max(abs(y-mix))<5e-5 and not np.array_equal(y[:,0],y[:,1])
     report = dict(sample_rate=SR,frames=len(y),channels=2,bits=16,duration_s=len(y)/SR,
+                  trim_samples=TRIM,attack_crossfade_samples=ATTACK,
                   fps=FPS,seed=SEED,clipped_samples=clips,master_4x_peak_dbfs=peak,
                   gain_db=round(gain_db,3),levels=dict(score_source=levels(original),
                   score_after_eq=levels(music),effects=levels(effects),master=levels(y)),

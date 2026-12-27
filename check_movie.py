@@ -10,10 +10,9 @@ import numpy as np
 from PIL import Image
 
 
-TIMES = (1.18, 4.34, 7.58, 10.33, 11.48, 13.58, 14.65, 18.43,
-         20.13, 23.27, 25.78, 27.46, 30.62, 35.58, 38.71, 44.89)
+TIMES = (0.13, 0.53,1.74,4.38,10.827,13.61,17.3,18.33,25.8,26.79,30.87,32.25,37.81,41.36,45.23,50.95)
 W, H = 400, 225
-FPS, SECONDS = 60, 45
+FPS, SECONDS = 60, 51
 FRAMES = FPS * SECONDS
 QA = Path(__file__).resolve().parent / "qa"
 
@@ -145,7 +144,7 @@ def main():
     if path.name.lower() == "compact.mp4":
         SECONDS = 30
         FRAMES = FPS * SECONDS
-        TIMES = tuple(t*2/3 for t in TIMES)
+        TIMES = tuple(t/1.7 for t in TIMES)
     QA.mkdir(exist_ok=True)
     report = {"movie": path.name, "errors": []}
     try:

@@ -1,4 +1,4 @@
-"""Extract V13 storyboard frames from the final SlimeDuel.mp4 in one pass."""
+"""Extract V14 storyboard frames from the final SlimeDuel.mp4 in one pass."""
 import argparse
 import json
 from pathlib import Path
@@ -7,10 +7,11 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 QA = ROOT / 'qa'
-TOTAL, FPS = 2700, 60
-COVER = '由外而內'
-COLUMNS = 6
-FLASHES = (16.08, 20.49, 23.22, 38.85, 42.47)
+TOTAL, FPS = 3060, 60
+COVER = '200%「茈」發射'
+COLUMNS = 5
+FLASHES = (0.00, 0.85, 1.25, 4.35, 4.96, 5.60, 6.32, 6.94, 7.42, 10.12, 16.08, 17.29, 20.49, 21.55, 22.41, 23.22, 30.61, 32.49, 34.17, 35.01, 39.13, 42.92, 44.85, 48.47)
+CHAPTERS = (0, 5, 10, 16, 23, 30, 35, 45)
 
 
 def clean_poster(start, preferred, end, transitions):
@@ -29,15 +30,18 @@ def load_index():
     page = (ROOT / 'storyboard.html').read_text(encoding='utf-8')
     shots = json.loads(re.search(r'const shots=(\[.*?\]);', page, re.S).group(1))
     starts = [r[0] for r in shots]
-    assert len(shots) == 42 and starts[0] == 0
+    assert len(shots) == 50 and starts[0] == 0
     assert len({r[2] for r in shots}) == len(shots)
-    assert COVER in {r[2] for r in shots}
-    assert {550, 981, 1260, 1444, 1980, 2427, 2548}.issubset(starts)
-    assert all(f'{t:.2f}' in page for t in FLASHES)
+    assert shots[0][2] == COVER and starts[1] == 51
+    assert [starts[i] for i in CHAPTERS] == [0, 238, 550, 981, 1444, 1894, 2179, 2787]
+    assert {607, 630, 1143, 1837, 2300, 2575, 2691, 2908}.issubset(starts)
+    notice = re.search(r'<details id="notice">(.*?)</details>', page, re.S).group(1)
+    assert all(f'{t:.2f}' in notice for t in FLASHES)
+    assert tuple(json.loads(re.search(r'const flashes=(\[.*?\]);', page).group(1))) == FLASHES
     assert all(f'href="{name}.mp4"' in page for name in ('SlimeDuel', 'LastCut', 'Compact'))
-    assert TOTAL-starts[-5] == 273  # The 4.55-second ending starts on frame 2427.
+    assert TOTAL-starts[-5] == 273  # The 4.55-second ending starts on frame 2787.
     # The film constructs its camera handoffs dynamically in master frames.
-    from axiom import CUTS
+    from eventide import CUTS
     transitions = tuple(CUTS)
     for shot, stop in zip(shots, starts[1:]+[TOTAL]):
         start, poster, title, desc = shot
@@ -77,7 +81,7 @@ def extract(shots):
                 y = row*270
                 board.paste(card, (x, y))
                 draw.rectangle((x+8,y+8,x+110,y+30), fill='#081027')
-                draw.rectangle((x+8,y+8,x+10,y+30), fill='#f0ce90' if i in (0, 9, 15, 22, 31, 37) else '#9bd9ef')
+                draw.rectangle((x+8,y+8,x+10,y+30), fill='#d1affe' if i in CHAPTERS else '#9bd9ef')
                 draw.text((x+16, y+12), f'{i+1:02}   {poster/FPS:05.2f} s', fill='#edf6ff')
             if decoder.stdout.read(1):
                 raise ValueError('Unexpected extra frame data')
