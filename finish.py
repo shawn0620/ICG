@@ -7,7 +7,7 @@ import subprocess
 import wave
 
 import numpy as np
-from foley import film_time
+from foley import BREAK_FRAME, PULSES, film_time
 
 
 ROOT = Path(__file__).resolve().parent
@@ -48,7 +48,7 @@ def accents():
         (10.47,.14,.48,2.6), (12.18,.21,.42,3.2), (13.15,.19,.39,1.7),
         (15.56,.08,.25,3.6), (16.18,.12,.24,3.2), (17.32,.21,.44,3.2),
         (18.346,.17,.31,4.1), (18.98,.09,.27,2.1), (19.53,.11,.35,2.1),
-        (20.23,.12,.13,3.4), (20.52,.13,.41,2.4), (21.67,.19,.36,3.3),
+        (20.23,.12,.13,3.4), (20.516,.13,.41,2.4), (21.67,.19,.36,3.3),
         (23.97,.18,.23,2.9), (24.39,.19,.43,3.2), (25.807,.161,.351,2.4),
         (26.194,.129,.38,2.4), (26.77,.17,.49,3.1), (27.77,.21,.51,3.1),
         (28.62,.19,.34,2.4), (29.3,.17,.34,1.7),
@@ -80,8 +80,9 @@ def balance(score, foley):
                  (16.08,-17.8), (16.67,-29), (17.12,-29), (17.49,-31),
                  (17.79,-32), (17.977,-21), (18.23,-1.5), (18.58,4.9),
                  (18.755,1.2), (18.78,-23), (18.879,-23), (19.018,2.7),
-                 (19.45,4.7), (19.96,5.5), (20.26,-2), (20.321,-17), (20.475,-17),
-                 (20.612,4.5), (21.83,4.1), (22.71,3.), (23.18,-1.2),
+                 (19.45,4.7), (19.877,5.5), (20.085,-6), (20.174,-12),
+                 (20.877,-12), (21.022,-15), (21.125,4.5), (22.079,4.1),
+                 (22.882,3.), (23.288,-1.2),
                  (24.12,-2.3), (24.278,-11), (24.368,-11), (24.59,-2.7),
                  (25.4,-3.5), (26.63,-5.8), (27.46,-10.1), (28.17,-9.8),
                  (28.71,-1.6), (29.5,-1.), (30,-70)])
@@ -91,7 +92,7 @@ def balance(score, foley):
                     (10.42,.95), (12.08,-.1), (14,-.3), (15.44,-.9),
                     (15.65,1.), (16.18,.6), (17.32,1.1), (18.346,1.8),
                     (18.97,.14), (19.08,.12), (19.407,-.45), (19.53,.94),
-                    (19.61,.31), (19.758,-.46), (20.17,.5), (20.52,-.48),
+                    (19.61,.31), (19.758,-.46), (20.17,.5), (20.516,-.48),
                     (21.5,1.), (22.84,0.), (23.91,.1), (24.38,-.6),
                     (25.34,-.48), (25.804,1.5), (27,2.), (28.34,1.85),
                     (28.91,.74), (29.44,1.), (30,0)]])
@@ -141,9 +142,9 @@ def launch_metrics(mixed):
     for name,start,end in (
         ('compression',18.69,18.76), ('pre_launch',18.80,18.87),
         ('launch',18.88,18.95), ('recoil',19.089,19.45),
-        ('flyby',19.45,20.23), ('contact',20.23,20.30),
-        ('cold_glass',20.30,20.42), ('fracture',20.42,20.52),
-        ('breakup',20.52,20.68)):
+        ('flyby',19.45,PULSES[0]/60),
+        ('contact',PULSES[0]/60,PULSES[0]/60+.08),
+        ('breakup',BREAK_FRAME/60,BREAK_FRAME/60+.16)):
         y = mixed[round(start*RATE):round(end*RATE)]
         mono = y.mean(axis=1)
         frequencies = np.fft.rfftfreq(len(y),1/RATE)
@@ -156,6 +157,20 @@ def launch_metrics(mixed):
                             peak_at_s=round(start+int(np.abs(y).max(axis=1).argmax())/RATE,6))
     result['change_db'] = {k:round(result['launch'][k]-result['pre_launch'][k],3)
                            for k in ('rms_dbfs','mono_350_3800hz_rms_dbfs','peak_dbfs')}
+    return result
+
+
+def pulse_metrics(mixed):
+    """Measure the first 80 ms and the following 50 ms gap before each next cue."""
+    result = []
+    for frame in PULSES:
+        start = frame*(RATE//60)
+        hit = mixed[start:start+round(.080*RATE)]
+        gap = mixed[start+round(.175*RATE):start+round(.225*RATE)]
+        result.append(dict(frame=frame, sample=start, start_s=frame/60,
+                           hit_rms_dbfs=rms(hit), gap_rms_dbfs=rms(gap),
+                           peak_dbfs=float(db(np.max(abs(hit)))),
+                           contrast_db=round(rms(hit)-rms(gap),3)))
     return result
 
 
@@ -181,10 +196,12 @@ def create_mix():
     markers = [0,1.02,1.42,1.63,2.32,2.57,3.2,3.33,3.68,3.84,4.31,4.88,5.596,5.95,6.22,6.38,
                7.1,8.15,8.95,9.7,10.279,11.8,12.408,12.619,13.267,14.91,
                15.45,15.53,16.104,16.67,17.696,18.33,18.88,18.96,19.45,
-               20.23,20.30,20.42,20.52,21.353,21.67,22.1,23.85,23.97,
+               *(frame/60 for frame in PULSES),BREAK_FRAME/60,21.6,1315/60,1342/60,
+               film_time(23.85),23.97,
                24.273,24.39,25.4,25.807,26.194,26.66,26.77,27.7,28.62,29.3,30]
     stats = dict(sample_rate=RATE, channels=2, frames=N, duration_s=N/RATE, bits=16,
                  waterblade=launch_metrics(mixed),
+                 pulses=pulse_metrics(mixed),
                  levels={k:levels(v) for k,v in stems.items()},
                  gain_db=round(master_db, 3), master_4x_peak_dbfs=peak,
                  clipped_samples=int(np.count_nonzero(abs(mixed)>=32767/32768)),
@@ -201,6 +218,7 @@ def create_mix():
     (ROOT/'qa/mix.json').write_text(json.dumps(stats, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(stats['levels'], indent=2))
     print('Launch / pre-launch level change (dB):', stats['waterblade']['change_db'])
+    print('Impacts and gaps:',stats['pulses'])
     print(f'{N/RATE:.3f}s, {RATE} Hz stereo PCM16. 4x peak {peak:.3f} dBFS.')
 
 

@@ -49,5 +49,5 @@ def export(name,START,END,record):
 if __name__=='__main__':
     export('Dragon.mp4',98,336,'dragon.json')
     export('Geyser.mp4',336,584,'geyser.json')
-    export('Waterblade.mp4',797,1327,'excerpt.json')
-    export('Impact.mp4',1116,1317,'impact.json')
+    export('Waterblade.mp4',797,1342,'excerpt.json')
+    export('Impact.mp4',1116,1332,'impact.json')

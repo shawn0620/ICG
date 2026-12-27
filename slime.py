@@ -20,6 +20,21 @@ def story_time(seconds):
 def screen_time(key):
     return float(np.interp(key,BEATS[:,0],BEATS[:,1]))
 
+# Physical playback time -> time on the original camera tracks. The blade's
+# acceleration and the particle simulation share that same source clock.
+PULSE_START = 1206
+PULSE_STEP = 14
+IMPACTS = tuple(PULSE_START + PULSE_STEP*i for i in range(5))
+RETIME = np.array([(0,0),(19.45,19.45),(20.23,IMPACTS[0]/60),
+                   (20.516,IMPACTS[-1]/60),(21.353,21.6),(21.67,1315/60),
+                   (22.114,1342/60),(23.97,23.97),(30,30)],dtype='f8')
+
+def track_time(seconds):
+    return float(np.interp(seconds,RETIME[:,1],RETIME[:,0]))
+
+def output_time(seconds):
+    return float(np.interp(seconds,RETIME[:,0],RETIME[:,1]))
+
 def X(t):
     c,s=cos(t),sin(t)
     return V([1,0,0],[0,c,-s],[0,s,c])
@@ -833,7 +848,7 @@ uniform sampler2D img,dep,sunDepth,otherView;
 uniform vec3 shutter;
 uniform int handoff;
 uniform mat4 fromClip;
-uniform float focal,aperture,flash,time;
+uniform float focal,aperture,flash,time,beat;
 in vec2 st;
 out vec4 outp;
 void main(){
@@ -927,17 +942,27 @@ void main(){
                             1.-smoothstep(.18,.79,light));
         printColor+=vec3(.44,.12,.45)*edge+vec3(.38,.65,.92)*(shock+halo*reach+ice);
         printColor+=vec3(.91,.95,1.)*(split+core*reach);
-        plate=mix(silver,plate,smoothstep(20.257,20.293,time));
-        float reverse=smoothstep(20.374,20.412,time);
+        // One measured hit per look. Cross over in about two frames and
+        // retain the palette while surface detail, lighting and the lens move.
+        plate=mix(silver,plate,smoothstep(.914,1.033,beat));
+        float reverse=smoothstep(1.914,2.033,beat);
         plate=mix(plate,printColor,reverse);
-        float heat=1.42*smoothstep(20.439,20.553,time)-abs(slice)-.09*abs(u);
+        float heat=1.39*smoothstep(2.886,3.143,beat)-abs(slice)-.09*abs(u);
         vec3 ember=mix(vec3(.088,.012,.092),vec3(1.,.331,.041),ink);
         ember+=vec3(1.,.74,.25)*(.58*edge+halo+split+.55*shock);
         ember+=vec3(.93,.98,1.)*core;
-        plate=mix(plate,ember,smoothstep(-.044,.16,heat)*smoothstep(.69,.87,t));
-        float returnColor=smoothstep(.124,.63,heat)*smoothstep(20.466,20.553,time);
-        float strength=smoothstep(20.208,20.239,time)*(1.-returnColor)*
-                       (1.-smoothstep(20.531,20.564,time));
+        plate=mix(plate,ember,smoothstep(-.044,.16,heat)*smoothstep(2.906,3.025,beat));
+        if(beat>=0. && beat<4.){
+            // A pressure ripple expands from the cut on each accent.
+            float age=fract(beat);
+            float wave=abs(d-.084-.843*(1.-pow(1.-age,2.)));
+            float rim=exp(-wave*94.)+.26*exp(-wave*24.);
+            vec3 hue=beat<1.?vec3(.93,.97,1.):beat<2.?vec3(.21,.82,1.):
+                     beat<3.?vec3(.84,.54,1.):vec3(1.,.57,.18);
+            plate+=hue*(.52*rim*(1.-age)+.31*exp(-6.1*age-10.*abs(slice)));
+        }
+        float returnColor=smoothstep(3.808,4.16,beat);
+        float strength=smoothstep(-.21,.052,beat)*(1.-returnColor);
         r=mix(r,min(plate,vec3(1.)),strength);
     }
     r=mix(r,vec3(1.,.937,.86),flash);
@@ -1013,6 +1038,7 @@ class Render:
                 self.grid[key]=ib,vao
             ib,vao=self.grid[key];ib.write(np.asarray(part,dtype='f'))
     def frame(self,t,effects=True,measure=False):
+        t=track_time(t)
         for cut,span,x,y in CUTS:
             if abs(t-cut)<span:
                 # Sample both sides at playback speed on entry and exit, easing
@@ -1030,6 +1056,14 @@ class Render:
         t=story_time(seconds)
         scene,eye,at,lens,bank,focus,ap=animate(t)
         eye,at,lens,bank=tracking(seconds,eye,at,lens,bank)
+        beat=(output_time(seconds)*60-PULSE_START)/PULSE_STEP
+        if -.1<beat<4.:
+            # Lens and roll kick into the next downbeat and settle under inertia.
+            for j in range(4):
+                age=beat-j
+                kick=window(age,-.086,.076,.107,.88)
+                lens-=kick*(1.05+.285*j)
+                bank+=kick*(.009,-.013,.016,-.019)[j]
         if phase:
             # Pan both real cameras through their outer handles. The departing
             # subject clears the centre just as the next subject enters it.
@@ -1103,6 +1137,7 @@ class Render:
         self.post['fromClip'].write((light@np.linalg.inv(view)).T.astype('f').copy())
         self.post['focal']=np.linalg.norm(eye-at)*focus;self.post['aperture']=ap
         self.post['time']=t
+        self.post['beat']=beat
         self.post['flash']=scene.flash
         self.post['shutter']=ramp
         self.post['handoff']=phase
@@ -2416,7 +2451,7 @@ def invocation(g,t):
             bolt(g,t,mp+V(0,0,2.84),mp+V(cos(a)*2.17,sin(a)*2.17,1.943),CYAN,.014,.114,j)
     fragments(g,t)
     blast(g,t,HIT,20.516,1.46)
-    g.flash=.141*window(t,19.525,19.543,19.552,19.611)+.49*window(t,20.495,20.536,20.548,20.705)
+    g.flash=.141*window(t,19.525,19.543,19.552,19.611)+.49*window(t,20.512,20.541,20.548,20.705)
     if t<19.913:
         dt=t-SHOT
         # Hold the camera on the launch site as the mage is sent skidding.

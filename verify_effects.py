@@ -6,7 +6,7 @@ from PIL import Image
 from slime import Render
 def main():
     r=Render(800)
-    tests=[1.97,2.47,3.03,3.68,3.88,4.35,4.811,4.988,5.33,6.01,6.49,7.29,9.05,11.12,12.07,14.01,15.2,16.07,17.93,18.52,19.18,19.76,20.25,20.32,20.43,20.49,20.75,21.63,23.67,24.62,27.44,28.54]
+    tests=[1.97,2.47,3.03,3.68,3.88,4.35,4.811,4.988,5.33,6.01,6.49,7.29,9.05,11.12,12.07,14.01,15.2,16.07,17.93,18.52,19.18,19.76,20.17,20.4,20.64,20.88,21.24,21.88,23.67,24.62,27.44,28.54]
     records=[]
     compare=Image.new("RGB",(1200,225*3))
     for t in tests:
@@ -25,8 +25,8 @@ def main():
         else:
             assert n>10, ('no visible geometry effect',t,n)
         records.append(dict(at=t,triangles=count,pixels=n,control=control))
-        if t in (3.88,6.49,20.75):
-            row=(3.88,6.49,20.75).index(t)
+        if t in (3.88,6.49,21.24):
+            row=(3.88,6.49,21.24).index(t)
             for i,arr in enumerate([b,a,np.minimum(d*2,255).astype('uint8')]):
                 compare.paste(Image.fromarray(arr).resize((400,225),Image.Resampling.LANCZOS),(i*400,row*225))
     Path("qa/geometry.json").write_text(json.dumps(records,indent=2))

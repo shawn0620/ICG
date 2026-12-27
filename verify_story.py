@@ -120,20 +120,26 @@ def check():
     assert arc[apex,1]>9.5 and np.all(np.diff(arc[:apex+1,1])>0) and np.all(np.diff(arc[apex:,1])<0)
     assert np.all(np.diff(arc[:,0])<0)
     span_red=screen_time(8.95)-screen_time(7.065)
-    span_blade=screen_time(CONTACT)-screen_time(SHOT)
-    assert span_red>2.65 and span_blade>1.33
-    for first,last,red in [(6.25,8.95,True),(19.45,20.23,False)]:
+    from slime import track_time, output_time, IMPACTS
+    contact=output_time(screen_time(CONTACT))
+    span_blade=contact-output_time(screen_time(SHOT))
+    assert span_red>2.65 and abs(span_blade-1.22)<.002
+    assert IMPACTS==(1206,1220,1234,1248,1262)
+    assert abs(track_time(1262/60)-20.516)<1e-6
+    assert max(abs(track_time(output_time(i/60))-i/60) for i in range(1801))<1e-7
+    assert min(np.diff([track_time(i/60) for i in range(1801)]))>.004
+    for first,last,red in [(6.25,8.95,True),(19.45,contact,False)]:
         # The camera must keep tracking the subject during the extended shots.
         last_x=None
         for sec in np.arange(first,last,1/60):
-            t=story_time(sec)
+            t=story_time(track_time(sec))
             scene,eye,target,lens,bank,*_=animate(t)
             pt=scene.flame if red else np.array(scene.parts['sickle'][0][9:12])
             x,y,z,w=cam(eye,target,lens,bank)@V(*pt,1.)
             assert w>0 and abs(x/w)<.94 and abs(y/w)<.91,(sec,x/w,y/w)
             assert last_x is None or pt[0]<last_x,sec
             last_x=pt[0]
-    tip_path=np.array([blade_path(story_time(t))[0] for t in np.linspace(screen_time(SHOT),screen_time(CONTACT),82)])
+    tip_path=np.array([blade_path(story_time(track_time(t)))[0] for t in np.linspace(output_time(screen_time(SHOT)),contact,82)])
     blade_distance=float(np.linalg.norm(np.diff(tip_path,axis=0),axis=1).sum())
     assert blade_distance>9 and np.all(np.diff(tip_path[:,0])<0)
     assert scenes[11.48].flame[1]>9.8
@@ -171,7 +177,7 @@ def check():
     openings=[]
     emissions=0
     for fr in range(903,1200):
-        t=story_time(fr/60.)
+        t=story_time(track_time(fr/60.))
         scene,eye,target,lens,bank,*_=animate(t)
         if 15.70<=t<=19.72:
             openings.append(float(scene.mood[1,2]))
@@ -211,13 +217,13 @@ def check():
     assert all(any(b[15]==42 for b in scenes[t].parts['jelly'])==(t>=26.77) for t in times[49:])
     assert np.all(scenes[29.85].mood[:,0]>.98) and np.all(scenes[29.85].mood[:,3]>.95)
     answer=dict(aperture_frames=passes,minimum_clearance_fraction=margin,pass_s=PASSAGE,
-                strike_s=STRIKE,poses=len(times),samples_s=[round(screen_time(t),5) for t in times],largest_particle_batch=maximum,
+                strike_s=STRIKE,poses=len(times),samples_s=[round(output_time(screen_time(t)),5) for t in times],largest_particle_batch=maximum,
                 red_flight_s=round(span_red,3),blade_flight_s=round(span_blade,3),
                 red_apex=float(arc[apex,1]),seal_rings=len(rune.parts["halo"]),geyser_heights=jet_heights,
                 spacing_frames=len(gaps),minimum_projected_gap_fraction=min(gaps),
                 blade_distance=blade_distance,slide_at_cut=full_slide,
                 max_volume_ratio_error=float(max(volume_errors)),knockback=distance,
-                leaf_y=leaf_y,bubbles_rising=int(alive.sum()),water_blade_hit_s=20.23,
+                leaf_y=leaf_y,bubbles_rising=int(alive.sum()),water_blade_hit_s=contact,hit_frames=IMPACTS,
                 initial_travel_40ms=burst,slide_200ms=retreat,leaf_visible_until_contact=leaf_time,
                 steam_corner="screen right",open_mouth_frames=len(openings),
                 minimum_opening=min(openings),mist_frames=emissions,ok=True)

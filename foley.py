@@ -11,8 +11,12 @@ TAU = 2*np.pi
 
 # Match the animation's scene clock to presentation time without stretching
 # the completed mix. Short transients and animal voices keep their own pitch.
-SCENE = (0,1.5,2.35,3.67,4.92,7.18,8.95,9.73,13.917,19.61,19.913,20.23,30)
-FILM = (0,1.5,2.08,3.13,4.12,6.38,8.95,9.73,13.267,18.96,19.45,20.23,30)
+PULSES = (1206,1220,1234,1248)
+BREAK_FRAME = 1262
+SCENE = (0,1.5,2.35,3.67,4.92,7.18,8.95,9.73,13.917,19.61,19.913,
+         20.23,20.516,21.353,21.67,22.114,23.97,30)
+FILM = (0,1.5,2.08,3.13,4.12,6.38,8.95,9.73,13.267,18.96,19.45,
+        PULSES[0]/60,BREAK_FRAME/60,21.6,1315/60,1342/60,23.97,30)
 
 
 def film_time(t):
@@ -41,12 +45,26 @@ def synthesize():
     rng = np.random.default_rng(671391)
     rnd = rng.uniform
     out = np.zeros((N, 2))
+    # Render the jet with its original pan and pressure envelope through the
+    # recoil. Only compress the part after the camera catches up at 19.45 s.
+    jet = False
+    jet_scene = (13.917,19.61,19.913,20.23,30)
+    jet_screen = (13.267,18.96,19.45,20.23,30)
 
     def add(at, sound, pan, live=False):
         i = round((at if live else film_time(at))*SR)
         if isinstance(pan, tuple):
             pan = np.linspace(*pan, len(sound))
         theta = (1+pan)*np.pi/4
+        pivot = round(19.45*SR)-i
+        if jet and 0<=pivot<len(sound):
+            # Hold the start of each pan fixed while shortening its tail.
+            index = np.arange(len(sound))
+            target = np.arange(pivot+round((len(sound)-pivot)*.65/.78))
+            source = target+np.maximum(0,target-pivot)*(.78/.65-1)
+            sound = np.interp(source,index,sound)
+            if np.ndim(theta):
+                theta = np.interp(source,index,theta)
         out[i:i+len(sound),0] += sound*np.cos(theta)
         out[i:i+len(sound),1] += sound*np.sin(theta)
 
@@ -68,16 +86,17 @@ def synthesize():
         if not live and d>.17:
             # Follow each speed change within a long rush of air. Leave the
             # first 80 ms of the cannon at normal speed before the slow flight.
-            a,b = film_time(at),film_time(at+d)
+            scene,screen = (jet_scene,jet_screen) if jet else (SCENE,FILM)
+            a,b = np.interp((at,at+d),scene,screen)
             if abs(b-a-d)>.5/SR:
-                sample_at = np.interp(a+clock(b-a),FILM,SCENE)-at
+                sample_at = np.interp(a+clock(b-a),screen,scene)-at
                 y = np.interp(sample_at,t,y)
         add(at, y, pan, live)
 
     def glide(at, d, pan, amp, path, peak=.3, buzz=0, live=False):
         # Continuously bending pitch comes from a stretching membrane.
         if not live and d>.17:
-            d=film_time(at+d)-film_time(at)
+            d=(np.interp(at+d,jet_scene,jet_screen) if jet else film_time(at+d))-film_time(at)
         t = clock(d)
         hz = np.interp(t, np.linspace(0,d,len(path)), path)
         p = phase(hz)
@@ -392,6 +411,7 @@ def synthesize():
         f = bubble(393,1056)
         glide(19.539+.517*u,bubble(.033,.084),.33-.633*u,
               bubble(.036,.084),[f*.91,f*1.22,f*1.69],.176)
+    jet = True
     whoosh(19.53,.714,(.321,-.487),.203,494,205,.101)
     whoosh(19.631,.588,(.684,-.431),.108,1742,642,.423)
 
@@ -411,41 +431,51 @@ def synthesize():
     # edge crisp as the camera pulls alongside. These are presentation times.
     whoosh(19.08,.427,(.42,.91),.081,562,1831,.261,14,live=True)
     whoosh(19.41,.809,(.63,-.78),.107,2341,876,.477,17,live=True)
-    whoosh(19.883,.351,(-.24,-.85),.129,308,111,.752,live=True)
-    whoosh(20.003,.221,(.197,-.76),.078,817,2610,.804,live=True)
+    jet = False
+    whoosh(19.811,.288,(-.24,-.85),.129,308,111,.752,live=True)
+    whoosh(19.911,.184,(.197,-.76),.078,817,2610,.804,live=True)
     rng.bit_generator.state = state
-    # Initial contact takes the low end out of the scene for a moment.
-    knock(20.23,.211,.031,.619,288,64)
-    whoosh(20.23,.132,-.061,.169,1189,457,.093)
-    glass(20.237,.224,.053,.138,1371)
-    pause(20.271,20.326,20.491,20.526,.046)
-    for at,p in ((20.363,.074),(20.42,-.219),(20.481,.648)):
-        whoosh(at,.042,p,.064,1476,504,.137)
-
-    # A wet slicing edge narrows into a glassy, cold strain. The two
-    # resonances bend apart as the fracture runs out from the centre.
+    # Four impacts of the same stressed plate. Keep the resonances fixed,
+    # increasing force and crack width instead of changing the pitch.
+    pause(20.17,20.22,20.512,20.534,.19)
+    # Preserve the noise sequence of the later stone debris and liquid burst.
+    rng.bit_generator.advance(22834)
     state = rng.bit_generator.state
-    whoosh(20.231,.074,(.41,-.357),.08,2428,1216,.187)
-    glass(20.30,.137,.026,.054,1803)
-    t = clock(.163)
-    u = t/t[-1]
-    for side in (-1,1):
-        f = 1422 + side*(12+287*u*u) + 13*np.sin(116*t)
-        y = np.sin(phase(f))+.37*grain(t,1670,.112)
-        add(20.312,.021*shape(t,.569)*y,(side*.02,side*.49))
-        whoosh(20.344,.176,(side*.61,0),.039,1294,167,.867)
-    # Branches race toward opposite edges. Keep the centre free for the
-    # return of the full impact at 20.52, with only a faint brittle tail.
-    for at,p in ((20.42,.142),(20.433,-.36),(20.457,.528),
-                 (20.468,-.651),(20.487,.817),(20.497,-.87)):
-        glass(at,.061,p,.053,rnd(1582,2854))
-        whoosh(at,.022,p,.038,2372,861,.136)
+    for j,frame in enumerate(PULSES):
+        at = frame/60
+        strength = (.69,.79,.91,1.055)[j]
+        duration = .168 if j<3 else .229
+        t = clock(duration)
+        u = t/duration
+        # The contact transient leads the shell resonance and the low shock.
+        shell = (.351*np.sin(TAU*534*t)*np.exp(-4.1*u) +
+                 .203*np.sin(TAU*927*t)*np.exp(-5.6*u) +
+                 .139*np.sin(TAU*1771*t)*np.exp(-8.4*u) +
+                 .076*np.sin(TAU*3031*t)*np.exp(-12*u))
+        low = np.sin(phase(76+229*np.exp(-103*t)))*np.exp(-5.1*u)
+        contact = .201*grain(t,1868,.48)*np.exp(-166*t)
+        window = ramp(t/.00081)*ramp((duration-t)/.019)
+        add(at,strength*window*(shell+.465*low+contact),0.,live=True)
+        if j==0:
+            whoosh(at,.071,(.35,-.31),.081,2477,921,.113,live=True)
+        for side in (-1,1):
+            width = side*(.22+j*.169)
+            whoosh(at+.007,.071,(0,width),.037+.011*j,943,2361,.18,live=True)
+            for k in range(j+1):
+                tick = at+.019+.017*k+rnd(0,.008)
+                glass(tick,.064,width*rnd(.56,1),.033+.009*j,rnd(1751,3247),live=True)
+        if j==3:
+            # One last widening trace, then a breath before full colour returns.
+            for side in (-1,1):
+                glass(at+.058,.147,side*.71,.064,1440+side*111,live=True)
+                whoosh(at+.068,.118,(side*.84,0),.035,1309,146,.574,live=True)
     rng.bit_generator.state = state
 
-    knock(20.52,.946,0,.919,154,44)
+    # 20.516 scene seconds maps exactly to presentation frame 1262.
+    knock(20.516,.946,0,.919,154,44)
     knock(20.537,.361,.081,.398,447,127)
     for side in (-1,1):
-        whoosh(20.52,.879,(0,side*.846),.226,232,89,.112)
+        whoosh(20.516,.879,(0,side*.846),.226,232,89,.112)
         whoosh(20.53,.361,(0,side*.76),.129,1057,358,.131)
     particles(20.535,.948,.014,.879,76,.134,'rock')
     particles(20.56,.746,0,.797,29,.067,'light')

@@ -127,50 +127,50 @@
   },
   {
     "at": 19.76,
-    "triangles": 1860,
-    "pixels": 61550,
+    "triangles": 1808,
+    "pixels": 66861,
     "control": false
   },
   {
-    "at": 20.25,
-    "triangles": 1390,
-    "pixels": 54626,
+    "at": 20.17,
+    "triangles": 1156,
+    "pixels": 55823,
     "control": false
   },
   {
-    "at": 20.32,
+    "at": 20.4,
     "triangles": 1104,
-    "pixels": 48042,
+    "pixels": 49598,
     "control": false
   },
   {
-    "at": 20.43,
-    "triangles": 1050,
-    "pixels": 58980,
+    "at": 20.64,
+    "triangles": 1064,
+    "pixels": 54922,
     "control": false
   },
   {
-    "at": 20.49,
+    "at": 20.88,
     "triangles": 1004,
-    "pixels": 51142,
+    "pixels": 55343,
     "control": false
   },
   {
-    "at": 20.75,
+    "at": 21.24,
     "triangles": 2166,
-    "pixels": 79824,
+    "pixels": 89194,
     "control": false
   },
   {
-    "at": 21.63,
+    "at": 21.88,
     "triangles": 748,
-    "pixels": 31318,
+    "pixels": 33217,
     "control": false
   },
   {
     "at": 23.67,
     "triangles": 1926,
-    "pixels": 39544,
+    "pixels": 38185,
     "control": false
   },
   {

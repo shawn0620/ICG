@@ -20,8 +20,9 @@ def main():
             'first_island':7.10,'second_island':8.15,'land':8.95,
             'clouds':11.7997,'meteor_tilt':13.267,'shock':14.91,'leaf_touch':17.696,'eye_flash':18.33,
             'waterblade':18.88,'blade_flight':19.45,
-            'hit':20.23,'cold_glass':20.30,'fracture':20.42,'split':20.52,
-            'debris_to_face':21.353,'graze':21.67,'clash':23.97,'burst':24.39,
+            'pulse_1':1206/60,'pulse_2':1220/60,'pulse_3':1234/60,'pulse_4':1248/60,
+            'split':1262/60,'debris_to_face':21.6,'graze':1315/60,'vortex':1342/60,
+            'clash':23.97,'burst':24.39,
             'baby':26.77,'laugh':29.30}
     checks=[]
     for event,t in events.items():

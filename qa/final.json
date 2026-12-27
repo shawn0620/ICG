@@ -9,8 +9,8 @@
   "timestamp_fps": 60,
   "audio_seconds": 30.0,
   "channel_peaks": [
-    0.6955184936523438,
-    0.7084315419197083
+    0.6752668023109436,
+    0.6947580575942993
   ],
   "frames": 1800,
   "video_seconds": 30.0,
@@ -18,7 +18,7 @@
   "blank_frames": [],
   "duplicate_frames": [],
   "frozen_ranges": [],
-  "minimum_mean_rgb_delta": 0.6428444444444444,
+  "minimum_mean_rgb_delta": 0.6177370370370371,
   "preview_frames": [
     131,
     185,
