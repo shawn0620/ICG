@@ -849,6 +849,7 @@ uniform vec3 shutter;
 uniform int handoff;
 uniform mat4 fromClip;
 uniform float focal,aperture,flash,time,beat;
+uniform bool twoBeat;
 in vec2 st;
 out vec4 outp;
 void main(){
@@ -942,23 +943,47 @@ void main(){
                             1.-smoothstep(.18,.79,light));
         printColor+=vec3(.44,.12,.45)*edge+vec3(.38,.65,.92)*(shock+halo*reach+ice);
         printColor+=vec3(.91,.95,1.)*(split+core*reach);
-        // One measured hit per look. Cross over in about two frames and
-        // retain the palette while surface detail, lighting and the lens move.
+        // Midway through a camera move a new material sweeps along the slash.
+        // It changes hue and contour detail without adding another flash.
+        vec3 glacier=plate;
+        float ridge=clamp(edge+ice+core*reach,0.,1.);
+        float offset=clamp(u,-.8,.8)*.13;
+        float hatch=(.5+.5*sin(495.*(p.x-.47*p.y)))*(.09*(1.-paper));
+        vec3 etched=mix(vec3(.032,.051,.17),vec3(.56,.767,.98),paper);
+        etched+=vec3(.32,.64,.85)*ridge+vec3(.52,.77,.93)*(halo+core)*reach-hatch;
+        vec3 teal=mix(vec3(.014,.061,.112),vec3(.08,.825,.727),tone);
+        teal+=vec3(.58,.96,.93)*(ridge*.91+split+shock*.68+halo*reach);
+        vec3 violet=mix(vec3(.056,.014,.19),vec3(.956,.672,.994),
+                        1.-smoothstep(.19,.81,light));
+        violet+=vec3(.22,.69,.93)*(ridge+.94*shock+split+halo*reach);
+        violet+=vec3(.96,.22,.54)*edge*.42;
+        silver=mix(silver,etched,smoothstep(.34,.66,beat-offset));
+        plate=mix(plate,teal,smoothstep(1.36,1.64,beat+offset));
+        printColor=mix(printColor,violet,smoothstep(2.33,2.66,beat-offset));
         plate=mix(silver,plate,smoothstep(.914,1.033,beat));
-        float reverse=smoothstep(1.914,2.033,beat);
-        plate=mix(plate,printColor,reverse);
-        float heat=1.39*smoothstep(2.886,3.143,beat)-abs(slice)-.09*abs(u);
+        plate=mix(plate,printColor,smoothstep(1.914,2.033,beat));
+        float ignition=twoBeat?2.:3.;
+        float heat=1.39*smoothstep(ignition-.114,ignition+.143,beat)-abs(slice)-.09*abs(u);
         vec3 ember=mix(vec3(.088,.012,.092),vec3(1.,.331,.041),ink);
         ember+=vec3(1.,.74,.25)*(.58*edge+halo+split+.55*shock);
         ember+=vec3(.93,.98,1.)*core;
-        plate=mix(plate,ember,smoothstep(-.044,.16,heat)*smoothstep(2.906,3.025,beat));
+        if(twoBeat){
+            plate=glacier;
+        }else{
+            vec3 gold=mix(vec3(.138,.027,.06),vec3(1.,.702,.135),ink);
+            gold+=vec3(1.,.81,.42)*(.77*edge+halo+split+shock*.72);
+            gold+=vec3(.99,.99,1.)*core;
+            ember=mix(ember,gold,smoothstep(3.24,3.67,beat-.34*abs(slice)));
+        }
+        plate=mix(plate,ember,smoothstep(-.044,.16,heat)*smoothstep(ignition-.094,ignition+.025,beat));
         if(beat>=0. && beat<4.){
             // A pressure ripple expands from the cut on each accent.
-            float age=fract(beat);
+            float age=fract(twoBeat?.5*beat:beat);
             float wave=abs(d-.084-.843*(1.-pow(1.-age,2.)));
             float rim=exp(-wave*94.)+.26*exp(-wave*24.);
             vec3 hue=beat<1.?vec3(.93,.97,1.):beat<2.?vec3(.21,.82,1.):
                      beat<3.?vec3(.84,.54,1.):vec3(1.,.57,.18);
+            if(twoBeat)hue=beat<2.?vec3(.26,.84,1.):vec3(1.,.67,.28);
             plate+=hue*(.52*rim*(1.-age)+.31*exp(-6.1*age-10.*abs(slice)));
         }
         float returnColor=smoothstep(3.808,4.16,beat);
@@ -997,7 +1022,8 @@ void main(){
 
 
 class Render:
-    def __init__(self,width):
+    def __init__(self,width,two_beat=False):
+        self.two_beat=two_beat
         self.ctx=g=gl.create_standalone_context(require=330)
         print(g.info['GL_RENDERER'],flush=True)
         self.size=(width,width*9//16)
@@ -1018,6 +1044,7 @@ class Render:
         self.previous=g.texture(self.size,4)
         self.bridge=g.framebuffer([self.previous])
         self.post['otherView']=3
+        self.post['twoBeat']=self.two_beat
         self.dummy=g.texture((2,2),4)
         self.sbuf=g.buffer(reserve=15*4*7500,dynamic=True)
         self.ss=g.vertex_array(self.particles,[(self.sbuf,"4f 4f 3f 4f","ps","tint","meta","motion")])
@@ -1059,8 +1086,9 @@ class Render:
         beat=(output_time(seconds)*60-PULSE_START)/PULSE_STEP
         if -.1<beat<4.:
             # Lens and roll kick into the next downbeat and settle under inertia.
-            for j in range(4):
-                age=beat-j
+            step=2 if self.two_beat else 1
+            for j in range(0,4,step):
+                age=(beat-j)/step
                 kick=window(age,-.086,.076,.107,.88)
                 lens-=kick*(1.05+.285*j)
                 bank+=kick*(.009,-.013,.016,-.019)[j]
@@ -2760,10 +2788,11 @@ if __name__=='__main__':
     p.add_argument('--width',type=int,default=1920)
     p.add_argument('--still',type=float,nargs='+')
     p.add_argument('--fps',type=int,default=60)
+    p.add_argument('--two-beat',action='store_true',help='Use the longer ice and ember looks')
     p.add_argument('--out',default='visual.mp4')
     p.add_argument('--qa',action='store_true')
     arg=p.parse_args()
-    app=Render(arg.width)
+    app=Render(arg.width,arg.two_beat)
     if arg.still:
         for t in arg.still:
             data,n=app.frame(t,measure=True)

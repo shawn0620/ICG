@@ -140,67 +140,53 @@
     "correlation": 0.999908
   },
   {
-    "event": "pulse_1",
+    "event": "blade_entry",
     "sec": 20.1,
     "nearest_frame": 1206,
     "offset_samples": 0,
-    "correlation": 0.999768
+    "correlation": 0.999888
   },
   {
-    "event": "pulse_2",
-    "sec": 20.333333333333332,
-    "nearest_frame": 1220,
+    "event": "stone_fracture",
+    "sec": 20.65,
+    "nearest_frame": 1239,
     "offset_samples": 0,
-    "correlation": 0.999897
-  },
-  {
-    "event": "pulse_3",
-    "sec": 20.566666666666666,
-    "nearest_frame": 1234,
-    "offset_samples": 0,
-    "correlation": 0.999983
-  },
-  {
-    "event": "pulse_4",
-    "sec": 20.8,
-    "nearest_frame": 1248,
-    "offset_samples": 0,
-    "correlation": 0.999778
+    "correlation": 0.999978
   },
   {
     "event": "split",
     "sec": 21.033333333333335,
     "nearest_frame": 1262,
     "offset_samples": 0,
-    "correlation": 0.99995
+    "correlation": 0.999951
   },
   {
     "event": "debris_to_face",
     "sec": 21.6,
     "nearest_frame": 1296,
     "offset_samples": 0,
-    "correlation": 0.99994
+    "correlation": 0.999939
   },
   {
     "event": "graze",
     "sec": 21.916666666666668,
     "nearest_frame": 1315,
     "offset_samples": 0,
-    "correlation": 0.999866
+    "correlation": 0.999878
   },
   {
     "event": "vortex",
     "sec": 22.366666666666667,
     "nearest_frame": 1342,
     "offset_samples": 0,
-    "correlation": 0.999791
+    "correlation": 0.999755
   },
   {
     "event": "clash",
     "sec": 23.97,
     "nearest_frame": 1438,
     "offset_samples": 0,
-    "correlation": 0.999968
+    "correlation": 0.999967
   },
   {
     "event": "burst",
@@ -214,13 +200,13 @@
     "sec": 26.77,
     "nearest_frame": 1606,
     "offset_samples": 0,
-    "correlation": 0.999894
+    "correlation": 0.999881
   },
   {
     "event": "laugh",
     "sec": 29.3,
     "nearest_frame": 1758,
     "offset_samples": 0,
-    "correlation": 0.999942
+    "correlation": 0.999938
   }
 ]

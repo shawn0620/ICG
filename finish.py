@@ -7,7 +7,7 @@ import subprocess
 import wave
 
 import numpy as np
-from foley import BREAK_FRAME, PULSES, film_time
+from foley import BREAK_FRAME, CUT_FRAME, film_time
 
 
 ROOT = Path(__file__).resolve().parent
@@ -142,8 +142,8 @@ def launch_metrics(mixed):
     for name,start,end in (
         ('compression',18.69,18.76), ('pre_launch',18.80,18.87),
         ('launch',18.88,18.95), ('recoil',19.089,19.45),
-        ('flyby',19.45,PULSES[0]/60),
-        ('contact',PULSES[0]/60,PULSES[0]/60+.08),
+        ('flyby',19.45,CUT_FRAME/60),
+        ('continuous_cut',CUT_FRAME/60,BREAK_FRAME/60),
         ('breakup',BREAK_FRAME/60,BREAK_FRAME/60+.16)):
         y = mixed[round(start*RATE):round(end*RATE)]
         mono = y.mean(axis=1)
@@ -160,18 +160,15 @@ def launch_metrics(mixed):
     return result
 
 
-def pulse_metrics(mixed):
-    """Measure the first 80 ms and the following 50 ms gap before each next cue."""
-    result = []
-    for frame in PULSES:
-        start = frame*(RATE//60)
-        hit = mixed[start:start+round(.080*RATE)]
-        gap = mixed[start+round(.175*RATE):start+round(.225*RATE)]
-        result.append(dict(frame=frame, sample=start, start_s=frame/60,
-                           hit_rms_dbfs=rms(hit), gap_rms_dbfs=rms(gap),
-                           peak_dbfs=float(db(np.max(abs(hit)))),
-                           contrast_db=round(rms(hit)-rms(gap),3)))
-    return result
+def fracture_metrics(mixed):
+    """Check the continuous flow between the short entry and release fades."""
+    frames = mixed.reshape(-1,RATE//60,2)[CUT_FRAME:BREAK_FRAME]
+    body = np.array([rms(frame) for frame in frames[2:-7]])
+    return dict(first_frame=CUT_FRAME, break_frame=BREAK_FRAME,
+                duration_s=len(frames)/60, rms_dbfs=rms(frames),
+                interior_frame_range_dbfs=[float(body.min()),float(body.max())],
+                largest_interior_step_db=round(float(np.max(abs(np.diff(body)))),3),
+                release_rms_dbfs=rms(frames[-3:]))
 
 
 def create_mix():
@@ -180,8 +177,8 @@ def create_mix():
     music, fx = balance(score, effects)
     stems = dict(score_source=score, effects_source=effects, score_after_eq=music, effects_balanced=fx)
     combined = music+fx
-    # One stereo gain for all samples. Keep extra room for the subsequent AAC encode.
-    master_db = min(-20.5-rms(combined), -2.15-float(db(peak4(combined))))
+    # Retain the previous master gain, with headroom for AAC.
+    master_db = min(.823, -2.15-float(db(peak4(combined))))
     output = combined*gain(master_db)
     output[[0,-1]] = 0
     if not np.isfinite(output).all() or np.max(np.abs(output)) >= .8:
@@ -196,12 +193,12 @@ def create_mix():
     markers = [0,1.02,1.42,1.63,2.32,2.57,3.2,3.33,3.68,3.84,4.31,4.88,5.596,5.95,6.22,6.38,
                7.1,8.15,8.95,9.7,10.279,11.8,12.408,12.619,13.267,14.91,
                15.45,15.53,16.104,16.67,17.696,18.33,18.88,18.96,19.45,
-               *(frame/60 for frame in PULSES),BREAK_FRAME/60,21.6,1315/60,1342/60,
+               CUT_FRAME/60,BREAK_FRAME/60,21.6,1315/60,1342/60,
                film_time(23.85),23.97,
                24.273,24.39,25.4,25.807,26.194,26.66,26.77,27.7,28.62,29.3,30]
     stats = dict(sample_rate=RATE, channels=2, frames=N, duration_s=N/RATE, bits=16,
                  waterblade=launch_metrics(mixed),
-                 pulses=pulse_metrics(mixed),
+                 fracture=fracture_metrics(mixed),
                  levels={k:levels(v) for k,v in stems.items()},
                  gain_db=round(master_db, 3), master_4x_peak_dbfs=peak,
                  clipped_samples=int(np.count_nonzero(abs(mixed)>=32767/32768)),
@@ -218,7 +215,7 @@ def create_mix():
     (ROOT/'qa/mix.json').write_text(json.dumps(stats, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(stats['levels'], indent=2))
     print('Launch / pre-launch level change (dB):', stats['waterblade']['change_db'])
-    print('Impacts and gaps:',stats['pulses'])
+    print('Water blade and stone:',stats['fracture'])
     print(f'{N/RATE:.3f}s, {RATE} Hz stereo PCM16. 4x peak {peak:.3f} dBFS.')
 
 

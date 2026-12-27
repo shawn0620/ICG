@@ -1,0 +1,13 @@
+{
+  "start_frame": 1116,
+  "end_exclusive": 1332,
+  "frames": 216,
+  "fps": 60,
+  "seconds": 3.6,
+  "identical_decoded_audio": true,
+  "looks": [
+    "ice",
+    "ember"
+  ],
+  "ok": true
+}

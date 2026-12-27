@@ -11,12 +11,12 @@ TAU = 2*np.pi
 
 # Match the animation's scene clock to presentation time without stretching
 # the completed mix. Short transients and animal voices keep their own pitch.
-PULSES = (1206,1220,1234,1248)
+CUT_FRAME = 1206
 BREAK_FRAME = 1262
 SCENE = (0,1.5,2.35,3.67,4.92,7.18,8.95,9.73,13.917,19.61,19.913,
          20.23,20.516,21.353,21.67,22.114,23.97,30)
 FILM = (0,1.5,2.08,3.13,4.12,6.38,8.95,9.73,13.267,18.96,19.45,
-        PULSES[0]/60,BREAK_FRAME/60,21.6,1315/60,1342/60,23.97,30)
+        CUT_FRAME/60,BREAK_FRAME/60,21.6,1315/60,1342/60,23.97,30)
 
 
 def film_time(t):
@@ -76,12 +76,12 @@ def synthesize():
         x = np.fft.irfft(mask*np.exp(1j*rnd(0,TAU,len(f))), n=len(t))
         return x/(x.std()+1e-12)
 
-    def whoosh(at, d, pan, amp, start, end, peak=.4, pulse=0, live=False):
+    def whoosh(at, d, pan, amp, start, end, peak=.4, flutter=0, live=False):
         t = clock(d)
         u = ramp(t/d)
         y = (1-u)*grain(t,start)+u*grain(t,end)
-        if pulse:
-            y *= .71+.29*np.sin(TAU*pulse*t+.6*np.sin(15*t))
+        if flutter:
+            y *= .71+.29*np.sin(TAU*flutter*t+.6*np.sin(15*t))
         y = amp*y*shape(t,peak)
         if not live and d>.17:
             # Follow each speed change within a long rush of air. Leave the
@@ -393,7 +393,7 @@ def synthesize():
     glide(19.326,.111,.112,.108,[361,517,882],.675,.28)
     pause(19.407,19.43,19.529,19.541,.024)
 
-    # A short seal rupture, low pressure pulse and narrow water jet. Keep
+    # A short seal rupture, low pressure surge and narrow water jet. Keep
     # the initial crack near the centre so it survives playback in mono.
     splash(19.69,.324,1.131)
     knock(19.53,.537,.067,.816,218,51)
@@ -435,40 +435,28 @@ def synthesize():
     whoosh(19.811,.288,(-.24,-.85),.129,308,111,.752,live=True)
     whoosh(19.911,.184,(.197,-.76),.078,817,2610,.804,live=True)
     rng.bit_generator.state = state
-    # Four impacts of the same stressed plate. Keep the resonances fixed,
-    # increasing force and crack width instead of changing the pitch.
+    # The water blade keeps cutting through a single continuous fracture.
     pause(20.17,20.22,20.512,20.534,.19)
     # Preserve the noise sequence of the later stone debris and liquid burst.
     rng.bit_generator.advance(22834)
     state = rng.bit_generator.state
-    for j,frame in enumerate(PULSES):
-        at = frame/60
-        strength = (.69,.79,.91,1.055)[j]
-        duration = .168 if j<3 else .229
-        t = clock(duration)
-        u = t/duration
-        # The contact transient leads the shell resonance and the low shock.
-        shell = (.351*np.sin(TAU*534*t)*np.exp(-4.1*u) +
-                 .203*np.sin(TAU*927*t)*np.exp(-5.6*u) +
-                 .139*np.sin(TAU*1771*t)*np.exp(-8.4*u) +
-                 .076*np.sin(TAU*3031*t)*np.exp(-12*u))
-        low = np.sin(phase(76+229*np.exp(-103*t)))*np.exp(-5.1*u)
-        contact = .201*grain(t,1868,.48)*np.exp(-166*t)
-        window = ramp(t/.00081)*ramp((duration-t)/.019)
-        add(at,strength*window*(shell+.465*low+contact),0.,live=True)
-        if j==0:
-            whoosh(at,.071,(.35,-.31),.081,2477,921,.113,live=True)
-        for side in (-1,1):
-            width = side*(.22+j*.169)
-            whoosh(at+.007,.071,(0,width),.037+.011*j,943,2361,.18,live=True)
-            for k in range(j+1):
-                tick = at+.019+.017*k+rnd(0,.008)
-                glass(tick,.064,width*rnd(.56,1),.033+.009*j,rnd(1751,3247),live=True)
-        if j==3:
-            # One last widening trace, then a breath before full colour returns.
-            for side in (-1,1):
-                glass(at+.058,.147,side*.71,.064,1440+side*111,live=True)
-                whoosh(at+.068,.118,(side*.84,0),.035,1309,146,.574,live=True)
+    at = CUT_FRAME/60
+    t = clock((BREAK_FRAME-CUT_FRAME)/60)
+    u = t/t[-1]
+    window = ramp(t/.019)*ramp((t[-1]-t)/.119)
+    # A broad spray tracks the blade. Its high edge recedes into the rock.
+    spray = .056*grain(t,922,.67)+.031*grain(t,2260,.47)
+    add(at,window*spray*(.38+.91*np.exp(-4*u)),(.39,-.31),live=True)
+    # Overlapping bands of airflow and grinding stone evolve freely, with
+    # roughness driven by random pressure instead of a repeating envelope.
+    load = ramp((u-.045)/.648)
+    bed = .057*grain(t,124,.55)+.023*grain(t,337,.46)
+    add(at,window*(.69+.32*load)*bed,0.,live=True)
+    for side in (-1,1):
+        friction = np.tanh(.74*grain(t,96,.51))
+        rubble = grain(t,358,.58)*(.034+.017*friction)
+        air = grain(t,691,.57)*.031
+        add(at,window*(air*(1-.48*load)+rubble*load),(.67*side,.28*side),live=True)
     rng.bit_generator.state = state
 
     # 20.516 scene seconds maps exactly to presentation frame 1262.

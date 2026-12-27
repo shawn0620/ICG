@@ -45,13 +45,13 @@
       "peak_dbfs": -6.411,
       "peak_at_s": 19.562167
     },
-    "contact": {
+    "continuous_cut": {
       "start_s": 20.1,
-      "end_s": 20.18,
-      "rms_dbfs": -20.56,
-      "mono_350_3800hz_rms_dbfs": -23.217,
-      "peak_dbfs": -7.934,
-      "peak_at_s": 20.103146
+      "end_s": 21.033333333333335,
+      "rms_dbfs": -26.04,
+      "mono_350_3800hz_rms_dbfs": -29.049,
+      "peak_dbfs": -11.177,
+      "peak_at_s": 20.117375
     },
     "breakup": {
       "start_s": 21.033333333333335,
@@ -67,44 +67,18 @@
       "peak_dbfs": 49.779
     }
   },
-  "pulses": [
-    {
-      "frame": 1206,
-      "sample": 964800,
-      "start_s": 20.1,
-      "hit_rms_dbfs": -20.56,
-      "gap_rms_dbfs": -50.666,
-      "peak_dbfs": -7.934,
-      "contrast_db": 30.106
-    },
-    {
-      "frame": 1220,
-      "sample": 976000,
-      "start_s": 20.333333333333332,
-      "hit_rms_dbfs": -19.892,
-      "gap_rms_dbfs": -54.38,
-      "peak_dbfs": -7.823,
-      "contrast_db": 34.488
-    },
-    {
-      "frame": 1234,
-      "sample": 987200,
-      "start_s": 20.566666666666666,
-      "hit_rms_dbfs": -19.046,
-      "gap_rms_dbfs": -45.755,
-      "peak_dbfs": -7.576,
-      "contrast_db": 26.709
-    },
-    {
-      "frame": 1248,
-      "sample": 998400,
-      "start_s": 20.8,
-      "hit_rms_dbfs": -17.107,
-      "gap_rms_dbfs": -44.926,
-      "peak_dbfs": -6.888,
-      "contrast_db": 27.819
-    }
-  ],
+  "fracture": {
+    "first_frame": 1206,
+    "break_frame": 1262,
+    "duration_s": 0.9333333333333333,
+    "rms_dbfs": -26.04,
+    "interior_frame_range_dbfs": [
+      -28.132,
+      -23.239
+    ],
+    "largest_interior_step_db": 3.259,
+    "release_rms_dbfs": -41.01
+  },
   "levels": {
     "score_source": {
       "rms_dbfs": -22.876,
@@ -114,7 +88,7 @@
       ]
     },
     "effects_source": {
-      "rms_dbfs": -22.649,
+      "rms_dbfs": -22.693,
       "peak_lr_dbfs": [
         -5.05,
         -5.0
@@ -128,14 +102,14 @@
       ]
     },
     "effects_balanced": {
-      "rms_dbfs": -22.488,
+      "rms_dbfs": -22.53,
       "peak_lr_dbfs": [
         -4.14,
         -4.091
       ]
     },
     "master": {
-      "rms_dbfs": -20.5,
+      "rms_dbfs": -20.531,
       "peak_lr_dbfs": [
         -3.318,
         -3.264
@@ -146,9 +120,9 @@
   "master_4x_peak_dbfs": -3.264,
   "clipped_samples": 0,
   "sha256": {
-    "foley.wav": "dd86b0d1e5b71835d3be1eb029bc5845ae27bbf5dc722636ba9c4c022557fb27",
+    "foley.wav": "f570bb1e5f75fbde5c56686c92e1e1890d4b70613510df036fd35e0474336ab4",
     "score.wav": "ade8e520fe71220089113a5b6213091143297a5d870ea16149a8820892c6080e",
-    "mix.wav": "6149fee4e74f84a4905534d5bf9f15e68c0aefb4b1c827b553d2ca94afc68d78"
+    "mix.wav": "5408f84d9958720e4c0e954d0319084b24403c4f95ef317cdd1a420bcc481592"
   },
   "cue_rms_dbfs": [
     {
@@ -573,51 +547,15 @@
     },
     {
       "start_s": 20.1,
-      "end_s": 20.333333333333332,
+      "end_s": 21.033333333333335,
       "nearest_frame": 1206,
       "sample": 964800,
-      "peak_dbfs": -7.934,
-      "score_source": -29.615,
-      "effects_source": -26.435,
-      "score_after_eq": -41.927,
-      "effects_balanced": -25.984,
-      "master": -25.125
-    },
-    {
-      "start_s": 20.333333333333332,
-      "end_s": 20.566666666666666,
-      "nearest_frame": 1220,
-      "sample": 976000,
-      "peak_dbfs": -7.823,
-      "score_source": -41.127,
-      "effects_source": -25.529,
-      "score_after_eq": -54.067,
-      "effects_balanced": -25.313,
-      "master": -24.482
-    },
-    {
-      "start_s": 20.566666666666666,
-      "end_s": 20.8,
-      "nearest_frame": 1234,
-      "sample": 987200,
-      "peak_dbfs": -7.576,
-      "score_source": -32.79,
-      "effects_source": -24.368,
-      "score_after_eq": -46.03,
-      "effects_balanced": -24.47,
-      "master": -23.614
-    },
-    {
-      "start_s": 20.8,
-      "end_s": 21.033333333333335,
-      "nearest_frame": 1248,
-      "sample": 998400,
-      "peak_dbfs": -6.888,
-      "score_source": -41.061,
-      "effects_source": -21.895,
-      "score_after_eq": -57.781,
-      "effects_balanced": -22.279,
-      "master": -21.454
+      "peak_dbfs": -11.177,
+      "score_source": -33.531,
+      "effects_source": -26.906,
+      "score_after_eq": -46.257,
+      "effects_balanced": -26.929,
+      "master": -26.04
     },
     {
       "start_s": 21.033333333333335,

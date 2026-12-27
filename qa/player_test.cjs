@@ -31,7 +31,7 @@ const assert=require('node:assert/strict');
    await page.getByRole('button',{name:/水刃碎星/}).click();
    await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime>=19.45&&video.currentTime<20.23);
    await page.waitForFunction(()=>!video.seeking&&video.currentTime>=20.34&&video.currentTime<20.56);
-   assert(await page.evaluate(()=>document.querySelector('#detail').textContent.includes('第四聲落下後')));
+   assert(await page.evaluate(()=>document.querySelector('#detail').textContent.includes('鏡頭分四拍推近')));
    await page.getByRole('button',{name:/吐出水刃/}).click();
    await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime>18.18&&video.playbackRate===.25);
    await page.keyboard.press('Space');
