@@ -51,4 +51,4 @@ if __name__=='__main__':
     export('Geyser.mp4',336,550,'geyser.json')
     export('Waterblade.mp4',740,1349,'excerpt.json')
     export('Impact.mp4',1056,1488,'impact.json')
-    export('Rift.mp4',1213,1488,'rift.json')
+    export('Rift.mp4',1213,1800,'rift.json')

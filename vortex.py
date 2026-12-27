@@ -56,27 +56,27 @@ VERTEX = """
         vec3 outwards = normalize(vec3(side*rise,inward,0.));
         vec3 forward = vec3(0.,0.,1.);
         float clock = t-22.1;
-        float phase = 21.4*u-10.9*clock+.95*sin(8.9*u-4.4*clock)+side*.417;
+        float phase = 17.3*u-9.86*clock+.95*sin(8.9*u-4.4*clock)+side*.417;
         float layer = normal.x, s = normal.y;
         float a = phase;
         float pulse = sin(14.1*u-clock*7.42);
-        float w = .207+.843*smoothstep(.0,.393,u)+.107*sin(u*14.6);
+        float w = .216+.755*smoothstep(.0,.393,u)+.131*sin(u*14.6);
         w *= 1.-.735*smoothstep(.49,.99,u);
         w *= 1.+smoothstep(.77,1.,u)*(.43+.28*sin(39.*u-33.*clock+side));
         w *= (.959+.042*pulse)*force;
         float width = 1.;
         if(layer<.5){
             a += atan(point.z,point.y);
-            width = .907+.104*sin(3.*a-3.*phase-.97*sin(17.*u-clock*5.83))
-                       +.072*sin(5.*a-phase*5.+u*14.+clock*2.);
+            width = .681+.148*sin(3.*a-3.*phase-.97*sin(17.*u-clock*5.83))
+                       +.114*sin(5.*a-phase*5.+u*14.+clock*2.);
         }else{
             // Leading blades are broad, trailing streamers are swept thinner.
             float rib = 1.256637*layer;
             float wave = sin((19.+layer)*u-8.83*clock+rib);
             float billow = sin(33.*u-11.4*clock+.73*layer+2.18*wave);
-            float thin = (layer>3.5) ? .42 : 1.;
-            float flare = (.72+.31*wave)*thin;
-            a += rib+s*flare*.825+.33*wave+.154*billow;
+            float thin = (layer>3.5) ? .386 : 1.;
+            float flare = (.64+.36*wave+.115*billow)*thin;
+            a += rib+s*flare*.744+.43*wave+.294*billow;
             width = 1.035+.043*layer+.167*wave+.164*billow-.231*s*s+.169*s;
             width += .149*sin(u*71.-clock*17.+rib+2.16*s)*s*s;
             // A pair of detached shearing crests rolls up and rejoins the core.
@@ -88,7 +88,7 @@ VERTEX = """
             float swell = sin(17.49*u-rib-7.2*clock+1.73*wave);
             float roll = sin(8.1*u+3.73*layer+clock*2.7);
             float shear = smoothstep(-.93,.64,swell+.44*roll);
-            width = mix(.815,width,smoothstep(.014,.167,u)*(.35+.65*shear));
+            width = mix(.572,width,smoothstep(.014,.167,u)*(.29+.81*shear));
             if(k==81)width += .18*shear*s*s;
         }
         // Close each travelling nose with a smooth point. Clip the near
@@ -99,13 +99,22 @@ VERTEX = """
         vec3 R = outwards*cos(a)+forward*sin(a);
         float wind = sin(4.*a+u*17.-clock*5.6)+.34*sin(a*12.+clock*6.4);
         float gust = sin(5.18*axis.x+3.19*axis.y-6.1*clock+.67*sin(3.4*a+clock*5.));
-        width += .074*gust;
-        P = axis+R*(w*width*envelope)+
-            vec3(-side*inward,rise,0.)*(.0073*wind*w*envelope);
+        // Break the uniform winding with a height-dependent eddy field.
+        float broken = sin(47.*u-12.3*clock+layer+1.2*wind);
+        float peel = max(.0,broken*gust+.34*wind)*smoothstep(.12,.98,abs(s));
+        if(layer<.5)peel=0.;
+        width += .145*gust+.221*peel;
+        float lift = sin(31.*u-clock*11.3+1.512*layer+2.2*gust);
+        vec3 curl = vec3(.225*lift,.223*wind+.47*peel,.154*gust);
+        float keep = sin(3.141593*point.x);
+        float vortexSize = w*envelope;
+        P = axis+R*(vortexSize*width)+vortexSize*keep*
+            (curl + vec3(-side*inward,rise,0.)*(.012*wind+.014*peel));
         if(k==81){
-            P.y += .204*w*envelope*smoothstep(.27,1.,s*s)*max(.0,gust);
+            P.y += .462*vortexSize*peel;
+            P.z -= vortexSize*.28*smoothstep(.17,.47,u)*(1.-smoothstep(.61,.796,u));
         }else{
-            P.y += .065*w*envelope*sin(9.7*P.x+3.21*P.z-13.*clock);
+            P.y += .125*vortexSize*sin(9.7*P.x+3.21*P.z-13.*clock);
         }
         N = normalize(R-.13*vec3(-side*inward,rise,0.)*.084*cos(8.*u));
         q = vec3(u,cos(a-phase),sin(a-phase));
@@ -133,7 +142,7 @@ SURFACE = """
         float sheet = step(.5,localView.x);
         float broken = fb(advect*2.34+vec2(1.84*wisps,.31*localView.x));
         float strength = .52*billow+.48*broken;
-        if(sheet>.5 && strength < .156+.218*pow(abs(localView.y),1.61)+.195*step(4.5,localView.x))
+        if(sheet>.5 && strength < .209+.239*pow(abs(localView.y),1.61)+.124*step(4.5,localView.x))
             discard;
         float light = clamp(-.135+.418*wisps+.723*strength+.072*ribbon+.073*strand+.063*sheet,0.,1.);
         float trim = smoothstep(.76,.994,strand)*smoothstep(.38,.75,lace);
@@ -153,9 +162,203 @@ SURFACE = """
             foam += smoothstep(.612,.824,broken)*smoothstep(.32,.6,wisps);
             h = mix(h,vec3(.879,1.34,1.53),clamp(foam,0.,1.));
         }
-        h *= .71+.29*localView.z;
+        h *= (.71+.29*localView.z)*(.819+.181*sheet+.093*sideGlint);
+    }
+    if(k==84){
+        // Faceted ice has dark transmitted interiors and razor-bright seams.
+        float vIce=abs(dot(normalize(N),normalize(eye-P)));
+        float bevel=pow(1.-clamp(vIce,0.,1.),2.4);
+        float glint=pow(abs(dot(n,normalize(vec3(.61,.51,.60)))),12.);
+        float fissure=abs(sin(dot(q,vec3(1.75,3.77,2.86))+P.y*.69));
+        h=mix(vec3(.019,.051,.29),C,.25+.42*vIce+.21*q.y);
+        h+=vec3(.23,.66,.84)*bevel+vec3(1.24,1.18,1.54)*glint;
+        h+=vec3(.31,.43,.63)*(1.-smoothstep(.014,.057,fissure));
+        h+=vec3(.47,.61,.72)*smoothstep(.52,.965,abs(q.y));
     }
 """
+
+
+def _dragon(g, e, t, p, power, head, tail, axis):
+    """The same red dragon that flew over the lake rises out of the fire."""
+    V, Y, Z, fit = e.V, e.Y, e.Z, e.fit
+    sec = e.output_time(t)
+    rise = e.smooth(22.761, 23.26, sec)
+    scale = 1.354*e.smooth(22.731, 23.065, sec)*e.smooth(24.296, 24.112, sec)
+    if scale < .025:
+        return
+    wave = sec-23.26
+    u = min(.566+.043*sin(8.4*wave)+.039*(p[0]+5.), head*.958)
+    crown = axis(u)+V(.233+.367*rise, -.246*rise+.132*sin(9*wave), 1.29*rise+.16)
+    direction = p-crown
+    pitch = np.arctan2(direction[1],direction[0])*.776+.67*(1.-rise)
+    frame = Y(-.217+.072*sin(8*wave))@Z(pitch)
+    base = crown-frame[:,0]*.412*scale
+    # Curve away from the face before folding back into the vortex. Scales,
+    # belly plates and the spines all follow this one articulated silhouette.
+    start = axis(max(.062, min(tail, u)))
+    elbow = start+V(-1.352,.739+rise,.745)
+    shoulder = base-frame[:,0]*2.05*rise+V(-.26,-.25,-.19)
+    last = start
+    for j in range(1,26):
+        a = j/25
+        b = 1.-a
+        neck = start*b**3+3*a*b*b*elbow+3*a*a*b*shoulder+a**3*base
+        neck += V(.393*sin(a*8.4-5.18*wave),0,.168*cos(a*7.4-5.51*wave))*sin(pi*a)
+        r = (.064+.274*a**.88)*scale
+        d = neck-last
+        ridge = e.unit(V(-d[1],d[0],.01))
+        g.geom('gem',neck,(r,r+.044,r),'bc2519',72,fit(d))
+        e.line(g,last,neck,.963*r,'c82a1c',72,'gem')
+        g.geom('bead',neck-.69*r*ridge+V(0,0,.415*r),(.628*r,.558*r,.39*r),
+               'ffb235',72,fit(d))
+        g.geom('shard',neck+.16*r*ridge+V(0,0,.954*r),
+               (.331*r,.446*r,.086*r),'f07021',72,fit(d-.06*ridge))
+        if j%2:
+            spike = e.unit(ridge-.62*e.unit(d))
+            g.geom('thorn',neck+spike*1.146*r,(.316*r,1.16*r,.331*r),
+                   'ffae27',73,fit(spike))
+            g.spark(neck+spike*1.796*r,1.04*r,'fc5417',.83)
+        last = neck
+    e.dragon_head(g,t,2.79+.308*sin(5.88*wave),crown,frame,scale)
+    mouth = crown+frame@V(.74,-.117,0)*scale
+    g.spark(crown+frame@V(-.419,.174,-.33),1.204*scale,'ff7220',.44)
+    if rise>.51:
+        # Leave the contact disc clear. The breath feeds back into the jet
+        # just short of its pressure front instead of piercing the barrier.
+        end = axis(min(.899,head))
+        strength = power*e.smooth(.51,1.,rise)*e.smooth(24.272,24.116,sec)
+        for i in range(20):
+            slide = (i*.618034+sec*3.82)%1.
+            f = slide*slide*.42+.58*slide
+            spread = .222*sin(pi*f)
+            q = mouth+(end-mouth)*f+V(0,spread*cos(2.4*i),spread*sin(2.4*i))
+            radius = (.052+.12*slide)*strength
+            if radius>.008:
+                g.geom('bud',q,(radius,2.91*radius,radius),'ffcd35',73,fit(end-mouth))
+                g.spark(q,3.71*radius,'ffae29',.651)
+
+
+def _frost(g, e, t, power, head, tail, axis):
+    """Independent crystal facets, spin and a chain of arcing discharges."""
+    V, X, Y, Z = e.V, e.X, e.Y, e.Z
+    spin = t-22.41
+    tips = []
+    for j in range(21):
+        f = .054+.889*((j*.618034+spin*.39)%1)
+        u = tail+f*(head-tail)
+        amp = power*sin(pi*(f-.054)/.889)**.82
+        if amp < .029:
+            continue
+        a = j*2.4+5.25*spin
+        swing = e.smooth(.05,.63,u)
+        r = .492+.978*swing
+        rot = Z(-1.36*swing)
+        radial = rot@V(cos(a),0,sin(a))
+        center = axis(u)+radial*(r*power)+V(0,.069*cos(j*4+t*8),.146)
+        size = amp*(.253+.461*((j*.786)%1))
+        twist = rot@Z(.56*sin(a)+.57*cos(2.4*j))@Y(t*(3.+j%4)+a)@X(.684*cos(a))
+        g.geom('shard',center,(size*.318,size,size*.272),'59dcff',84,twist)
+        tip = center+twist[:,1]*size
+        if j%3==1:
+            for sign in (-1,1):
+                stem = twist@Z(.645*sign)
+                g.geom('shard',center+stem[:,1]*size*.165,
+                       (.176*size,.595*size,.17*size),'b1efff',84,stem)
+        sparkle = (.5+.5*cos(a*3.79-j))**5
+        g.spark(tip,.122+.512*size,'d9faff',amp*(.334+1.814*sparkle),1,a)
+        g.spark(center,.074+.472*size,'76eaff',amp*.473)
+        if f>.12 and f<.892 and radial[2]>-.24:
+            tips.append((u,tip))
+    sec = e.output_time(t)
+    # A second, wider orbit keeps the travelling discharge visible over the
+    # spray. Its high side never crosses the caster at the water level.
+    crown = e.window(sec,22.961,23.174,24.057,24.241)*power
+    if crown>.017:
+        arc = []
+        for j in range(5):
+            f = .295+.103*j+.021*sin(5.7*spin+j*1.87)
+            u = tail+f*(head-tail)
+            a = 1.27*j+spin*4.11
+            lift = .296+.49*sin(a)
+            q = axis(u)+V(.48*cos(a),lift,1.198+.146*cos(a))*crown
+            rot = Z(.433*cos(a)-.29*j)@Y(4.22*spin+.74*j)@X(.373*sin(a))
+            radius = crown*(.398+.131*sin(a*1.35))
+            for k in (-1,0,1):
+                spine = rot@Z(.49*k)
+                w = radius*(1.-.48*abs(k))
+                mid = q+spine[:,0]*radius*.156*k
+                g.geom('shard',mid,(.235*w,w,.19*w),'94eaff',84,spine)
+                e.line(g,mid+spine[:,2]*w*.168,mid+spine[:,1]*w,.009*crown,'b2f9ff')
+            tip = q+rot[:,1]*radius
+            arc.append(q)
+            g.spark(tip, .292*crown, 'e4fbff', .91+.79*sin(a*3.64)**2,1,spin+j)
+        for j,(a,b) in enumerate(zip(arc,arc[1:])):
+            pulse = .59+.41*sin(27.*spin-1.88*j)
+            if pulse>.28:
+                e.bolt(g,t,a,b,'77caff',(.014+.011*pulse)*crown,.153*crown,j*2.78)
+    tips.sort(key=lambda pt:pt[0])
+    if power>.236 and len(tips)>=3:
+        for j in range(3):
+            beat = sec*6.91+j*.701
+            level = sin(pi*(beat%1))**2
+            if level<.32:
+                continue
+            idx = (int(beat)*7+j*2)%(len(tips)-1)
+            a,b = tips[idx][1],tips[idx+1][1]
+            if np.linalg.norm(a-b)>3.25:
+                continue
+            e.bolt(g,t,a,b,'699bff',.023*level,.136+level*.074,j*4.6)
+            if level>.832:
+                g.spark(b,.467,'87edff',.89*level,1,t)
+
+
+def _collapse(g, e, t, floor, warm, hot, colour):
+    # At the instant the engraved ring breaks, the fragments still lie on
+    # the same circumferences, then peel outward and spin into the lake.
+    age = t-24.009
+    if age<0:
+        return
+    V, X, Y, Z = e.V, e.X, e.Y, e.Z
+    radius = 1.417*e.smooth(24.274,23.907,24.009)
+    for j in range(28):
+        a = 2*pi*j/28
+        v = .51+.93*(j*.618034%1)
+        dt = max(0., age-.036*(j%4))
+        weight = e.smooth(.372,.201,age)*e.smooth(.0,.018,age)
+        if weight < .012:
+            continue
+        angular = a+.66*dt*sin(j*5)
+        lift = dt*(2.61+1.673*v)-8.45*dt**2
+        mid = floor+V(cos(angular)*(radius+dt*2.49*v),
+                      lift,sin(angular)*(radius+dt*2.49*v))
+        spin = Y(-angular)@X((1.57+dt*17*sin(j*11)))@Z(dt*9*cos(j))
+        g.geom('shard',mid,(.036*weight,.179*weight,.053*weight),
+               hot if j%3 else colour,7,spin)
+        out = V(cos(a),0,sin(a))
+        g.geom('shard',mid-out*.236+V(0,dt*1.67,0),(.024*weight,.138*weight,.034*weight),
+               colour,7,spin@Y(.8))
+        g.spark(mid,.182*weight,hot,.91,1,a+t)
+        g.launch(mid,out*1.38+V(0,1.49,0),dt,.036*weight,hot,.82,5)
+
+
+def _steam(g, e, sec, p):
+    V = e.V
+    strength = e.window(sec,23.26,23.373,24.229,24.392)
+    if strength<.015:
+        return
+    wake = e.pressure_centre(sec-.065)
+    for j in range(96):
+        u = (j*.6132+sec*(.526+.243*(.5+.5*sin(j*4))))%1
+        glow = sin(pi*u)**.77*strength
+        a = 2.4*j+4.56*u
+        spread = (.14+.925*u)*(.54+.486*cos(j*7.31))
+        # Slightly behind the meeting surface, rising clear of both eyes.
+        q = p+(wake-p)*u+V(
+            spread*cos(a)+.192*u*sin(sec*6.75+4*u),.176+u*3.75,-.454+spread*sin(a)*.537)
+        g.spark(q,.263+.713*u,'f8b3af' if j%3==1 else 'b8ccff',
+                .396*glow,6,a,1.27)
+        if j%5==0:
+            g.spark(q,.149+.156*u,'ffe1d2',glow*.71)
 
 
 def cyclone(g, t, p, warm, force, reach):
@@ -174,8 +377,11 @@ def cyclone(g, t, p, warm, force, reach):
     base = V(-5.,1.976,0.)
     floor = base+V(side*5.034, -1.894, -1.241)
     seal_size = smooth(start, start+.345, t)*smooth(24.274, 23.907, t)
-    if seal_size > .01:
+    if seal_size > .01 and t<24.027:
         engine.seal(g, t, floor, 1.417*seal_size, warm, X(.5*pi), 12)
+    _collapse(g,engine,t,floor,warm,hot,colour)
+    if warm:
+        _steam(g,engine,engine.output_time(t),p)
     growth = smooth(start+.073, start+.548, t)
     power = (.67+.33*force)*growth*smooth(24.397, 24.162, t)
     power *= 1.-side*.135*(p[0]-base[0])
@@ -189,7 +395,18 @@ def cyclone(g, t, p, warm, force, reach):
     # The same moving frame is used for geometry, particles and the shader.
     clock = t-22.1
     arch = 3.55+1.232*smooth(22.689, 23.296, t)
-    for j in range(235):
+    def centre(u):
+        x = max(0., (u-.276)/.724)
+        climb = max(0., 1.-u/.497)
+        drop = max(0., (u-.497)/.503)
+        return base+(p-base)*smooth(.41,.99,u)+V(side*5.034*(1.-x*sqrt(x)),
+                   -1.894+arch*(1.-climb**2)-(arch-1.894)*drop**2*(3.-2.*drop),
+                   -1.241*(1.-smooth(.319,.962,u)))
+    if warm:
+        _dragon(g,engine,t,p,power,head,tail,centre)
+    else:
+        _frost(g,engine,t,power,head,tail,centre)
+    for j in range(213):
         f = (clock*(.366+.034*(j%5))+j*.61803399) % 1.
         u = tail+f*(head-tail)
         fade = power*sin(pi*f)**.69
@@ -200,12 +417,10 @@ def cyclone(g, t, p, warm, force, reach):
         climb = max(0., 1.-u/.497)
         drop = max(0., (u-.497)/.503)
         rise = 4.024*arch*climb-11.928*(arch-1.894)*drop*(1.-drop)
-        axis = base+(p-base)*smooth(.41,.99,u)+V(side*5.034*(1.-x*sqrt(x)),
-                   -1.894+arch*(1.-climb**2)-(arch-1.894)*drop**2*(3.-2.*drop),
-                   -1.241*(1.-smooth(.319,.962,u)))
+        axis = centre(u)
         normal = V(side*rise, inward, 0)/hypot(inward, rise)
         tangent = V(-side*inward, rise, 0)/hypot(inward, rise)
-        phase = 21.4*u-10.9*clock+.95*sin(8.9*u-4.4*clock)+side*.417
+        phase = 17.3*u-9.86*clock+.95*sin(8.9*u-4.4*clock)+side*.417
         a = phase+2.4*j+.793*sin(j*7.13+clock*2.61)
         w = (.207+.843*smooth(0.,.393,u)+.107*sin(u*14.6))*power
         w *= (1.-.735*smooth(.49,.99,u))*(1.168+1.057*(j*.715%1))
@@ -226,7 +441,7 @@ def cyclone(g, t, p, warm, force, reach):
             else:
                 age = (clock*1.93+.385*j)%1
                 drop = pos+radial*(.431*age)-V(0,.51*age*age,0)
-                w_drop = r*(1.-age**2)**.5
+                w_drop = r*max(.001,sin(pi*age))**.43
                 g.geom('bead', drop, (w_drop,w_drop*(1.71+.47*steam),w_drop),
                        '94e6ff',63,fit(velocity-V(0,age,0)))
                 g.spark(drop, r*.74, hot, .89*(1.-age), 2)

@@ -1,4 +1,15 @@
 {
+  "crown_landing": [
+    -6.140510082244873,
+    1.5980104207992554,
+    0.48899999260902405
+  ],
+  "brake_sigils": [
+    5,
+    0,
+    10
+  ],
+  "orbit_degrees": 120.0,
   "aperture_frames": 32,
   "minimum_clearance_fraction": 0.05512242864850314,
   "pass_s": 3.84,
@@ -66,7 +77,7 @@
     28.83,
     29.85
   ],
-  "largest_particle_batch": 2257,
+  "largest_particle_batch": 2477,
   "red_flight_s": 2.56,
   "blade_flight_s": 1.27,
   "brake_frame": 497,

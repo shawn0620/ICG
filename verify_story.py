@@ -248,8 +248,27 @@ def check():
     assert any(b[15]==43 for b in scenes[24.21].parts['jelly'])
     assert len(scenes[24.87].parts['drop'])>30
     assert all(any(b[15]==42 for b in scenes[t].parts['jelly'])==(t>=26.77) for t in times[49:])
-    assert np.all(scenes[29.85].mood[:,0]>.98) and np.all(scenes[29.85].mood[:,3]>.95)
-    answer=dict(aperture_frames=passes,minimum_clearance_fraction=margin,pass_s=PASSAGE,
+    ending=scenes[29.85].mood
+    assert np.all(ending[:,0]>.98) and np.all(ending[[0,2],3]>.95)
+    assert .72<ending[1,3]<.82 and ending[0,2]>4*ending[1,2]
+    def cub(t):
+        return next(np.array(p[9:12]) for p in shot(t).parts['jelly'] if p[15]==42)
+    landing=cub(28.25)
+    assert abs(landing[0]-shot(28.25).flame[0])<.24
+    assert cub(27.98)[1]>landing[1]>cub(28.85)[1]+.71
+    assert abs(cub(28.85)[0]+5.)<.05
+    assert shot(7.90).gaze[0,2]<.3 and shot(7.90).mood[0,0]<.0
+    rings=[len(shot(t).parts.get('halo',[])) for t in (7.8,7.9,8.12)]
+    assert rings[0]>rings[1] and rings[2]>rings[0],rings
+    assert any(p[15]==85 for p in shot(23.55).parts['orb'])
+    def azimuth(sec):
+        _,eye,target,*_=animate(story_time(track_time(sec)))
+        delta=eye-target
+        return np.degrees(np.arctan2(delta[0],delta[2]))
+    sweep=float(azimuth(24.755)-azimuth(22.51))
+    assert abs(sweep-120)<.1,sweep
+    answer=dict(crown_landing=landing.tolist(),brake_sigils=rings,orbit_degrees=round(sweep,3),
+                aperture_frames=passes,minimum_clearance_fraction=margin,pass_s=PASSAGE,
                 strike_s=STRIKE,poses=len(times),samples_s=[round(output_time(screen_time(t)),5) for t in times],largest_particle_batch=maximum,
                 red_flight_s=round(span_red,3),blade_flight_s=round(span_blade,3),
                 brake_frame=brake+376,overshoot=overshoot,duel_front_x=contacts,ink_edits=INK_CUTS,

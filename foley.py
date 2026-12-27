@@ -242,9 +242,9 @@ def synthesize():
     whoosh(4.31,.523,(.41,-.142),.144,368,129,.619,live=True)
     whoosh(4.427,.426,(-.734,.38),.097,681,2159,.767,live=True)
 
-    # Mountain impact. The main pressure wave clears first, then a quieter
-    # rockfall fades behind the next spell, ending before the column rises.
-    knock(4.88,.816,-.018,.869,168,43,live=True)
+    # The glowing ridge splits first. Pressure vents from inside the rock
+    # a fraction later, then the rubble falls behind the next spell.
+    knock(4.88,.816,-.018,.662,168,43,live=True)
     knock(4.889,.202,.058,.413,517,141,live=True)
     whoosh(4.88,.143,.04,.186,1726,413,.069,live=True)
     for side in (-1,1):
@@ -254,6 +254,12 @@ def synthesize():
     particles(4.94,.467,0,.684,36,.047,'fire',live=True)
     particles(5.325,.446,-.057,.726,22,.049,'rock',live=True)
     whoosh(5.17,.78,(-.052,.179),.055,121,69,.234,live=True)
+    whoosh(4.696,.189,(.197,-.016),.079,173,944,.688,live=True)
+    whoosh(4.88,.133,(-.202,.488),.128,1725,588,.146,live=True)
+    knock(5.03,.564,.036,.641,198,53,live=True)
+    for side in (-1,1):
+        whoosh(5.03,.393,(0,side*.862),.131,375,112,.134,live=True)
+    particles(5.042,.286,0,.752,22,.083,'rock',live=True)
 
     rng = tail_rng
     rnd = rng.uniform
@@ -324,6 +330,18 @@ def synthesize():
     glide(8.315,.237,-.221,.137,[198,101,284,229],.361,.27,live=True)
     glide(8.541,.306,-.283,.138,[197,271,403,337],.632,.45,live=True)
     whoosh(8.687,.729,(-.427,.131),.133,371,156,.534,live=True)
+    # Cracks travel outward across the first air seal. Only the second
+    # seal holds, spreading a deeper jet down both sides of the tumbling gel.
+    whoosh(7.85,.167,(-.316,.41),.124,1768,433,.165,live=True)
+    for at,p in ((7.853,-.119),(7.879,.327),(7.921,-.54),(7.957,.708)):
+        glass(at,.103,p,.096,rnd(1392,2486),live=True)
+        whoosh(at,.046,p,.053,2449,757,.09,live=True)
+    knock(8.08,.267,-.166,.349,189,73,live=True)
+    for side in (-1,1):
+        whoosh(8.08,.35,(-.103,side*.741),.123,142,637,.368,live=True)
+    # A tiny rubbery smile and one glint as red turns to counter.
+    glide(9.017,.165,-.237,.112,[361,618,589,413],.483,.233,live=True)
+    glass(9.104,.176,-.163,.086,2147,live=True)
     rng.bit_generator.state = state
 
     # The meteor forms overhead. Cloud break, close pass, then growing tremors.
@@ -354,6 +372,17 @@ def synthesize():
     whoosh(11.741,2.211,(-.638,.548),.077,837,212,.723,live=True)
     particles(10.535,3.211,.039,.813,77,.048,'fire',live=True)
     particles(10.863,2.843,-.052,.706,29,.057,'rock',live=True)
+    # Pressurized gas rolls along the meteor's leading edge. Cavities in
+    # the melt open with a low wet burble before turning to dry crackles.
+    t = clock(3.233)
+    heat = ramp(t/.688)*ramp((t[-1]-t)/.39)
+    drag = .071*grain(t,76,.32)+.034*grain(t,169,.36)
+    add(10.702,heat*drag,(-.158,.112),live=True)
+    for at in rnd(10.94,13.649,26):
+        p = rnd(-.64,.61)
+        f = rnd(102,239)
+        knock(at,rnd(.095,.189),p,rnd(.054,.132),f,f*1.87,live=True)
+        whoosh(at+.017,.075,p,.038,491,1576,.228,live=True)
     rng.bit_generator.state = state
 
     # The pupil contracts. Air pockets rise inside the water slime and gather
@@ -398,7 +427,9 @@ def synthesize():
     # followed by two small outward ripples, with no heavy splash.
     whoosh(17.32,.613,(-.48,.17),.019,344,927,.397,6.7)
     whoosh(17.781,.565,(.17,-.023),.014,1017,415,.514,8.4)
-    knock(18.346,.329,.003,.104,259,477)
+    # Let the approach fall nearly silent, leaving the leaf contact itself.
+    pause(18.031,18.244,18.386,18.674,.207)
+    knock(18.346,.329,.003,.089,259,477)
     knock(18.35,.158,-.021,.051,668,973)
     for side in (-1,1):
         whoosh(18.346,.561,(0,side*.46),.016,966,356,.066)
@@ -504,6 +535,13 @@ def synthesize():
         whoosh(start+.082,.431,(side*.28,side*.91),.084,1491,694,.308,live=True)
         particles(start+.071,.384,side*.517,.35,20,.089,'rock',live=True)
     whoosh(start+.117,.504,(.131,-.143),.132,104,66,.457,live=True)
+    # The rock shell gives way. A tumbling fragment crosses the lens as
+    # the debris opens onto red's face. Keep the continuous cut untouched.
+    knock(start+.026,.378,-.071,.317,236,61,live=True)
+    whoosh(start+.004,.272,(.097,.426),.116,594,142,.124,live=True)
+    whoosh(19.966,.279,(-.948,.962),.143,1156,171,.584,live=True)
+    glide(20.052,.15,(-.865,.831),.084,[527,491,247,168],.506,.337,live=True)
+    whoosh(20.094,.096,(-.491,.566),.071,2533,976,.386,live=True)
     rng.bit_generator.state = state
     # Keep the later vortex and the ending independent of this close-up.
     rng.bit_generator.advance(48881)
@@ -567,6 +605,30 @@ def synthesize():
     for at in rnd(23.264,24.247,41):
         p = np.clip(np.interp(at,times,positions)+rnd(-.174,.174),-.85,.85)
         whoosh(at,rnd(.011,.042),p,rnd(.019,.054),rnd(1840,3490),976,.166,live=True)
+    # The fire dragon surfaces inside the left vortex. Its rough lower
+    # voice rises through the wind and tails off before the caster cuts.
+    t = clock(.396)
+    pitch = np.interp(t,[0,.064,.18,.325,.396],[124,182,152,91,79])
+    p = phase(pitch*(1+.054*grain(t,71,.39)))
+    snarl = np.sin(p)+.58*np.sin(2.068*p)+.28*np.sin(3.447*p)
+    snarl += .39*grain(t,593,.46)+.156*grain(t,1247,.38)
+    add(22.93,.249*np.tanh(snarl*1.45)*shape(t,.343),(-.596,-.117),live=True)
+    # The close-ups have different timbres: a fierce throaty push and
+    # the airy, higher answer of the water slime.
+    glide(23.33,.195,-.42,.223,[303,461,418,239],.359,.613,live=True)
+    whoosh(23.35,.146,-.34,.069,587,314,.219,live=True)
+    glide(23.70,.17,.428,.173,[632,843,718,532],.362,.146,live=True)
+    particles(23.725,.153,.374,.194,11,.074,'water',live=True)
+    for at in rnd(22.864,24.085,19):
+        p = rnd(-.688,.726)
+        whoosh(at,.123,p,.044,890,1652,.22,live=True)
+        glass(at+.016,.093,p,.045,rnd(1212,2287),live=True)
+    # A tearing hiss and fine electrical arcs follow the rim as it breaks.
+    whoosh(24.18,.122,(-.553,.607),.121,1728,671,.115,live=True)
+    for at in rnd(24.18,24.243,11):
+        p = rnd(-.667,.713)
+        glide(at,.027,p,.047,[2361,807,2032,539],.14,.234,live=True)
+        glass(at,.115,p,.063,rnd(1326,2644),live=True)
     rng.bit_generator.state = state
     pause(24.178,24.317,24.365,24.395,.128)
     knock(24.39,.831,0,.924,178,47)
@@ -586,16 +648,28 @@ def synthesize():
     glass(26.777,.501,.062,.142,2091)
     particles(26.785,.426,.033,.419,13,.069,'light')
     quip(26.91,.399,.012,.193,2.02,[411,643,579,439])
-    whoosh(27.417,.384,(-.381,-.114),.048,437,1144,.567)
-    quip(27.7,.302,-.284,.251,1.,[323,568,538,411])
-    quip(28.025,.206,-.218,.194,1.,[332,479,359,253])
-    knock(28.329,.147,.113,.141,519,827)
-    quip(28.62,.284,.296,.182,1.42,[483,713,529,412])
-    quip(28.916,.188,.264,.148,1.42,[402,531,414,333])
-    landing(29.298,.013,.397,1.56)
-    quip(29.3,.332,-.191,.156,1.,[383,461,419,291])
-    quip(29.369,.309,.171,.108,1.42,[418,551,517,361])
-    glass(29.482,.439,0,.061,2153)
+    # Two turning glances travel across the frame. The baby's first hop
+    # lands on soft gel, then the little crown rocks on its hinge.
+    whoosh(27.26,.198,(-.412,-.19),.052,371,863,.58)
+    knock(27.358,.077,-.268,.102,672,332)
+    whoosh(27.454,.186,(.398,.171),.047,493,1137,.463)
+    knock(27.559,.08,.256,.094,841,441)
+    quip(27.712,.173,.011,.138,1.92,[427,493,617,582])
+    glide(27.886,.349,(.017,-.313),.143,[382,646,846,665,391],.34,.243)
+    whoosh(27.895,.337,(.025,-.364),.059,1027,361,.514)
+    landing(28.24,-.326,.464,1.687)
+    glass(28.299,.261,-.292,.109,1748)
+    quip(28.379,.179,-.283,.139,1.,[457,664,478,413])
+    glide(28.594,.246,(-.314,.02),.113,[458,783,712,371],.389,.194)
+    whoosh(28.609,.237,(-.268,.011),.053,942,418,.463)
+    landing(28.85,.017,.426,1.733)
+    # Red laughs first, blue answers more softly as the camera pulls away.
+    quip(28.942,.179,-.245,.19,1.,[328,496,441,279])
+    quip(29.102,.151,-.222,.18,1.,[389,538,408,322])
+    quip(29.246,.228,-.173,.135,1.,[344,476,351,252])
+    quip(29.315,.322,.218,.142,1.37,[393,537,506,437,318])
+    whoosh(29.05,.914,(.371,-.264),.024,351,173,.419)
+    glass(29.492,.432,.013,.044,2054)
 
     out[:SR//5] *= ramp(clock(.2)/.2)[:,None]
     out[-SR//3:] *= ramp(clock(1/3)[::-1]*3)[:,None]

@@ -53,14 +53,21 @@
     "sec": 4.88,
     "nearest_frame": 293,
     "offset_samples": 0,
-    "correlation": 0.999984
+    "correlation": 0.99997
+  },
+  {
+    "event": "caldera",
+    "sec": 5.03,
+    "nearest_frame": 302,
+    "offset_samples": 0,
+    "correlation": 0.999991
   },
   {
     "event": "smoke_to_circles",
     "sec": 5.596,
     "nearest_frame": 336,
     "offset_samples": 0,
-    "correlation": 0.999966
+    "correlation": 0.999967
   },
   {
     "event": "water_column",
@@ -74,42 +81,49 @@
     "sec": 6.699,
     "nearest_frame": 402,
     "offset_samples": 0,
-    "correlation": 0.999803
+    "correlation": 0.999808
   },
   {
     "event": "brake_slip",
     "sec": 7.54,
     "nearest_frame": 452,
     "offset_samples": 0,
-    "correlation": 0.999962
+    "correlation": 0.999959
+  },
+  {
+    "event": "sigil_shatter",
+    "sec": 7.85,
+    "nearest_frame": 471,
+    "offset_samples": 0,
+    "correlation": 0.999853
   },
   {
     "event": "drift",
     "sec": 7.93,
     "nearest_frame": 476,
     "offset_samples": 0,
-    "correlation": 0.999932
+    "correlation": 0.999831
   },
   {
     "event": "brake_hold",
     "sec": 8.07,
     "nearest_frame": 484,
     "offset_samples": 0,
-    "correlation": 0.999866
+    "correlation": 0.999924
   },
   {
     "event": "counter",
     "sec": 8.55,
     "nearest_frame": 513,
     "offset_samples": 0,
-    "correlation": 0.99987
+    "correlation": 0.999871
   },
   {
     "event": "reentry",
     "sec": 10.52,
     "nearest_frame": 631,
     "offset_samples": 0,
-    "correlation": 0.999711
+    "correlation": 0.999564
   },
   {
     "event": "clouds",
@@ -123,42 +137,42 @@
     "sec": 12.317,
     "nearest_frame": 739,
     "offset_samples": 0,
-    "correlation": 0.999583
+    "correlation": 0.999703
   },
   {
     "event": "shock",
     "sec": 13.96,
     "nearest_frame": 838,
     "offset_samples": 0,
-    "correlation": 0.999974
+    "correlation": 0.999976
   },
   {
     "event": "leaf_touch",
     "sec": 16.746,
     "nearest_frame": 1005,
     "offset_samples": 0,
-    "correlation": 0.999977
+    "correlation": 0.999973
   },
   {
     "event": "eye_flash",
     "sec": 17.38,
     "nearest_frame": 1043,
     "offset_samples": 0,
-    "correlation": 0.99991
+    "correlation": 0.999907
   },
   {
     "event": "waterblade",
     "sec": 17.93,
     "nearest_frame": 1076,
     "offset_samples": 0,
-    "correlation": 0.99987
+    "correlation": 0.999851
   },
   {
     "event": "blade_flight",
     "sec": 18.5,
     "nearest_frame": 1110,
     "offset_samples": 0,
-    "correlation": 0.999906
+    "correlation": 0.999914
   },
   {
     "event": "blade_entry",
@@ -179,14 +193,21 @@
     "sec": 19.533333333333335,
     "nearest_frame": 1172,
     "offset_samples": 0,
-    "correlation": 0.999843
+    "correlation": 0.999854
+  },
+  {
+    "event": "shard_pass",
+    "sec": 20.13,
+    "nearest_frame": 1208,
+    "offset_samples": 0,
+    "correlation": 0.999936
   },
   {
     "event": "debris_to_face",
     "sec": 20.216666666666665,
     "nearest_frame": 1213,
     "offset_samples": 0,
-    "correlation": 0.999962
+    "correlation": 0.99996
   },
   {
     "event": "graze",
@@ -200,7 +221,7 @@
     "sec": 21.32,
     "nearest_frame": 1279,
     "offset_samples": 0,
-    "correlation": 0.999972
+    "correlation": 0.999959
   },
   {
     "event": "battle_laugh",
@@ -217,32 +238,46 @@
     "correlation": 0.999979
   },
   {
+    "event": "dragon_rise",
+    "sec": 22.93,
+    "nearest_frame": 1376,
+    "offset_samples": 0,
+    "correlation": 0.999759
+  },
+  {
     "event": "clash",
     "sec": 23.26,
     "nearest_frame": 1396,
     "offset_samples": 0,
-    "correlation": 0.999945
+    "correlation": 0.999948
   },
   {
     "event": "fire_push",
     "sec": 23.54,
     "nearest_frame": 1412,
     "offset_samples": 0,
-    "correlation": 0.999913
+    "correlation": 0.999912
   },
   {
     "event": "water_push",
     "sec": 23.86,
     "nearest_frame": 1432,
     "offset_samples": 0,
-    "correlation": 0.999935
+    "correlation": 0.999931
   },
   {
     "event": "compression",
     "sec": 24.16,
     "nearest_frame": 1450,
     "offset_samples": 0,
-    "correlation": 0.999889
+    "correlation": 0.999831
+  },
+  {
+    "event": "sigil_collapse",
+    "sec": 24.18,
+    "nearest_frame": 1451,
+    "offset_samples": 0,
+    "correlation": 0.999817
   },
   {
     "event": "burst",
@@ -259,10 +294,24 @@
     "correlation": 0.999882
   },
   {
+    "event": "crown",
+    "sec": 28.24,
+    "nearest_frame": 1694,
+    "offset_samples": 0,
+    "correlation": 0.999987
+  },
+  {
+    "event": "grass",
+    "sec": 28.85,
+    "nearest_frame": 1731,
+    "offset_samples": 0,
+    "correlation": 0.999927
+  },
+  {
     "event": "laugh",
     "sec": 29.3,
     "nearest_frame": 1758,
     "offset_samples": 0,
-    "correlation": 0.99994
+    "correlation": 0.999992
   }
 ]

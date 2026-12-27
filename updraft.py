@@ -201,6 +201,24 @@ def _isles(g,d,t,s):
         o=V(x,h,z)
         g.geom('stone',o-V(0,1.17,0)*scale,V(1.53,1.29,1.22)*scale,'5c506f',6,d.Y(.43+k))
         g.geom('stone',o-V(0,.24,0)*scale,V(1.67,.326,1.353)*scale,'456667',6,d.Y(.41+k))
+        # A moving pressure front traverses the turf from right to left.
+        # The heavier grit falls back as lighter pollen billows into the wake.
+        for j in range(91):
+            a=j*2.4
+            age=s-passing+.112*cos(a)+.084*(j*.427%1)
+            if not 0.<age<.789:
+                continue
+            v=V(-4.741-4.8*(.37*j%1),3.9+4.65*(.613*j%1),2.5*sin(a))
+            p=o+V(1.43*cos(a),.136,1.041*sin(a))*scale
+            puff=p+v*((1.-exp(-2.68*age))/2.68)-V(0,3.15*age**2,0)
+            gain=d.window(age,0.,.064,.181,.789)
+            g.spark(puff,.084+.495*age,'ffe9a4',.41*gain)
+            if j%3==0:
+                stone=p+v*(.396*age)-V(0,6.84*age**2,0)
+                if stone[1]>h:
+                    g.geom('stone',stone,V(.063,.042,.037)*gain,'ba865c',6,d.Z(a+age*16))
+            else:
+                g.spark(puff,.061,'fff5cc',gain*.86,3,-.49+.328*sin(a),2.64)
         for j in range(19):
             angle=2.4*j
             r=.56+.44*sin(2.76*j)**2
@@ -217,8 +235,16 @@ def _isles(g,d,t,s):
                 age=max(0.,s-passing+.131-.134*(1.+cos(a))+.048*sin(j))
                 q=p+V(.197*cos(a),.149,.186*sin(a))*scale
                 if n:
-                    q+=V(-3.16-1.741*sin(a),2.987+2.6*cos(angle*3+n),1.47*sin(a))*age
+                    lift=6.43+2.98*cos(angle*3+n)
+                    carry=(1.-exp(-.871*age))/.871
+                    # Leaves initially lift, then shear into a trailing spiral.
+                    q+=V(-7.64-3.549*sin(a),lift,1.91*sin(a)-.512)*carry
+                    q+=V(0,.376*sin(12*age+a),.497*cos(12*age+a))*d.smooth(0,.447,age)
                     q-=V(0,4.85*age**2,0)
+                    # Curl into the far side of the wake as they reach eye
+                    # level. Keep this depth even as they fall past her face.
+                    q[2]-=d.smooth(.215,.662,age)*2.873
+                    q[1]-=d.smooth(.484,.957,age)*.41
                 if q[1]>.05:
                     g.geom('leaf',q,V(.078,.176,.079)*scale,
                            ('71bc83','ffe495','fcb2ae')[j%3],5,d.Z(a+age*9)@d.Y(angle+age*11))
@@ -276,68 +302,148 @@ def _effort(d,u):
             d.window(u,8.037,8.104,8.321,8.517))
 
 
-def _brake(g,d,u,pos,first,second):
-    """A forward-facing brake sigil channels thrust away from the face."""
+def _fracture(g,d,u,origin,rim):
+    """The old seal unzips along eight sectors. Its chips inherit its momentum."""
     V=d.V
-    thrust=first+second
-    charge=d.window(u,7.424,7.54,7.785,7.949)
-    surge=d.window(u,7.946,8.081,8.356,8.539)
-    if charge+surge<.001 and not 8.28<u<8.639:
+    age=u-7.84
+    if not -.053<age<.214:
         return
-    # The small initial sigil buckles, then locks inside a counter-rotating ring.
+    pop=d.window(age,-.041,.008,.023,.094)
+    g.flash=max(g.flash,.104*pop)
+    g.spark(origin,.678,'ffe999',.798*pop,1,.617)
+    radius=.827
+    for j in range(8):
+        a=j*pi/4+.766*4.71*7.84
+        direction=rim@d.Z(a)
+        if age<.006:
+            # A branching fissure cutting across the intact concentric rings.
+            f=d.smooth(-.053,-.009,age)
+            prev=origin+direction@V(.074,0,.05)
+            for i in range(1,6):
+                p=origin+direction@V((.076+.16*i)*f,(-1.)**i*.092,.052)
+                d.line(g,prev,p,.023*f,'fff7ac')
+                prev=p
+        if age<=0:
+            continue
+        # Break the outer ring into arched, tumbling sections bearing a rune.
+        # The inner band flies out a little slower and spins in opposition.
+        drift=V(-3.458+1.13*cos(2*a),-.613-6.12*age,-1.117)*age
+        radial=direction@V(1,0,0)
+        for k in range(2):
+            elapsed=max(0.,age-.014*k)
+            fade=d.smooth(.214-.019*k,.119,age)
+            if fade<=.014:
+                continue
+            travel=(6.403+2.93*sin(3*a)-2.23*k)*elapsed
+            centre=origin+drift+radial*(radius*(.894-.401*k)+travel)
+            rate=elapsed*(10.817+4.221*sin(a))*(-1 if k else 1)
+            spin=direction@d.Y(rate*.68)@d.Z(rate)
+            scale=radius*fade
+            r=.894-.401*k
+            # Thin amber edges on a substantial vermilion core.
+            for offset,col in ((.084,'f63416'),(-.068,'ffac19')):
+                pts=[centre+spin@V((r+offset)*cos(v)-r,
+                                    (r+offset)*sin(v),0.)*scale
+                     for v in (-.357,-.128,.126,.356)]
+                for p,q in zip(pts,pts[1:]):
+                    d.line(g,p,q,.028*fade,col)
+            g.geom('shard',centre,V(.064,.152,.059)*scale,'ff7719',7,spin)
+            g.spark(centre,.163,'ffac31',.71*fade,1,rate)
+        for i in range(6):
+            q=origin+drift+direction@V(.38+(5.1+1.56*i)*age,.47*sin(i+j),.03)
+            brightness=d.window(age,0.,.018,.063,.163)
+            g.spark(q,.076,'ffe683',brightness,3,atan2(radial[1],radial[0]),3.18)
+
+
+def _jet(g,d,u,origin,slope,first,second):
+    """Advect eddies away from the nozzle along a tapering, turbulent plume."""
+    V=d.V
+    strength=first+second
+    length=(2.57*first+3.29*second)*(1.+.079*sin(46*u))
+    radius=(.459*first+.649*second)*(1.+.061*sin(71*u))
+    axis=V(-1.,-slope,-.047)
+    side=V(-slope,1,0)
+    front=V(0,0,1)
+    # Short overlapping flame lobes follow the travelling wave. The outer
+    # filaments spin out of phase with the cream core and shed hot embers.
+    for j in range(11):
+        a=2.4*j
+        core=j>=9
+        reach=(.976 if j==9 else .836) if core else .617+.243*sin(24*u+a)
+        colour=('fc370b','f7580d','f4220b')[j%3] if not core else ('ff8a17' if j==9 else 'fff39c')
+        steps=14 if core else 8
+        prev=origin
+        for k in range(1,steps+1):
+            q=k/steps
+            x=q*reach
+            phase=14.1*x-33.2*u
+            curl=.165*sin(phase)+.094*sin(2.3*phase+18*u)
+            swell=(1.-q**1.6)*(.896+.146*cos(phase+a))
+            if core:
+                offset=side*(curl*(.48+q))+front*(.396+.312*(j-9))
+                width=(.657 if j==9 else .306)*(.13+swell)
+            else:
+                theta=a+2.883*x+.247*sin(phase+a)+u*4.246
+                dist=.376+.651*q+.266*sin(phase-a)+.191*cos(2*phase+a)
+                offset=(side*cos(theta)+.573*front*sin(theta))*dist+side*curl
+                width=(.374+.133*sin(phase+a))*(.103+swell)
+            p=origin+axis*(length*x)+offset*radius
+            w=radius*width
+            delta=p-prev
+            size=V(w,np.linalg.norm(delta)*.714+.478*w,w)
+            g.geom('drop',prev+.474*delta,size,colour,7 if j%3==1 or j==9 else 73,d.fit(delta))
+            if k%3==0:
+                g.spark(p,2.166*w,colour,.293*strength)
+            prev=p
+    for j in range(86):
+        q=(u*(2.43+.43*(j%4))+.3719*j)%1
+        a=j*2.398
+        bend=.916*q+.537
+        p=origin+axis*(4.54*q)+V(0,bend*sin(a),bend*cos(a))*radius*1.93
+        g.spark(p,.037+.061*(1-q),d.GOLD if j%3 else 'ff7141',
+                strength*(1.-q),3,slope-.34*sin(a),4.69)
+        if j%2==0 and q<.99:
+            w=radius*(.072+.049*sin(j))*(1-q)
+            g.geom('drop',p,V(w,w*4.72,w),'ffaf2e',73,d.fit(axis+V(0,.46*sin(a),0)))
+    g.spark(origin,.802*strength,'ffaf44',1.51*strength)
+    g.spark(origin,.43*strength,'fff6c1',1.1*strength,1,slope)
+
+
+def _brake(g,d,u,pos,first,second):
+    """First the single disc fails, then two separated contra-rotating discs lock."""
+    V=d.V
+    charge=d.smooth(7.424,7.54,u) if u<7.84 else 0.
+    surge=d.window(u,7.983,8.081,8.356,8.539)
+    if u<=7.424 or u>=8.639:
+        return
     slope=.314+.047*sin(19*u)+.042*second
-    origin=pos+V(-1.304-.17*surge,-.217,.031)
-    rim=d.Z(slope)@d.Y(1.205)
-    size=.739*charge+1.087*surge
-    d.seal(g,4.71*u,origin,size,True,rim,8)
+    rim=d.Z(slope)@d.Y(1.234+.093*surge)
+    origin=pos+V(-1.381-.439*surge,-.201,.031)
+    if charge>.001:
+        d.seal(g,4.71*u,origin,.827*charge,True,rim,8)
+    if 7.787<u<8.054:
+        # Freeze the disc's final transform. Its remains no longer track her.
+        centre=_flight(d.track_time(7.84))+V(-1.381,-.201,.031)
+        _fracture(g,d,u,centre,d.Z(.314+.047*sin(19*7.84))@d.Y(1.234))
     if surge>.025:
-        collar=origin+V(.258,.041,0)
-        d.ring(g,collar,.756*surge,d.GOLD,rim)
+        collar=origin+V(.592,.152,0)*surge
+        d.seal(g,4.71*u,origin,1.268*surge,True,rim,12)
+        d.seal(g,-5.76*u,collar,.901*surge,True,rim,8)
         for j in range(8):
             a=j*pi/4-4.42*u
             q=rim@V(cos(a),sin(a),0)*surge
-            d.line(g,collar+.756*q,origin+.699*q,.018*surge,'ffd157')
-            g.spark(collar+.756*q,.133*surge,'ffd792',.87*surge,1,a)
+            d.line(g,collar+.887*q,origin+.883*q,.016*surge,'ffbe39')
+            g.spark(collar+.887*q,.154*surge,'ffd792',.87*surge,1,a)
+    first*=d.smooth(7.876,7.822,u)
+    thrust=first+second
     if thrust>.003:
-        # Feed only from the leading edge. A hot core and petals of cooler
-        # flame expand downstream, always on the left of the moving character.
         for side in (-1,1):
             root=pos+V(-.692,.038+.222*side,-.093)
             tip=origin+V(.031,.173*side,0)
             curve=[d.blend(root,tip,q)+V(0,.17*side*sin(pi*q),0)
                    for q in (0.,.25,.5,.75,1.)]
             d.streak(g,u,curve,.074*thrust,'ff7e18','fff29e')
-        length=(2.816*first+3.677*second)*(1.+.084*sin(46*u))
-        radius=(.498*first+.702*second)*(1.+.064*sin(71*u))
-        axis=V(-1.,-slope,-.048)
-        for j in range(14):
-            a=2.4*j+u*4.88
-            wave=sin(26*u+j)
-            spread=V(-slope*cos(a),cos(a),.345*sin(a))*radius
-            stem=origin+spread*.347
-            tongue=axis*(length*(.526+.281*wave))+(1.12+.312*wave)*spread
-            width=radius*(.33+.058*(j%3))
-            size=V(width,np.linalg.norm(tongue)*.548,width)
-            hue=('ed2d1b','ff6218','ff9615')[j%3]
-            g.geom('drop',stem+tongue*.493,size,hue,7,d.fit(tongue))
-        for j,(depth,width,reach,c) in enumerate(((.29,.916,.98,'ff5214'),
-              (.667,.633,.89,'ffae13'),(.906,.434,.694,'fff1a9'))):
-            plume=axis*(length*reach)+V(0,.087*thrust*sin(28*u+j),0)
-            w=radius*width
-            g.geom('drop',origin+.472*plume+V(0,0,depth*radius),
-                   V(w,np.linalg.norm(plume)*.537,w),c,7,d.fit(plume))
-        g.spark(origin,.802*thrust,'ffaf44',1.51*thrust)
-        g.spark(origin,.43*thrust,'fff6c1',1.1*thrust,1,slope)
-        for j in range(69):
-            q=(u*(2.43+.43*(j%4))+.3719*j)%1
-            a=j*2.398
-            bend=.916*q+.521
-            p=origin+axis*(4.54*q)+V(0,bend*sin(a),bend*cos(a))*radius*1.62
-            g.spark(p,.037+.061*(1-q),d.GOLD if j%3 else 'ff7141',
-                    thrust*(1.-q),3,slope-.34*sin(a),4.69)
-            if j%2==0:
-                w=radius*(.055+.026*sin(j))*(1-q)
-                g.geom('drop',p,V(w,w*4.72,w),'ff9e21',7,d.fit(axis+V(0,.25*sin(a),0)))
+        _jet(g,d,u,origin,slope,first,second)
     # Armature stays with the caster. Pressure rings and hot fragments
     # propagate in world space, marking the instant of reversal.
     for event in (7.54,8.07,8.28):
@@ -381,6 +487,36 @@ def _grit(d,body,t,u):
             drop.add((0,-.022*scale,.048*scale),.014*scale,'fffce7',7)
 
 
+def _drag(g,d,start,p,u):
+    """Deform only this caster's just-emitted rig, with a lag on the wing tips."""
+    # The low cheeks trail in the air, then flick forward on recoil. This
+    # upper-triangular shear leaves the jelly's volume and world pivot intact.
+    gust=(d.window(u,6.364,6.821,7.812,8.332)
+          -.599*d.window(u,8.254,8.43,8.517,8.717))
+    recoil=(d.window(u,7.834,7.901,7.955,8.109)
+            -.77*d.window(u,8.064,8.161,8.246,8.431))
+    if abs(gust)+abs(recoil)<.001:
+        return
+    shear=d.I.copy()
+    shear[0,1]=-.144*gust-.055*recoil
+    shear[0,2]=.068*gust+.049*recoil
+    for shape,parts in g.parts.items():
+        for i in range(start.get(shape,0),len(parts)):
+            item=parts[i]
+            axes=d.V(*item[:9]).reshape(3,3).T
+            offset=d.V(*item[9:12])-p
+            if shape=='bud' and item[15]==7:
+                # Flex the three pinions from their individual roots. The
+                # outer feather catches the eddy later than the inner one.
+                index=(.268-np.linalg.norm(axes[:,1]))/.031
+                flutter=gust*(.61+.137*sin(43*u-.87*index))+.416*recoil
+                delta=d.V((.497+.217*index)*flutter,.16*flutter,0)
+                offset+=delta*.186
+                axes[:,1]+=delta*np.linalg.norm(axes[:,1])
+            matrix=(shear@axes).T
+            parts[i]=(*matrix.flat,*(p+shear@offset),*item[12:])
+
+
 def _camera(d,s,p):
     V=d.V
     if s<6.242:
@@ -407,11 +543,12 @@ def _camera(d,s,p):
     drift=d.smooth(7.559,8.268,u)
     bounce=d.window(u,8.241,8.456,8.567,8.718)
     jolt=(d.window(u,7.535,7.569,7.608,7.733)+
+          .658*d.window(u,7.817,7.846,7.859,7.93)+
           d.window(u,8.064,8.094,8.134,8.285))
     shake=V(.032*cos(79*u),.049*sin(92*u),0)*jolt
     # Let her slide left through the frame even as the camera follows.
-    at=d.blend(at,p+V(-1.252+.625*drift-.419*bounce,.043,0)+shake,close)
-    distance=d.blend(distance,V(1.614-.773*drift,.29-.58*drift,5.522-.88*drift+.42*second),close)
+    at=d.blend(at,p+V(-1.252+.625*drift-.419*bounce-.298*second,.043,0)+shake,close)
+    distance=d.blend(distance,V(1.614-.773*drift,.29-.58*drift,5.522-.88*drift+.702*second),close)
     at=d.blend(at,p+V(.22,-.136,0),settle)
     distance=d.blend(distance,V(2.312,-.7,5.92),settle)
     lens=d.blend(40.46+3.858*lift,39.5-3.5*close,catch)
@@ -436,22 +573,24 @@ def skirmish(g,t):
     u=d.output_time(s)
     first,second=_effort(d,u)
     brace=d.smooth(7.236,7.486,u)
-    gasp=d.window(u,7.789,7.916,7.977,8.052)
-    grit=d.window(u,7.973,8.049,8.304,8.419)
+    gasp=d.window(u,7.816,7.863,7.99,8.047)
+    grit=d.window(u,7.993,8.049,8.304,8.419)
     recover=d.smooth(8.343,8.693,u)
     strain=first+second
     roll+=.025*strain*sin(107*u)
     stretch+=.029*strain*sin(84*u)
-    eyes=max(.99*impact,d.blink(s,7.315),.675*first,grit)
+    eyes=max(.99*impact,d.blink(s,7.315),.675*first*(1.-gasp),grit)-.108*gasp
     mood=(eyes,d.blend(.78+.209*brace-.983*gasp,.21,recover),
           d.blend(.598+.238*impact-.41*brace+.389*first+.932*gasp-.144*grit,.117,recover),
           .94-.89*brace)
     gaze=(d.blend(.129-.371*brace,.198,recover),
           .093-.204*d.window(s,5.914,6.168,6.615,7.227)-.275*gasp,
-          d.blend(1.-.451*impact-.37*brace-.22*gasp,.74,recover),0.)
+          d.blend(1.-.451*impact-.37*brace-.413*gasp,.74,recover),0.)
+    start={shape:len(parts) for shape,parts in g.parts.items()}
     actor=d.jelly(g,t,0,p,yaw,tilt,roll,stretch,1.,mood,gaze,
                   .43+.58*strain-.254*gasp,impact+.72*strain)
     _grit(d,actor,t,u)
+    _drag(g,d,start,p,u)
     if t<8.2:
         duck=d.window(t,5.784,6.066,6.28,6.626)
         crack=d.window(t,6.903,7.04,7.106,7.32)
