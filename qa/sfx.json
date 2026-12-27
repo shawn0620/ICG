@@ -1,0 +1,726 @@
+{
+  "stem": "effects only",
+  "sample_rate": 48000,
+  "channels": 2,
+  "bits": 16,
+  "frames": 1920000,
+  "duration_s": 40.0,
+  "seed": 831620,
+  "clipped_samples": 0,
+  "peak_4x_dbfs": -6.0,
+  "gain_db": -3.051,
+  "levels": {
+    "rms_dbfs": -22.5,
+    "peak_lr_dbfs": [
+      -6.0,
+      -6.048
+    ]
+  },
+  "cue_count": 88,
+  "cues": [
+    {
+      "event": "violet_pressure",
+      "source30": 1080,
+      "frame60": 0,
+      "sample": 0,
+      "sec": 0.0,
+      "rms_100ms_dbfs": -36.064
+    },
+    {
+      "event": "discharge",
+      "source30": 1092,
+      "frame60": 24,
+      "sample": 19200,
+      "sec": 0.4,
+      "rms_100ms_dbfs": -14.741
+    },
+    {
+      "event": "impact",
+      "source30": 1119,
+      "frame60": 78,
+      "sample": 62400,
+      "sec": 1.3,
+      "rms_100ms_dbfs": -18.624
+    },
+    {
+      "event": "discharge",
+      "source30": 1142,
+      "frame60": 124,
+      "sample": 99200,
+      "sec": 2.066666666666667,
+      "rms_100ms_dbfs": -18.876
+    },
+    {
+      "event": "impact",
+      "source30": 1155.5,
+      "frame60": 151,
+      "sample": 120800,
+      "sec": 2.5166666666666666,
+      "rms_100ms_dbfs": -18.755
+    },
+    {
+      "event": "air_pass",
+      "source30": 1166,
+      "frame60": 172,
+      "sample": 137600,
+      "sec": 2.8666666666666667,
+      "rms_100ms_dbfs": -30.209
+    },
+    {
+      "event": "recoil",
+      "source30": 1184,
+      "frame60": 208,
+      "sample": 166400,
+      "sec": 3.466666666666667,
+      "rms_100ms_dbfs": -24.369
+    },
+    {
+      "event": "collapse",
+      "source30": 1198,
+      "frame60": 236,
+      "sample": 188800,
+      "sec": 3.933333333333333,
+      "rms_100ms_dbfs": -17.98
+    },
+    {
+      "event": "air_pass",
+      "source30": 1202,
+      "frame60": 244,
+      "sample": 195200,
+      "sec": 4.066666666666666,
+      "rms_100ms_dbfs": -21.233
+    },
+    {
+      "event": "collapse",
+      "source30": 1222,
+      "frame60": 284,
+      "sample": 227200,
+      "sec": 4.733333333333333,
+      "rms_100ms_dbfs": -12.845
+    },
+    {
+      "event": "air_pass",
+      "source30": 1264,
+      "frame60": 340,
+      "sample": 272000,
+      "sec": 5.666666666666667,
+      "rms_100ms_dbfs": -32.572
+    },
+    {
+      "event": "charged_hit",
+      "source30": 1298,
+      "frame60": 408,
+      "sample": 326400,
+      "sec": 6.8,
+      "rms_100ms_dbfs": -15.794
+    },
+    {
+      "event": "air_pass",
+      "source30": 1306,
+      "frame60": 424,
+      "sample": 339200,
+      "sec": 7.066666666666666,
+      "rms_100ms_dbfs": -30.254
+    },
+    {
+      "event": "impact",
+      "source30": 1336,
+      "frame60": 484,
+      "sample": 387200,
+      "sec": 8.066666666666666,
+      "rms_100ms_dbfs": -19.79
+    },
+    {
+      "event": "blade",
+      "source30": 1359,
+      "frame60": 530,
+      "sample": 424000,
+      "sec": 8.833333333333334,
+      "rms_100ms_dbfs": -21.932
+    },
+    {
+      "event": "collapse",
+      "source30": 1365,
+      "frame60": 542,
+      "sample": 433600,
+      "sec": 9.033333333333333,
+      "rms_100ms_dbfs": -13.49
+    },
+    {
+      "event": "domain_pressure",
+      "source30": 1512,
+      "frame60": 600,
+      "sample": 480000,
+      "sec": 10.0,
+      "rms_100ms_dbfs": -45.34
+    },
+    {
+      "event": "jaw",
+      "source30": 1548,
+      "frame60": 672,
+      "sample": 537600,
+      "sec": 11.2,
+      "rms_100ms_dbfs": -34.085
+    },
+    {
+      "event": "shrine_rising",
+      "source30": 1571,
+      "frame60": 718,
+      "sample": 574400,
+      "sec": 11.966666666666667,
+      "rms_100ms_dbfs": -40.844
+    },
+    {
+      "event": "collapse",
+      "source30": 1582,
+      "frame60": 740,
+      "sample": 592000,
+      "sec": 12.333333333333334,
+      "rms_100ms_dbfs": -14.55
+    },
+    {
+      "event": "blade",
+      "source30": 1704,
+      "frame60": 786,
+      "sample": 628800,
+      "sec": 13.1,
+      "rms_100ms_dbfs": -23.78
+    },
+    {
+      "event": "blade",
+      "source30": 1711,
+      "frame60": 800,
+      "sample": 640000,
+      "sec": 13.333333333333334,
+      "rms_100ms_dbfs": -23.602
+    },
+    {
+      "event": "blade",
+      "source30": 1716,
+      "frame60": 810,
+      "sample": 648000,
+      "sec": 13.5,
+      "rms_100ms_dbfs": -25.373
+    },
+    {
+      "event": "blade",
+      "source30": 1722,
+      "frame60": 822,
+      "sample": 657600,
+      "sec": 13.7,
+      "rms_100ms_dbfs": -21.751
+    },
+    {
+      "event": "blade",
+      "source30": 1726,
+      "frame60": 830,
+      "sample": 664000,
+      "sec": 13.833333333333334,
+      "rms_100ms_dbfs": -23.814
+    },
+    {
+      "event": "blade",
+      "source30": 1734,
+      "frame60": 846,
+      "sample": 676800,
+      "sec": 14.1,
+      "rms_100ms_dbfs": -22.915
+    },
+    {
+      "event": "blade",
+      "source30": 1737,
+      "frame60": 852,
+      "sample": 681600,
+      "sec": 14.2,
+      "rms_100ms_dbfs": -22.57
+    },
+    {
+      "event": "blade",
+      "source30": 1743,
+      "frame60": 864,
+      "sample": 691200,
+      "sec": 14.4,
+      "rms_100ms_dbfs": -23.756
+    },
+    {
+      "event": "blade",
+      "source30": 1751,
+      "frame60": 880,
+      "sample": 704000,
+      "sec": 14.666666666666666,
+      "rms_100ms_dbfs": -22.679
+    },
+    {
+      "event": "blade",
+      "source30": 1754,
+      "frame60": 886,
+      "sample": 708800,
+      "sec": 14.766666666666667,
+      "rms_100ms_dbfs": -22.572
+    },
+    {
+      "event": "blade",
+      "source30": 1761,
+      "frame60": 900,
+      "sample": 720000,
+      "sec": 15.0,
+      "rms_100ms_dbfs": -23.756
+    },
+    {
+      "event": "blade",
+      "source30": 1765,
+      "frame60": 908,
+      "sample": 726400,
+      "sec": 15.133333333333333,
+      "rms_100ms_dbfs": -22.644
+    },
+    {
+      "event": "blade",
+      "source30": 1772,
+      "frame60": 922,
+      "sample": 737600,
+      "sec": 15.366666666666667,
+      "rms_100ms_dbfs": -22.267
+    },
+    {
+      "event": "air_pass",
+      "source30": 1820,
+      "frame60": 930,
+      "sample": 744000,
+      "sec": 15.5,
+      "rms_100ms_dbfs": -30.103
+    },
+    {
+      "event": "ice",
+      "source30": 1828,
+      "frame60": 946,
+      "sample": 756800,
+      "sec": 15.766666666666667,
+      "rms_100ms_dbfs": -29.726
+    },
+    {
+      "event": "cold_pull",
+      "source30": 1847,
+      "frame60": 984,
+      "sample": 787200,
+      "sec": 16.4,
+      "rms_100ms_dbfs": -33.323
+    },
+    {
+      "event": "charged_hit",
+      "source30": 1861,
+      "frame60": 1012,
+      "sample": 809600,
+      "sec": 16.866666666666667,
+      "rms_100ms_dbfs": -15.842
+    },
+    {
+      "event": "air_pass",
+      "source30": 1876,
+      "frame60": 1042,
+      "sample": 833600,
+      "sec": 17.366666666666667,
+      "rms_100ms_dbfs": -31.232
+    },
+    {
+      "event": "blue_eye",
+      "source30": 2075,
+      "frame60": 1080,
+      "sample": 864000,
+      "sec": 18.0,
+      "rms_100ms_dbfs": -28.662
+    },
+    {
+      "event": "impact",
+      "source30": 2086,
+      "frame60": 1102,
+      "sample": 881600,
+      "sec": 18.366666666666667,
+      "rms_100ms_dbfs": -18.955
+    },
+    {
+      "event": "impact",
+      "source30": 2092,
+      "frame60": 1114,
+      "sample": 891200,
+      "sec": 18.566666666666666,
+      "rms_100ms_dbfs": -19.46
+    },
+    {
+      "event": "impact",
+      "source30": 2098,
+      "frame60": 1126,
+      "sample": 900800,
+      "sec": 18.766666666666666,
+      "rms_100ms_dbfs": -19.333
+    },
+    {
+      "event": "discharge",
+      "source30": 2106,
+      "frame60": 1142,
+      "sample": 913600,
+      "sec": 19.033333333333335,
+      "rms_100ms_dbfs": -15.61
+    },
+    {
+      "event": "collapse",
+      "source30": 2128,
+      "frame60": 1186,
+      "sample": 948800,
+      "sec": 19.766666666666666,
+      "rms_100ms_dbfs": -13.193
+    },
+    {
+      "event": "red_pressure",
+      "source30": 2151,
+      "frame60": 1208,
+      "sample": 966400,
+      "sec": 20.133333333333333,
+      "rms_100ms_dbfs": -21.691
+    },
+    {
+      "event": "discharge",
+      "source30": 2168,
+      "frame60": 1242,
+      "sample": 993600,
+      "sec": 20.7,
+      "rms_100ms_dbfs": -15.88
+    },
+    {
+      "event": "ricochet",
+      "source30": 2184,
+      "frame60": 1274,
+      "sample": 1019200,
+      "sec": 21.233333333333334,
+      "rms_100ms_dbfs": -19.619
+    },
+    {
+      "event": "air_pass",
+      "source30": 2190,
+      "frame60": 1286,
+      "sample": 1028800,
+      "sec": 21.433333333333334,
+      "rms_100ms_dbfs": -30.546
+    },
+    {
+      "event": "impact",
+      "source30": 2212,
+      "frame60": 1330,
+      "sample": 1064000,
+      "sec": 22.166666666666668,
+      "rms_100ms_dbfs": -19.486
+    },
+    {
+      "event": "charged_hit",
+      "source30": 2224,
+      "frame60": 1354,
+      "sample": 1083200,
+      "sec": 22.566666666666666,
+      "rms_100ms_dbfs": -14.539
+    },
+    {
+      "event": "air_pass",
+      "source30": 2245,
+      "frame60": 1396,
+      "sample": 1116800,
+      "sec": 23.266666666666666,
+      "rms_100ms_dbfs": -29.207
+    },
+    {
+      "event": "wheel",
+      "source30": 2261,
+      "frame60": 1428,
+      "sample": 1142400,
+      "sec": 23.8,
+      "rms_100ms_dbfs": -28.256
+    },
+    {
+      "event": "air_pass",
+      "source30": 2277,
+      "frame60": 1460,
+      "sample": 1168000,
+      "sec": 24.333333333333332,
+      "rms_100ms_dbfs": -27.275
+    },
+    {
+      "event": "blade",
+      "source30": 2286,
+      "frame60": 1478,
+      "sample": 1182400,
+      "sec": 24.633333333333333,
+      "rms_100ms_dbfs": -20.188
+    },
+    {
+      "event": "impact",
+      "source30": 2289,
+      "frame60": 1484,
+      "sample": 1187200,
+      "sec": 24.733333333333334,
+      "rms_100ms_dbfs": -19.258
+    },
+    {
+      "event": "guardian",
+      "source30": 2299,
+      "frame60": 1504,
+      "sample": 1203200,
+      "sec": 25.066666666666666,
+      "rms_100ms_dbfs": -30.797
+    },
+    {
+      "event": "iris",
+      "source30": 2311,
+      "frame60": 1528,
+      "sample": 1222400,
+      "sec": 25.466666666666665,
+      "rms_100ms_dbfs": -30.476
+    },
+    {
+      "event": "guard",
+      "source30": 2323,
+      "frame60": 1552,
+      "sample": 1241600,
+      "sec": 25.866666666666667,
+      "rms_100ms_dbfs": -30.671
+    },
+    {
+      "event": "discharge",
+      "source30": 2333,
+      "frame60": 1572,
+      "sample": 1257600,
+      "sec": 26.2,
+      "rms_100ms_dbfs": -18.615
+    },
+    {
+      "event": "air_pass",
+      "source30": 2342,
+      "frame60": 1590,
+      "sample": 1272000,
+      "sec": 26.5,
+      "rms_100ms_dbfs": -29.729
+    },
+    {
+      "event": "discharge",
+      "source30": 2366,
+      "frame60": 1638,
+      "sample": 1310400,
+      "sec": 27.3,
+      "rms_100ms_dbfs": -14.84
+    },
+    {
+      "event": "charged_hit",
+      "source30": 2368,
+      "frame60": 1642,
+      "sample": 1313600,
+      "sec": 27.366666666666667,
+      "rms_100ms_dbfs": -16.351
+    },
+    {
+      "event": "blade",
+      "source30": 2421,
+      "frame60": 1684,
+      "sample": 1347200,
+      "sec": 28.066666666666666,
+      "rms_100ms_dbfs": -23.09
+    },
+    {
+      "event": "air_pass",
+      "source30": 2425,
+      "frame60": 1692,
+      "sample": 1353600,
+      "sec": 28.2,
+      "rms_100ms_dbfs": -32.875
+    },
+    {
+      "event": "beast",
+      "source30": 2430,
+      "frame60": 1702,
+      "sample": 1361600,
+      "sec": 28.366666666666667,
+      "rms_100ms_dbfs": -21.833
+    },
+    {
+      "event": "blade",
+      "source30": 2446,
+      "frame60": 1734,
+      "sample": 1387200,
+      "sec": 28.9,
+      "rms_100ms_dbfs": -22.169
+    },
+    {
+      "event": "collapse",
+      "source30": 2449,
+      "frame60": 1740,
+      "sample": 1392000,
+      "sec": 29.0,
+      "rms_100ms_dbfs": -15.684
+    },
+    {
+      "event": "air_pass",
+      "source30": 2459,
+      "frame60": 1760,
+      "sample": 1408000,
+      "sec": 29.333333333333332,
+      "rms_100ms_dbfs": -28.974
+    },
+    {
+      "event": "impact",
+      "source30": 2472,
+      "frame60": 1786,
+      "sample": 1428800,
+      "sec": 29.766666666666666,
+      "rms_100ms_dbfs": -18.567
+    },
+    {
+      "event": "air_pass",
+      "source30": 2477,
+      "frame60": 1796,
+      "sample": 1436800,
+      "sec": 29.933333333333334,
+      "rms_100ms_dbfs": -28.772
+    },
+    {
+      "event": "pounce",
+      "source30": 2493,
+      "frame60": 1828,
+      "sample": 1462400,
+      "sec": 30.466666666666665,
+      "rms_100ms_dbfs": -23.569
+    },
+    {
+      "event": "impact",
+      "source30": 2497,
+      "frame60": 1836,
+      "sample": 1468800,
+      "sec": 30.6,
+      "rms_100ms_dbfs": -18.1
+    },
+    {
+      "event": "orb",
+      "source30": 2514,
+      "frame60": 1870,
+      "sample": 1496000,
+      "sec": 31.166666666666668,
+      "rms_100ms_dbfs": -34.998
+    },
+    {
+      "event": "charged_hit",
+      "source30": 2531,
+      "frame60": 1904,
+      "sample": 1523200,
+      "sec": 31.733333333333334,
+      "rms_100ms_dbfs": -16.565
+    },
+    {
+      "event": "air_pass",
+      "source30": 2644,
+      "frame60": 1920,
+      "sample": 1536000,
+      "sec": 32.0,
+      "rms_100ms_dbfs": -36.912
+    },
+    {
+      "event": "impact",
+      "source30": 2664,
+      "frame60": 1960,
+      "sample": 1568000,
+      "sec": 32.666666666666664,
+      "rms_100ms_dbfs": -18.89
+    },
+    {
+      "event": "impact",
+      "source30": 2672,
+      "frame60": 1976,
+      "sample": 1580800,
+      "sec": 32.93333333333333,
+      "rms_100ms_dbfs": -20.275
+    },
+    {
+      "event": "air_pass",
+      "source30": 2686,
+      "frame60": 2004,
+      "sample": 1603200,
+      "sec": 33.4,
+      "rms_100ms_dbfs": -28.986
+    },
+    {
+      "event": "charged_hit",
+      "source30": 2704,
+      "frame60": 2040,
+      "sample": 1632000,
+      "sec": 34.0,
+      "rms_100ms_dbfs": -15.408
+    },
+    {
+      "event": "orb_lift",
+      "source30": 2776,
+      "frame60": 2058,
+      "sample": 1646400,
+      "sec": 34.3,
+      "rms_100ms_dbfs": -33.429
+    },
+    {
+      "event": "discharge",
+      "source30": 2791,
+      "frame60": 2088,
+      "sample": 1670400,
+      "sec": 34.8,
+      "rms_100ms_dbfs": -16.817
+    },
+    {
+      "event": "air_pass",
+      "source30": 2813,
+      "frame60": 2132,
+      "sample": 1705600,
+      "sec": 35.53333333333333,
+      "rms_100ms_dbfs": -29.579
+    },
+    {
+      "event": "blade",
+      "source30": 2827,
+      "frame60": 2160,
+      "sample": 1728000,
+      "sec": 36.0,
+      "rms_100ms_dbfs": -23.828
+    },
+    {
+      "event": "air_pass",
+      "source30": 2862,
+      "frame60": 2164,
+      "sample": 1731200,
+      "sec": 36.06666666666667,
+      "rms_100ms_dbfs": -31.255
+    },
+    {
+      "event": "air_pass",
+      "source30": 2877,
+      "frame60": 2194,
+      "sample": 1755200,
+      "sec": 36.56666666666667,
+      "rms_100ms_dbfs": -32.387
+    },
+    {
+      "event": "fusion_pressure",
+      "source30": 2949,
+      "frame60": 2252,
+      "sample": 1801600,
+      "sec": 37.53333333333333,
+      "rms_100ms_dbfs": -32.762
+    },
+    {
+      "event": "orbit",
+      "source30": 2975,
+      "frame60": 2304,
+      "sample": 1843200,
+      "sec": 38.4,
+      "rms_100ms_dbfs": -28.186
+    },
+    {
+      "event": "detonation",
+      "source30": 3001.55,
+      "frame60": 2357,
+      "sample": 1885680,
+      "sec": 39.285,
+      "rms_100ms_dbfs": -10.954
+    }
+  ]
+}

@@ -1,15 +1,10 @@
-"""Floating clockwork seals, evaluated entirely in the 3D scene."""
-from math import sin,cos,pi
+"""Procedural 3D seals."""
+from math import sin, cos, pi
 import slime as s
-
 V,X,Y,Z=s.V,s.X,s.Y,s.Z
 TAU=2*pi
 CYAN,ICE,INDIGO='27cfff','a3fcff','617bff'
 FIRE,SUN,ROSE='ff365d','ffd88b','ff6c46'
-
-
-def install():
-    """Uses the stock instanced meshes and materials."""
 
 
 def _p(r,a,z=0.):
@@ -92,56 +87,3 @@ def _disc(g,t,p,blue,dt,move):
         spot=_p(.497+.147*v,a,.09+.116*v)
         if spot[0]*d>-.321:
             g.spark(r.world(spot),.016+.023*(1-v),pale,.85*(1-v),1,a)
-
-
-def domain(g,t):
-    import eventide as e
-    blue=t<12.6666666667
-    p=V(-3.486,.926+.084*sin(6*t),.092) if blue else V(3.512,.96+.068*cos(4*t),-.018)
-    dt=t-(12.1666666667 if blue else 12.6666666667)
-    move=s.smooth(-.04,.505,dt)
-    d=-1 if blue else 1
-    g.boundary=V(-.017,2.157,0)
-    g.shell_r=g.open_r=0.
-    e.cast(g,t,int(blue),p,yaw=-d*.102,tilt=.024,roll=-.045 if blue else -.061,
-           anger=.914,look=.765,shut=.33*s.window(dt,.015,.083,.11,.173) if blue else 0.,
-           smile=.068 if blue else .961,mouth=.098 if blue else .339)
-    for key in ('drop','gem'):
-        del g.parts[key][-2:]
-        if not g.parts[key]:del g.parts[key]
-    _disc(g,t,p+V(d*(.951-.052*move),.042+.047*move,.824),blue,dt,move)
-    at=p+V(d*.328,.067,.655)
-    eye=p+V(d*(.456-.233*move),.147,3.39-.214*move)
-    return e.aim(at,eye-at,34.,d*.018,2.33)
-
-
-def raise_red(g,t,b):
-    """A small red star emerges from the forehead crest and follows an arc."""
-    if not 38.565<=t<40.35:return
-    import eventide as e
-    u=s.window(t,38.565,38.709,39.655,40.32)
-    for key in ('drop','gem'):
-        buf=g.parts[key]
-        for i in (-2,-1):
-            part=list(buf[i])
-            part[:9]=[v*(1-.695*u) for v in part[:9]]
-            buf[i]=tuple(part)
-    fade=s.window(t,38.565,38.76,39.083,39.476)
-    if fade<.001:return
-    origin=b+V(.095,.561,.826)
-    frame=s.Rig(g,origin,Y(.123)@X(-.215)@Z(2.*t)*fade)
-    for radius,col in ((.2,FIRE),(.163,SUN)):
-        frame.add((0,0,0),radius,col,7,m='halo')
-    for j in range(8):
-        a=j*pi/4
-        _jewel(frame,_p(.19,a,.014),.036,ROSE,a-pi*.5)
-    ball=e.small_red(t)
-    for d in (-1,1):
-        points=[]
-        for i in range(13):
-            v=i/12
-            arc=.073*sin(v*pi)
-            points.append(s.blend(origin,ball,v)+V(0,d*arc,.067*sin(2*pi*v)))
-        for a,c in zip(points,points[1:]):
-            s.line(g,a,c,.006*fade,FIRE if d>0 else SUN,7,'log')
-    g.spark(origin,.196,'ff6778',.431*fade)
