@@ -1,0 +1,177 @@
+{
+  "city_blocks": 2304,
+  "sampled_poses": 123,
+  "peak_particles": 1988,
+  "peak_halos": 30,
+  "largest_group": 612,
+  "split_offsets": [
+    [
+      1649,
+      0.0,
+      0.0
+    ],
+    [
+      1660,
+      0.0,
+      0.0
+    ],
+    [
+      1680,
+      0.2525,
+      -0.2457
+    ],
+    [
+      1693,
+      0.7476,
+      -0.5213
+    ],
+    [
+      1700,
+      1.0724,
+      -0.6391
+    ],
+    [
+      1720,
+      2.0128,
+      -0.6584
+    ],
+    [
+      1740,
+      2.6021,
+      -0.0592
+    ],
+    [
+      1748,
+      2.64,
+      0.0607
+    ],
+    [
+      1749,
+      2.64,
+      0.0409
+    ],
+    [
+      1760,
+      2.64,
+      0.0246
+    ],
+    [
+      1780,
+      2.64,
+      0.059
+    ],
+    [
+      1799,
+      2.64,
+      0.06
+    ]
+  ],
+  "geometry_shader": [
+    {
+      "seconds": 1.45,
+      "triangles": 1036,
+      "changed": 19604
+    },
+    {
+      "seconds": 2.82,
+      "triangles": 1696,
+      "changed": 62536
+    },
+    {
+      "seconds": 4.42,
+      "triangles": 1090,
+      "changed": 20331
+    },
+    {
+      "seconds": 7.52,
+      "triangles": 1256,
+      "changed": 11042
+    },
+    {
+      "seconds": 9.45,
+      "triangles": 672,
+      "changed": 5275
+    },
+    {
+      "seconds": 11.46,
+      "triangles": 1606,
+      "changed": 19619
+    },
+    {
+      "seconds": 12.52,
+      "triangles": 2274,
+      "changed": 35557
+    },
+    {
+      "seconds": 13.21,
+      "triangles": 2426,
+      "changed": 20549
+    },
+    {
+      "seconds": 15.53,
+      "triangles": 1154,
+      "changed": 37737
+    },
+    {
+      "seconds": 17.62,
+      "triangles": 792,
+      "changed": 3791
+    },
+    {
+      "seconds": 18.38,
+      "triangles": 416,
+      "changed": 1365
+    },
+    {
+      "seconds": 19.24,
+      "triangles": 460,
+      "changed": 403
+    },
+    {
+      "seconds": 20.29,
+      "triangles": 948,
+      "changed": 10260
+    },
+    {
+      "seconds": 20.935,
+      "triangles": 2140,
+      "changed": 23990
+    },
+    {
+      "seconds": 22.4,
+      "triangles": 1908,
+      "changed": 10320
+    },
+    {
+      "seconds": 23.27,
+      "triangles": 2054,
+      "changed": 19478
+    },
+    {
+      "seconds": 24.18,
+      "triangles": 3048,
+      "changed": 122242
+    },
+    {
+      "seconds": 26.748,
+      "triangles": 490,
+      "changed": 79993
+    },
+    {
+      "seconds": 27.55,
+      "triangles": 752,
+      "changed": 9893
+    },
+    {
+      "seconds": 28.18,
+      "triangles": 624,
+      "changed": 65705
+    },
+    {
+      "seconds": 29.21,
+      "triangles": 638,
+      "changed": 71628
+    }
+  ],
+  "passed": true
+}

@@ -2,17 +2,20 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 
 import imageio_ffmpeg
 import numpy as np
 
-from check_movie import FPS, FRAMES, verified_fps
-from soundmix import CUES, SR, read
+from soundmix import CUES, FPS, N, SR, read
 
 
 ROOT = Path(__file__).resolve().parent
-FIRST = 1527  # Zero-based frame, 25.45 s. The final frame is 1799.
+FRAMES = (N//SR)*FPS
+FIRST = FRAMES-273  # Zero-based frame 2427, 40.45 s.
+COMPACT = 30*FPS
+LIMIT = 85*1024**2
 SAMPLES_PER_FRAME = SR // FPS
 FF = [imageio_ffmpeg.get_ffmpeg_exe(), '-nostdin', '-hide_banner', '-v', 'error', '-xerror']
 AAC = ['-c:a', 'aac', '-ar', str(SR), '-ac', '2', '-b:a', '256k', '-movflags', '+faststart']
@@ -32,13 +35,34 @@ def cue_list(folder, mix):
     return list(CUES.items())
 
 
+def check_video(path, count):
+    """Inspect actual presentation times, including reordered H.264 packets."""
+    crc = subprocess.check_output(FF+['-copyts', '-i', str(path), '-map', '0:v:0',
+                                      '-c:v', 'copy', '-f', 'framecrc', '-'],text=True)
+    clock = re.search(r'^#tb 0:\s*(\d+)/(\d+)',crc,re.M)
+    if not clock:
+        raise ValueError(f'{path.name} missing time base')
+    num,den = map(int,clock.groups())
+    rows = [r.split(',') for r in crc.splitlines() if r and not r.startswith('#')]
+    stamps = sorted((int(r[2]),int(r[3])) for r in rows)
+    if len(stamps)!=count:
+        raise ValueError(f'{path.name} expected {count} frames, got {len(stamps)}')
+    for i,(pts,duration) in enumerate(stamps):
+        if pts*num*FPS!=i*den or duration*num*FPS!=den:
+            raise ValueError(f'{path.name} irregular timing at frame {i}')
+    return dict(movie=path.name,frames=count,fps=FPS,duration_s=count/FPS,
+                size_bytes=path.stat().st_size,sample_rate=SR)
+
+
 def decoded_audio(path, expected_length):
     pcm = subprocess.check_output(FF + ['-i', str(path), '-map', '0:a:0',
                                        '-vn', '-f', 'f32le', 'pipe:1'])
     audio = np.frombuffer(pcm, dtype='<f4').reshape(-1, 2)
     # AAC can have a partially occupied final 1024-sample packet.
-    if abs(len(audio)-expected_length) >= 1024 or not np.isfinite(audio).all():
+    if not expected_length <= len(audio) < expected_length+1024 or not np.isfinite(audio).all():
         raise ValueError(f'Invalid decoded audio in {path.name}')
+    if np.abs(audio).max()>=1 or np.abs(audio).max(axis=0).min()<.01:
+        raise ValueError(f'{path.name} audio has clipping or a silent channel')
     return audio[:expected_length].mean(axis=1)
 
 
@@ -77,41 +101,68 @@ def compare(path, samples, events, first=0):
                 passed=all(c['passed'] for c in checks))
 
 
-def deliver(visual, mix, movie, preview, report):
-    report.parent.mkdir(exist_ok=True)
-    events = cue_list(mix.parent/'qa', mix)
-    samples = read(mix)
-    inputs = FF + ['-y', '-i', str(visual), '-i', str(mix), '-map', '0:v:0', '-map', '1:a:0']
-    subprocess.run(inputs + ['-c:v', 'copy', *AAC, str(movie)], check=True)
-    fps = verified_fps(movie)
-    result = compare(movie, samples, events)
-    result.update(movie=movie.name, fps=fps, frames=FRAMES, sample_rate=SR)
+def compact_cut(visual, mix, compact, events):
+    """Keep the first two frames of every three. Compare AAC to the actual
+    time-compressed PCM because atempo moves individual waveforms locally.
+    """
+    length = COMPACT*SAMPLES_PER_FRAME
+    chain = f'atempo=1.5,apad=whole_len={length},atrim=end_sample={length}'
+    raw = subprocess.check_output(FF+['-i',str(mix),'-af',chain,'-f','f32le','pipe:1'])
+    fast = np.frombuffer(raw,dtype='<f4').reshape(length,2)
+    if not np.isfinite(fast).all() or np.max(abs(fast))>=1.:
+        raise ValueError('Invalid PCM after time compression')
+    # Explicit integral time base prevents a rounded PTS from dropping a frame.
+    # Constrained quality keeps fine rain and contour detail under the size cap.
+    subprocess.run(FF+[
+        '-y','-i',str(visual),'-f','f32le','-ar',str(SR),'-ac','2','-i','pipe:0',
+        '-map','0:v:0','-map','1:a:0',
+        '-vf',f"select='lt(mod(n,3),2)',settb=expr=1/{FPS},setpts=N",
+        '-fps_mode','passthrough','-c:v','libx264','-threads','6',
+        '-preset','fast','-crf','16','-maxrate','22M','-bufsize','28M',
+        '-pix_fmt','yuv420p',*AAC,str(compact)
+    ],input=raw,check=True)
+    data = check_video(compact,COMPACT)
+    data.update(compare(compact,fast,[(name,sec/1.5) for name,sec in events]))
+    data.update(tempo=1.5,reference='atempo PCM',limit_bytes=LIMIT)
+    data['passed'] &= data['size_bytes'] < LIMIT
+    return data
 
-    # Decode and trim at the exact frame, independent of GOP boundaries.
-    # Both encodes use the original PCM so no AAC priming is inherited.
-    subprocess.run(inputs + [
-        '-vf', f'trim=start_frame={FIRST}:end_frame={FRAMES},setpts=PTS-STARTPTS',
-        '-af', f'atrim=start_sample={FIRST*SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS',
-        '-fps_mode', 'passthrough', '-c:v', 'libx264', '-threads', '4',
-        '-preset', 'veryfast', '-crf', '15', '-pix_fmt', 'yuv420p', *AAC, str(preview)
-    ], check=True)
-    count, duration = imageio_ffmpeg.count_frames_and_secs(str(preview))
-    last = compare(preview, samples, events, FIRST)
-    last.update(movie=preview.name, first_frame=FIRST, frames=count, duration_s=duration,
-                start_s=FIRST/fps, expected_frames=FRAMES-FIRST)
-    last['passed'] &= count == FRAMES-FIRST and abs(duration-count/fps)<1/fps
+
+def deliver(visual, mix, movie, preview, report, compact=None):
+    compact = compact or movie.with_name('Compact.mp4')
+    report.parent.mkdir(exist_ok=True)
+    events = cue_list(mix.parent/'qa',mix)
+    samples = read(mix)
+    inputs = FF+['-y','-i',str(visual),'-i',str(mix),'-map','0:v:0','-map','1:a:0']
+    subprocess.run(inputs+['-c:v','copy',*AAC,str(movie)],check=True)
+    result = check_video(movie,FRAMES)
+    result.update(compare(movie,samples,events))
+
+    # Use the original PCM for every output, avoiding successive AAC encodes.
+    subprocess.run(inputs+[
+        '-vf',f'trim=start_frame={FIRST}:end_frame={FRAMES},setpts=PTS-STARTPTS',
+        '-af',f'atrim=start_sample={FIRST*SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS',
+        '-fps_mode','passthrough','-c:v','libx264','-threads','4',
+        '-preset','veryfast','-crf','15','-pix_fmt','yuv420p',*AAC,str(preview)
+    ],check=True)
+    last = check_video(preview,FRAMES-FIRST)
+    last.update(compare(preview,samples,events,FIRST))
+    last.update(first_frame=FIRST,start_s=FIRST/FPS,expected_frames=FRAMES-FIRST)
+    short = compact_cut(visual,mix,compact,events)
     result['last_cut'] = last
-    result['passed'] &= last['passed']
-    report.write_text(json.dumps(result, indent=2, allow_nan=False)+'\n', encoding='utf-8')
-    print(f"{movie.name} {FRAMES} frames, {result['cue_count']} cues, "
-          f"max lag {result['max_abs_offset_samples']} samples, "
-          f"min correlation {result['min_correlation']}")
-    print(f"{preview.name} {count} frames, {duration:.3f}s, {last['cue_count']} cues")
+    result['compact'] = short
+    result['passed'] &= last['passed'] and short['passed']
+    report.write_text(json.dumps(result,indent=2,allow_nan=False)+'\n',encoding='utf-8')
+    for item in (result,last,short):
+        print(f"{item['movie']} {item['frames']} frames, {item['duration_s']:.3f}s, "
+              f"{item['size_bytes']/1024**2:.2f} MiB, {item['cue_count']} cues, "
+              f"max lag {item['max_abs_offset_samples']} samples, "
+              f"min correlation {item['min_correlation']}")
     if not result['passed']:
         raise RuntimeError(f'Export audit failed. See {report.name}.')
     return result
 
 
 if __name__ == '__main__':
-    deliver(ROOT/'visual.mp4', ROOT/'mix.wav', ROOT/'SlimeDuel.mp4',
-            ROOT/'LastCut.mp4', ROOT/'qa'/'sync.json')
+    deliver(ROOT/'visual.mp4',ROOT/'mix.wav',ROOT/'SlimeDuel.mp4',
+            ROOT/'LastCut.mp4',ROOT/'qa'/'sync.json')

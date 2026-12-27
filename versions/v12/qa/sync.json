@@ -1,0 +1,330 @@
+{
+  "cue_count": 34,
+  "cues": [
+    {
+      "event": "rain",
+      "sec": 0.0,
+      "nearest_frame": 0,
+      "offset_samples": 0,
+      "correlation": 0.9972368,
+      "passed": true
+    },
+    {
+      "event": "rail_launch",
+      "sec": 1.7,
+      "nearest_frame": 102,
+      "offset_samples": 0,
+      "correlation": 0.9997939,
+      "passed": true
+    },
+    {
+      "event": "shield",
+      "sec": 2.75,
+      "nearest_frame": 165,
+      "offset_samples": 0,
+      "correlation": 0.9998341,
+      "passed": true
+    },
+    {
+      "event": "glass",
+      "sec": 3.36,
+      "nearest_frame": 202,
+      "offset_samples": 0,
+      "correlation": 0.9996547,
+      "passed": true
+    },
+    {
+      "event": "dash_1",
+      "sec": 4.35,
+      "nearest_frame": 261,
+      "offset_samples": 0,
+      "correlation": 0.9999371,
+      "passed": true
+    },
+    {
+      "event": "dash_2",
+      "sec": 4.96,
+      "nearest_frame": 298,
+      "offset_samples": 0,
+      "correlation": 0.9999872,
+      "passed": true
+    },
+    {
+      "event": "dash_3",
+      "sec": 5.6,
+      "nearest_frame": 336,
+      "offset_samples": 0,
+      "correlation": 0.9999788,
+      "passed": true
+    },
+    {
+      "event": "dash_4",
+      "sec": 6.32,
+      "nearest_frame": 379,
+      "offset_samples": 0,
+      "correlation": 0.9999737,
+      "passed": true
+    },
+    {
+      "event": "dash_5",
+      "sec": 6.94,
+      "nearest_frame": 416,
+      "offset_samples": 0,
+      "correlation": 0.9999851,
+      "passed": true
+    },
+    {
+      "event": "ground",
+      "sec": 7.42,
+      "nearest_frame": 445,
+      "offset_samples": 0,
+      "correlation": 0.9999897,
+      "passed": true
+    },
+    {
+      "event": "arc_counter",
+      "sec": 8.32,
+      "nearest_frame": 499,
+      "offset_samples": 0,
+      "correlation": 0.9999441,
+      "passed": true
+    },
+    {
+      "event": "red_field",
+      "sec": 9.3,
+      "nearest_frame": 558,
+      "offset_samples": 0,
+      "correlation": 0.9999687,
+      "passed": true
+    },
+    {
+      "event": "blue_field",
+      "sec": 10.05,
+      "nearest_frame": 603,
+      "offset_samples": 0,
+      "correlation": 0.9998889,
+      "passed": true
+    },
+    {
+      "event": "field_contact",
+      "sec": 11.15,
+      "nearest_frame": 669,
+      "offset_samples": 0,
+      "correlation": 0.9999381,
+      "passed": true
+    },
+    {
+      "event": "field_crack",
+      "sec": 12.42,
+      "nearest_frame": 745,
+      "offset_samples": 0,
+      "correlation": 0.9997672,
+      "passed": true
+    },
+    {
+      "event": "field_burst",
+      "sec": 13.05,
+      "nearest_frame": 783,
+      "offset_samples": 0,
+      "correlation": 0.9999945,
+      "passed": true
+    },
+    {
+      "event": "red_strike",
+      "sec": 14.05,
+      "nearest_frame": 843,
+      "offset_samples": 0,
+      "correlation": 0.9999699,
+      "passed": true
+    },
+    {
+      "event": "blue_strike",
+      "sec": 14.91,
+      "nearest_frame": 895,
+      "offset_samples": 0,
+      "correlation": 0.9999727,
+      "passed": true
+    },
+    {
+      "event": "thunder_fist",
+      "sec": 15.72,
+      "nearest_frame": 943,
+      "offset_samples": 0,
+      "correlation": 0.9999563,
+      "passed": true
+    },
+    {
+      "event": "summon",
+      "sec": 16.55,
+      "nearest_frame": 993,
+      "offset_samples": 0,
+      "correlation": 0.999879,
+      "passed": true
+    },
+    {
+      "event": "crystal_beasts",
+      "sec": 17.62,
+      "nearest_frame": 1057,
+      "offset_samples": 0,
+      "correlation": 0.999932,
+      "passed": true
+    },
+    {
+      "event": "lunge_1",
+      "sec": 18.38,
+      "nearest_frame": 1103,
+      "offset_samples": 0,
+      "correlation": 0.999993,
+      "passed": true
+    },
+    {
+      "event": "lunge_2",
+      "sec": 19.24,
+      "nearest_frame": 1154,
+      "offset_samples": 0,
+      "correlation": 0.9999932,
+      "passed": true
+    },
+    {
+      "event": "blue_counter",
+      "sec": 20.12,
+      "nearest_frame": 1207,
+      "offset_samples": 0,
+      "correlation": 0.9999899,
+      "passed": true
+    },
+    {
+      "event": "beasts_shatter",
+      "sec": 20.84,
+      "nearest_frame": 1250,
+      "offset_samples": 0,
+      "correlation": 0.9998152,
+      "passed": true
+    },
+    {
+      "event": "poles_form",
+      "sec": 21.2,
+      "nearest_frame": 1272,
+      "offset_samples": 0,
+      "correlation": 0.9996277,
+      "passed": true
+    },
+    {
+      "event": "poles_converge",
+      "sec": 22.88,
+      "nearest_frame": 1373,
+      "offset_samples": 0,
+      "correlation": 0.9998639,
+      "passed": true
+    },
+    {
+      "event": "fusion",
+      "sec": 23.18,
+      "nearest_frame": 1391,
+      "offset_samples": 0,
+      "correlation": 0.9999516,
+      "passed": true
+    },
+    {
+      "event": "city_blast",
+      "sec": 23.85,
+      "nearest_frame": 1431,
+      "offset_samples": 0,
+      "correlation": 0.9999412,
+      "passed": true
+    },
+    {
+      "event": "ringing",
+      "sec": 25.35,
+      "nearest_frame": 1521,
+      "offset_samples": 0,
+      "correlation": 0.9997221,
+      "passed": true
+    },
+    {
+      "event": "hidden_charge",
+      "sec": 26.64,
+      "nearest_frame": 1598,
+      "offset_samples": 0,
+      "correlation": 0.9997535,
+      "passed": true
+    },
+    {
+      "event": "space_cut",
+      "sec": 27.47,
+      "nearest_frame": 1648,
+      "offset_samples": 0,
+      "correlation": 0.999665,
+      "passed": true
+    },
+    {
+      "event": "separate",
+      "sec": 28.21,
+      "nearest_frame": 1693,
+      "offset_samples": 0,
+      "correlation": 0.9998859,
+      "passed": true
+    },
+    {
+      "event": "bounce",
+      "sec": 29.14,
+      "nearest_frame": 1748,
+      "offset_samples": 0,
+      "correlation": 0.9998755,
+      "passed": true
+    }
+  ],
+  "max_abs_offset_samples": 0,
+  "min_correlation": 0.9972368,
+  "passed": true,
+  "movie": "SlimeDuel.mp4",
+  "fps": 60,
+  "frames": 1800,
+  "sample_rate": 48000,
+  "last_cut": {
+    "cue_count": 4,
+    "cues": [
+      {
+        "event": "hidden_charge",
+        "sec": 26.64,
+        "nearest_frame": 1598,
+        "offset_samples": 0,
+        "correlation": 0.9997595,
+        "passed": true
+      },
+      {
+        "event": "space_cut",
+        "sec": 27.47,
+        "nearest_frame": 1648,
+        "offset_samples": 0,
+        "correlation": 0.9996356,
+        "passed": true
+      },
+      {
+        "event": "separate",
+        "sec": 28.21,
+        "nearest_frame": 1693,
+        "offset_samples": 0,
+        "correlation": 0.9999487,
+        "passed": true
+      },
+      {
+        "event": "bounce",
+        "sec": 29.14,
+        "nearest_frame": 1748,
+        "offset_samples": 0,
+        "correlation": 0.9999876,
+        "passed": true
+      }
+    ],
+    "max_abs_offset_samples": 0,
+    "min_correlation": 0.9996356,
+    "passed": true,
+    "movie": "LastCut.mp4",
+    "first_frame": 1527,
+    "frames": 273,
+    "duration_s": 4.55,
+    "start_s": 25.45,
+    "expected_frames": 273
+  }
+}

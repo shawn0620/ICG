@@ -1,36 +1,37 @@
-# 史萊姆魔法大戰｜新宿斷層
+# 史萊姆魔法大戰｜新宿斷層・逆算
 
-**第 12 版　·　30 秒　·　1920 × 1080　·　60 fps　·　48 kHz 雙聲道**
+第 13 版　·　無字幕 3D 動畫　·　1920 × 1080　·　60 fps　·　48 kHz 雙聲道
 
-[完整短片](https://github.com/shawn0620/ICG/raw/refs/heads/main/SlimeDuel.mp4)　·　[最後一斬](https://github.com/shawn0620/ICG/raw/refs/heads/main/LastCut.mp4)　·　[26 段分鏡](qa/storyboard.jpg)　·　[最終八格](qa/last.jpg)　·　[特效前後對照](qa/geometry.jpg)
+**有快速明暗切換。** 主版的強光集中在 16.08、20.49、23.22、38.85 和 42.47 秒前後，短版的節奏更快。可以先看[靜態分鏡](qa/storyboard.jpg)。
 
-![新宿雨夜的交鋒](qa/showcase.jpg)
+[45 秒主版](https://github.com/shawn0620/ICG/raw/refs/heads/main/SlimeDuel.mp4)　·　[30 秒短版](https://github.com/shawn0620/ICG/raw/refs/heads/main/Compact.mp4)　·　[最後 4.55 秒](https://github.com/shawn0620/ICG/raw/refs/heads/main/LastCut.mp4)　·　[片尾八格](qa/last.jpg)
 
-藍在十字路口架起三座磁軌。第一炮打碎了紅的盾，也掩住了紅向前衝刺的身影。兩隻史萊姆一路纏鬥，直到結界同時破裂。紅召來晶隼和角狼，藍等兩頭晶獸折返時才收緊雷網。爆炸讓整條街的招牌逐一熄滅。雨聲回來了，紅還留著最後一招。
+![逆算的十二個鏡頭](qa/showcase.jpg)
 
-**15.72 秒、23.85 秒附近有快速明暗切換，27.47 秒有一道亮線。** 可先看靜態分鏡。下載完整目錄後，在 Edge 或 Chrome 開啟 [storyboard.html](storyboard.html)。可以切換播放速度、循環單段，用方向鍵逐格查看。片尾節錄從第 1,527 格開始。
+魔虛羅接住了第二次攻擊。藍方再度催動同一顆球，這次她瞄準自己。
 
-## 戰鬥時間軸
+下載完整目錄後，用 Edge 或 Chrome 開啟 [storyboard.html](storyboard.html)。播放器有 42 段，可以用方向鍵逐格查看，也可以放慢或循環單段。分鏡頁和本文件有說明文字，影片內沒有字幕、招式名或旁白。商店招牌也改成了幾何燈飾。
 
-| 時間 | 攻防 | 鏡頭 |
+## 看懂攻防
+
+| 主版秒數 | 畫面線索 | 戰術 |
 | --- | --- | --- |
-| 0.00–3.97 | 藍蓄電，紅架盾硬接。盾碎，兩邊同時前衝。 | 先從斜上方交代街道兩端的距離，再跟著光炮掠過路口。 |
-| 3.97–9.17 | 連續五次出拳、閃避和空中追擊。紅砸入路面，從坑裡掃出弧刃。 | 近身追拍轉到高位俯視，讓觀眾看見碎石和裂紋。 |
-| 9.17–13.50 | 藍、紅依序張開結界。兩道曲面互相推擠，裂縫從交界擴散。 | 先拍兩張臉，再拉遠到全景，交界隨著攻勢左右移動。 |
-| 13.50–16.57 | 紅連擊，藍縮身蓄電，在 15.72 秒打出重拳。 | 近景看壓扁的身體蓄力，落拳時切到短促的黑白紅色塊。 |
-| 16.57–21.20 | 晶隼俯衝，角狼低撲。藍壓低身體再躍起，以雷網反制。 | 從地面仰拍掠過的利爪，再升高拍兩頭晶獸同時被困住。 |
-| 21.20–25.45 | 兩顆磁極沿相反位置繞行，在街心合為紫色能量球並引爆。 | 攝影機繞過能量球，爆炸時升高，讓觀眾看清衝擊波的範圍。 |
-| 25.45–30.00 | 紅在瓦礫中抬手，藍縮瞳。空間斬穿過街道，藍分成兩半落地。 | 拍完出招和反應，再拉回能看清兩塊果凍的距離，停在雨裡。 |
+| 0–9.17 | 藍色光炮打碎防禦。紅方藉碎光逼近，雙方一路追打到路面裂開。 | 紅方利用掩護，把遠距攻擊變成近身戰。 |
+| 9.17–16.35 | 無量空處的星空收束成球。對街升起伏魔御廚子，紅色斬線穿過整條街。 | 開放領域越過球殼的範圍，從外側打破屏障。 |
+| 16.35–21.00 | 藍方落地，額心熄滅。閉眼後，三段光紋依序點亮，睜眼，屏障再次展開。 | 以反轉術式修復熔斷的術式，再縮小結界，將對手困在近距離。 |
+| 21.00–24.07 | 紅方連續搶攻，藍方壓低身體，反打重拳。 | 收縮和回彈交代出拳時機。 |
+| 24.07–30.95 | 魔虛羅落地，舉刀斬下。第一發蒼使牠後仰，法輪轉動後，牠伸手擋住第二發。 | 同一種攻擊隨著適應而失效。 |
+| 30.95–33.00 | 藍方被仍在半空的蒼牽引，越過刀鋒，魔虛羅留在原地。 | 藍方利用對手已經免受牽引的特性，搶先攻擊。 |
+| 33.00–40.45 | 藍方發射赫，紅方嘗試攔截。蒼引偏來襲的光束，兩球在空中交會。 | 藍方自己也留在爆心附近。虛式「茈」往四周炸開，兩邊都被震飛。 |
+| 40.45–45.00 | 音樂退去，紅方抬手。亮線穿過雨幕，藍方兩半分別落地。 | 最後一斬後直接收尾。 |
 
-## 3D 製作
+## 製作方式
 
-- 主程式是 `night.py`。場景使用右手座標，Y 軸朝上，主動線沿 X 軸。時間以秒為單位，影格從 0 算起。攝影機在短轉場中各自取樣連續動作，再依方向合成。所有角色與布景以 OpenGL 3.3 繪製。
-- `metro.py` 生成街道、高樓立面、直排發光字、招牌、燈具和電線。街景以新宿夜色為靈感，地理位置經過重新安排。路面透過鏡面攝影機、深度測試、柏油紋理和擾動取樣合成積水反射。爆炸後讓遠近店面的光源先後衰減。
-- `pack.py` 使用分層模型控制晶隼和角狼。翅、喙、四肢與尾巴跟著軀幹做局部旋轉。雷網的端點直接取自兩隻晶獸的位置。
-- `slime.py` 保留上一部作品的角色和渲染程式。第 12 版入口在執行期間替換場景、時間軸、攝影機與材質。`realm.py`、`caldera.py`、`updraft.py`、`vortex.py` 是該程式載入的相依檔案。
-- 片尾把兩個獨立的果凍模型沿局部高度裁切，加入兩片封口曲面，再分別計算它們的滑移、傾斜、下落與回彈。這是可控制的幾何變形，並未求解完整流體方程。
-- Geometry Shader 可在 `slime.py` 中搜尋 `PG` 與 `self.ss.render`。輸入是點，幾何著色器將每個點擴為四頂點的三角形帶。雨絲、弧光、碎屑及濺水共用這條管線。對照圖依序為關閉粒子、開啟粒子、放大差異。
-- `soundmix.py` 合成雨聲、撞擊、結界碎裂、獸翼掠過和斬擊，沿用本專案以 Sound 生成的原創配樂 `score.wav`。最後只留雨聲。視聽素材不含外部動畫片段或原作音軌。
+- `axiom.py` 是入口。時間以秒計算，影格從零編號。沿用 `night.py` 的街景、近戰與片尾程式，換上兩套史萊姆外觀、領域、術式重建、召喚與爆炸。場景採右手座標，Y 軸朝上。每次短轉場都取樣兩台攝影機。
+- `general.py` 依使用者提供的一張正面參考圖建模。側面、背面、步態和關節活動範圍由製作者推建。角色有獨立法輪、眼翼、齒列、黑袴、繃帶和右臂刀。斬擊軌跡取自抬刀時的刀尖座標。原參考圖未收入專案。
+- `metro.py` 建立街景。OpenGL 3.3 先畫深度、倒影和場景，再合成粒子與鏡頭效果。額心和眼睛分別由模型與片段著色器控制。兩片果凍使用局部座標裁切、封口和兩組獨立變換。變形屬於程序動畫，沒有流體求解器。
+- `slime.py` 的 `PG` 將點擴為四個頂點的三角形帶。雨絲、火星、碎片和氣浪共用此 Geometry Shader。[粒子關閉、開啟與放大差異](qa/geometry.jpg)由相同鏡位輸出。
+- `soundmix.py` 合成雨聲、刀風、法輪扣響、反轉與引爆聲。沿用此專案的 Sound 原創配樂 `score.wav`。短版在主版每三格保留前兩格，以 60 fps 播放，音訊加速至 1.5 倍並維持音高。片尾節錄由主版第 2427 格開始。
 
 ## 重新製作
 
@@ -39,27 +40,33 @@
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -B night.py --width 864 --still 1.5 4.35 7.46 11.5 18.38 19.24 23.35 28.48
-.\.venv\Scripts\python.exe -B night.py --width 1920
+.\.venv\Scripts\python.exe -B axiom.py --width 864 --still 10.32 13.47 18.18 25.77 28.75 29.53 36.51 39.18
+.\.venv\Scripts\python.exe -B axiom.py --width 1920
 .\.venv\Scripts\python.exe -B soundmix.py
 .\.venv\Scripts\python.exe -B deliver.py
 .\.venv\Scripts\python.exe -B check_movie.py SlimeDuel.mp4
+.\.venv\Scripts\python.exe -B check_movie.py Compact.mp4
 .\.venv\Scripts\python.exe -B make_stills.py
 .\.venv\Scripts\python.exe -B verify_night.py
 ```
 
 | 驗證項目 | 紀錄 |
 | --- | --- |
-| 影格數、時間戳、音訊格式、空白畫面、重複格與停格 | [final.json](qa/final.json) |
-| 123 個姿勢、兩半的相對位移、21 組特效開關對照 | [motion.json](qa/motion.json) |
+| 影格數、時間戳、音訊格式、空白畫面、重複格與停格 | [主版](qa/final.json)／[短版](qa/compact.json) |
+| 術式明暗、招式落點、牽引高度、切面位移與 26 組特效開關對照 | [motion.json](qa/motion.json) |
 | 成片運鏡、尾段畫面、兩半的像素分布 | [cuts.json](qa/cuts.json) |
 | 配樂、環境音與峰值 | [audio.json](qa/audio.json) |
-| 34 處主片與 4 處片尾節錄的 AAC 解碼取樣比對 | [sync.json](qa/sync.json) |
+| 主片、短版各 45 處與 4 處片尾節錄的 AAC 解碼取樣比對 | [sync.json](qa/sync.json) |
 
 本機另有安裝 Node.js、Playwright 和 Edge 時，可用 `node qa/player_test.cjs --edge` 驗證離線播放器。此項測試不影響重建影片。
 
-## 參考與前作
 
-長距離交鋒、結界爭奪與召喚物參戰的節奏，參考集英社對[第 25 卷](https://books.shueisha.co.jp/items/contents.html?isbn=978-4-08-883799-4)和[第 26 卷](https://books.shueisha.co.jp/items/contents.html?jdcn=08X10000000040371400)的公開介紹。環境設計參考 [GO TOKYO 新宿導覽](https://www.gotokyo.org/tc/destinations/western-tokyo/shinjuku/index.html)。
+## 參考
 
-[上一版《餘暉 11》的影片、程式與分鏡](https://github.com/shawn0620/ICG/tree/f23c09dc6ee65afce61b698f38085a9e8213fbc0)保留在原提交中。
+本片是致敬《咒術迴戰》新宿決戰的史萊姆改編。採用自製 3D 模型與鏡頭，並未擷取原作畫格、動畫片段或音軌。
+
+- 章節範圍參照集英社[第 25 卷](https://books.shueisha.co.jp/items/contents.html?isbn=978-4-08-883799-4)、[第 26 卷](https://books.shueisha.co.jp/items/contents.html?isbn=9784088838847)及少年 Jump＋[第 230 話](https://shonenjumpplus.com/episode/17106371853109213428)的公開資料。
+- 戰術先後另對照[領域縮小](https://eiga-manga.com/entry/jujutsu228)、[術式恢復](https://manga-games.com/jujutsukaisen-jump-230/)與[第 235 話攻防整理](https://manga-games.com/jujutsukaisen-jump-235/)。為符合片長，領域攻防合併為破裂和重建兩輪。
+- 新宿街景參考 [GO TOKYO](https://www.gotokyo.org/tc/destinations/western-tokyo/shinjuku/index.html)，實際街道配置另行設計。
+
+[第 12 版《新宿斷層》](https://github.com/shawn0620/ICG/tree/a2530c728a7dd32f77fb642aaa8e9d3d097136d5)與[第 11 版《餘暉》](https://github.com/shawn0620/ICG/tree/f23c09dc6ee65afce61b698f38085a9e8213fbc0)仍可在 GitHub 查看。

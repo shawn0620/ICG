@@ -10,10 +10,10 @@ import numpy as np
 from PIL import Image
 
 
-TIMES = (2.19, 3.09, 3.88, 5.19, 5.99, 6.44, 8.28, 11.18,
-         12.91, 16.71, 18.18, 19.22, 20.85, 21.72, 23.54, 28.89)
+TIMES = (1.18, 4.34, 7.58, 10.33, 11.48, 13.58, 14.65, 18.43,
+         20.13, 23.27, 25.78, 27.46, 30.62, 35.58, 38.71, 44.89)
 W, H = 400, 225
-FPS, SECONDS = 60, 30
+FPS, SECONDS = 60, 45
 FRAMES = FPS * SECONDS
 QA = Path(__file__).resolve().parent / "qa"
 
@@ -134,13 +134,18 @@ def audit(path, report):
     if blank or freezes:
         errors.append("Blank frame or frozen interval detected")
     if count > max(targets):
-        sheet.save(QA / "film.jpg", quality=95, subsampling=0)
+        sheet.save(QA / ("compact.jpg" if SECONDS==30 else "film.jpg"), quality=95, subsampling=0)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("movie", type=Path, nargs="?", default=QA.parent/"SlimeDuel.mp4")
     path = parser.parse_args().movie.resolve()
+    global FRAMES, SECONDS, TIMES
+    if path.name.lower() == "compact.mp4":
+        SECONDS = 30
+        FRAMES = FPS * SECONDS
+        TIMES = tuple(t*2/3 for t in TIMES)
     QA.mkdir(exist_ok=True)
     report = {"movie": path.name, "errors": []}
     try:
@@ -149,7 +154,7 @@ def main():
         report["errors"].append(str(exc))
     report["passed"] = not report["errors"]
     output = json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False)
-    (QA / "final.json").write_text(output + "\n", encoding="utf-8")
+    (QA / ("compact.json" if SECONDS==30 else "final.json")).write_text(output + "\n", encoding="utf-8")
     print(output)
     return int(not report["passed"])
 

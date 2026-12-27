@@ -1,6 +1,5 @@
-"""Extract V12 storyboard frames from the final SlimeDuel.mp4 in one pass."""
+"""Extract V13 storyboard frames from the final SlimeDuel.mp4 in one pass."""
 import argparse
-import ast
 import json
 from pathlib import Path
 import re
@@ -8,27 +7,43 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 QA = ROOT / 'qa'
-TOTAL, FPS = 1800, 60
-COVER = '結界相撞'
+TOTAL, FPS = 2700, 60
+COVER = '由外而內'
+COLUMNS = 6
+FLASHES = (16.08, 20.49, 23.22, 38.85, 42.47)
+
+
+def clean_poster(start, preferred, end, transitions):
+    """Keep the chosen moment unless a camera handoff or a flash covers it."""
+    candidates = sorted(range(start+1, end), key=lambda frame: (abs(frame-preferred), -frame))
+    # For a short reaction shot, a frame just outside the blend is still safe.
+    for margin in (1, 0):
+        for frame in candidates:
+            if (all(abs(frame-key) >= span*FPS+margin for key, span, *_ in transitions)
+                    and all(abs(frame-second*FPS) > 4 for second in FLASHES)):
+                return frame
+    raise ValueError(f'No unblended thumbnail available for frames {start}..{end-1}')
 
 
 def load_index():
     page = (ROOT / 'storyboard.html').read_text(encoding='utf-8')
     shots = json.loads(re.search(r'const shots=(\[.*?\]);', page, re.S).group(1))
     starts = [r[0] for r in shots]
-    assert len(shots) == 26 and starts[0] == 0
+    assert len(shots) == 42 and starts[0] == 0
     assert len({r[2] for r in shots}) == len(shots)
     assert COVER in {r[2] for r in shots}
-    assert {943, 1431}.issubset(starts)
-    # Read the camera intervals without importing the renderer or touching GL.
-    source = (ROOT / 'night.py').read_text(encoding='utf-8')
-    expr = re.search(r'^CUTS\s*=\s*(\[.*?\])', source, re.M | re.S)
-    transitions = ast.literal_eval(expr.group(1))
-    for (start, poster, title, desc), stop in zip(shots, starts[1:]+[TOTAL]):
+    assert {550, 981, 1260, 1444, 1980, 2427, 2548}.issubset(starts)
+    assert all(f'{t:.2f}' in page for t in FLASHES)
+    assert all(f'href="{name}.mp4"' in page for name in ('SlimeDuel', 'LastCut', 'Compact'))
+    assert TOTAL-starts[-5] == 273  # The 4.55-second ending starts on frame 2427.
+    # The film constructs its camera handoffs dynamically in master frames.
+    from axiom import CUTS
+    transitions = tuple(CUTS)
+    for shot, stop in zip(shots, starts[1:]+[TOTAL]):
+        start, poster, title, desc = shot
         assert type(start) is int and type(poster) is int and start < poster < stop
         assert title.strip() and desc.strip()
-        for frame, span, *_ in transitions:
-            assert abs(poster-frame) > span*FPS+1, (title, poster, frame, span)
+        shot[1] = clean_poster(start, poster, stop, transitions)
     return shots
 
 
@@ -43,7 +58,7 @@ def extract(shots):
     command = [ff.get_ffmpeg_exe(), '-nostdin', '-loglevel', 'error', '-xerror',
                '-i', str(movie), '-map', '0:v:0', '-vf', 'select='+pick,
                '-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1']
-    board = Image.new('RGB', (1440, 270*((len(shots)+2)//3)), '#070f24')
+    board = Image.new('RGB', (480*COLUMNS, 270*((len(shots)+COLUMNS-1)//COLUMNS)), '#101726')
     draw = ImageDraw.Draw(board)
     with subprocess.Popen(command, stdout=subprocess.PIPE) as decoder:
         try:
@@ -56,13 +71,13 @@ def extract(shots):
                     image.save(QA / 'cover.jpg', quality=96, subsampling=0)
                 card = image.resize((480, 270), Image.Resampling.LANCZOS)
                 card.save(QA / f'{i+1:02}.jpg', quality=94, subsampling=0)
-                # Centre the final pair. Only the overview carries the frame labels.
-                row, col = divmod(i, 3)
-                x = col*480 + (3-min(3, len(shots)-row*3))*240
+                # Keep clean thumbnail cards. Time labels belong to the contact sheet only.
+                row, col = divmod(i, COLUMNS)
+                x = col*480
                 y = row*270
                 board.paste(card, (x, y))
                 draw.rectangle((x+8,y+8,x+110,y+30), fill='#081027')
-                draw.rectangle((x+8,y+8,x+10,y+30), fill='#ff627e' if i%2 else '#67ebff')
+                draw.rectangle((x+8,y+8,x+10,y+30), fill='#f0ce90' if i in (0, 9, 15, 22, 31, 37) else '#9bd9ef')
                 draw.text((x+16, y+12), f'{i+1:02}   {poster/FPS:05.2f} s', fill='#edf6ff')
             if decoder.stdout.read(1):
                 raise ValueError('Unexpected extra frame data')

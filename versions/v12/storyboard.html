@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070d22">
+<title>史萊姆魔法大戰｜新宿斷層 · 版本 12</title>
+<style>
+:root{color-scheme:dark;--ice:#67ebff;--pink:#ff627e;--ink:#edf6ff;--muted:#a4b1ce;--line:#293653;--navy:#080f24;--num:Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft JhengHei UI",sans-serif;background:radial-gradient(ellipse at 3% -8%,#07345b70,transparent 53%),radial-gradient(ellipse at 86% 2%,#4f1b4b50,transparent 41%),#060b1c;min-height:100vh}
+main{width:min(1550px,94vw);margin:auto;padding:22px 0 28px}
+header,.brand,.links,.controls,.tools,.transport,.caption,.asideHead,.meta,.notice{display:flex;align-items:center}
+header,.controls,.caption,.asideHead{justify-content:space-between}
+header{margin:0 0 19px;gap:14px}
+.brand{gap:17px}
+svg{display:block}
+.brand svg{width:74px;filter:drop-shadow(0 0 13px #45c5fe44)}
+.kicker{font:700 11px/1.4 var(--num);color:var(--ice);letter-spacing:.19em}
+.kicker i{font-style:normal;color:var(--pink)}
+h1,h2,p{margin:0}
+h1{font:750 clamp(21px,2.05vw,32px)/1.37 "Microsoft JhengHei UI",sans-serif;letter-spacing:.045em}
+h1 span{color:#bdeeff}
+a{color:var(--ice);text-decoration:none}
+a:hover{color:white}
+.links{gap:20px}
+.meta{font:13px/1.4 var(--num);color:var(--muted);gap:16px}
+.download{display:flex;gap:8px;align-items:center;border:1px solid #3d6984;border-radius:8px;padding:8px 13px;font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(305px,24vw,390px);gap:clamp(16px,2.15vw,32px)}
+.screen{position:relative;border:1px solid #344467;overflow:hidden;background:#030617;box-shadow:0 15px 55px #01041571;border-radius:13px;aspect-ratio:16/9}
+video{display:block;width:100%;height:100%;object-fit:contain}
+.notice{gap:7px;color:#ffbbca;font-size:13px;letter-spacing:.02em;margin:9px 0}
+.notice svg{color:#ff7998;flex-shrink:0}
+.controls{flex-wrap:wrap;gap:9px;padding:9px 0 14px;border-bottom:1px solid var(--line)}
+.transport,.tools{gap:7px}
+button,select{background:#15203c;border:1px solid #354567;line-height:1.35;font-size:14px;font-family:inherit;font-weight:600;color:inherit;white-space:nowrap;border-radius:8px;cursor:pointer;padding:9px 12px}
+button:hover,select:hover{background:#253457}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+button[aria-pressed=true]{color:#fff;background:#77294d;border-color:var(--pink)}
+#play{min-width:86px;color:#062038;background:var(--ice);border-color:transparent}
+#play:hover{background:#c2f6ff}
+#time{font:700 clamp(15px,1.21vw,20px)/1.2 var(--num);color:var(--ice);margin-left:8px}
+#idx{font:13px var(--num);color:var(--muted)}
+#progress{display:flex;gap:2px;height:20px;align-items:stretch;position:relative}
+#progress button{position:relative;border:0;border-radius:0;background:none;padding:0;min-width:0}
+#progress button::before{content:"";position:absolute;top:6px;bottom:6px;left:0;right:0;border-radius:2px;background:var(--tone);opacity:.35}
+#progress button[aria-current=true]::before,#progress button:hover::before{opacity:1;top:3px;bottom:3px}
+#playhead{position:absolute;top:0;bottom:0;width:2px;pointer-events:none;background:white;box-shadow:0 0 8px #fff}
+#progress .flash::after{content:"";position:absolute;left:0;top:0;width:5px;height:5px;transform:rotate(45deg);background:#ffd797}
+.caption{align-items:flex-start;gap:20px;padding:13px 0}
+h2{display:flex;align-items:baseline;gap:10px;letter-spacing:.044em;font-size:21px}
+#chapterNo{font:700 16px var(--num);color:var(--ice)}
+#detail{color:#c7d5ed;margin-top:5px}
+.hint{font-size:13px;color:var(--muted);white-space:nowrap;line-height:1.85}
+kbd{border:1px solid var(--line);border-radius:4px;padding:1px 6px;font:12px var(--num);color:#d4dbf2}
+aside{display:flex;flex-direction:column;min-height:100%;height:0;background:#0b142b80;border:1px solid #2b3855;border-radius:13px;overflow:hidden}
+.asideHead{padding:13px 15px;border-bottom:1px solid var(--line);font-weight:700;letter-spacing:.12em}
+#rowid{font:13px var(--num);color:var(--ice)}
+#cuts{overflow:auto;padding:7px;scrollbar-color:#374568 transparent;scrollbar-width:thin}
+.cut{width:100%;display:grid;grid-template-columns:101px minmax(0,1fr);gap:12px;align-items:center;background:none;border-color:transparent;margin:2px 0;text-align:left;padding:7px;border-radius:9px;white-space:normal;position:relative}
+.cut img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#102042;border-radius:5px}
+.cut small{font:12px/1.5 var(--num);color:var(--muted);display:block;white-space:nowrap}
+.cut i{font:700 13px var(--num);font-style:normal;color:var(--tone);margin-right:7px}
+.cut b{display:block;margin-top:3px;letter-spacing:.03em;font-size:15px}
+.cut[aria-current=true]{border-color:var(--tone);background:#182948}
+.cut[aria-current=true] b{color:var(--tone)}
+#error{padding:13px;color:#ffc0c8;background:#53152c;border-radius:8px}
+@media(max-width:1110px){.layout{grid-template-columns:minmax(0,1fr)}aside{height:auto;min-height:0}#cuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(258px,1fr));overflow:visible}.meta{display:none}}
+@media(max-width:650px){main{padding-top:14px}.brand{gap:8px}.brand svg{width:42px}.kicker{font-size:9px;letter-spacing:.1em}h1{font-size:clamp(15px,4.32vw,20px);letter-spacing:0}.download{font-size:12px;padding:6px 8px}.download span,.hint{display:none}header{gap:4px;margin-bottom:13px}.controls{gap:11px}.tools{width:100%;justify-content:space-between}.notice{font-size:12px}.layout{gap:9px}.cut{grid-template-columns:95px minmax(0,1fr)}button,select{padding:8px 10px}.caption{padding-top:10px}h2{font-size:19px}}
+@media(max-width:395px){#idx{display:none}.transport{justify-content:space-between;width:100%}.notice{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand">
+ <svg viewBox="0 0 104 65" aria-hidden="true">
+ <path d="M6 48 Q1 37 12 26 Q6 7 18 11 L26 17 Q29 14 36 5 Q45 5 39 21 Q54 28 46 46 Q41 57 16 54Z" fill="#52dfff"/>
+ <path d="M59 48 Q52 31 63 23 L63 9 L76 17 Q82 13 90 16 L95 8 L96 24 Q113 58 77 54 Q65 54 59 48Z" fill="#ff5278"/>
+ <path d="M36 65 59 30 50 31 73 0 60 26 71 25Z" fill="#f7faff"/>
+ <path d="M22 33 25 38M36 33 34 38M70 34 72 39M84 34 82 39" stroke="#11203e" stroke-width="5" stroke-linecap="round"/>
+ </svg>
+ <div><div class="kicker">SLIME DUEL　/　SHINJUKU　<i>V.12</i></div><h1>史萊姆魔法大戰<span>｜新宿斷層</span></h1></div>
+ </div>
+ <div class="links"><div class="meta"><span>1920 × 1080</span><span>60 FPS</span><span>00:30</span></div>
+ <a class="download" download href="SlimeDuel.mp4" aria-label="下載影片"><span>下載影片</span><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 14v3h14v-3"/></svg></a></div>
+</header>
+<div class="layout">
+ <section aria-label="影片播放器">
+  <div class="screen"><video controls playsinline preload="auto" src="SlimeDuel.mp4" poster="qa/cover.jpg" aria-label="史萊姆魔法大戰｜新宿斷層" aria-describedby="notice"></video></div>
+  <div id="error" role="alert" hidden>影片無法載入。請先解壓縮整個資料夾，確認 SlimeDuel.mp4 和本頁放在一起，再用 Chrome 或 Edge 開啟。</div>
+  <p class="notice" id="notice"><svg viewBox="0 0 22 22" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m11 2 10 18H1Z"/><path d="M11 8v6m0 1.4v1.8"/></svg>15.72 秒與 23.85 秒附近有快速明暗切換，時間軸以菱形標示。</p>
+  <div id="progress" role="group" aria-label="分段時間軸"><span id="playhead"></span></div>
+  <div class="controls">
+   <div class="transport">
+    <button id="play">▶ 播放</button>
+    <button id="prev" title="上一格（←）" aria-label="上一格">◀Ⅰ</button>
+    <button id="next" title="下一格（→）" aria-label="下一格">Ⅰ▶</button>
+    <output id="time" title="分、秒、格">00:00:00</output>
+    <span id="idx">0000 / 1799</span>
+   </div>
+   <div class="tools"><button id="all">從頭播放</button><button id="repeat" aria-pressed="false">循環本段</button>
+    <select id="rate" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value=".75">0.75 ×</option><option value="1" selected>1 ×</option></select>
+   </div>
+  </div>
+  <div class="caption"><div><h2><span id="chapterNo"></span><span id="name"></span></h2><p id="detail"></p></div>
+   <div class="hint"><kbd>空白鍵</kbd>　播放／暫停<br><kbd>←</kbd> <kbd>→</kbd>　逐格檢視</div>
+  </div>
+ </section>
+ <aside><div class="asideHead">分鏡索引 <span id="rowid">01 / 26</span></div><nav id="cuts" aria-label="分鏡索引"></nav></aside>
+</div>
+</main>
+<script>
+const shots=[
+  [0,26,"雨夜對峙","新宿的霓虹映在斑馬線上。藍守住街口左側，紅在另一端等牠出招。"],
+  [45,91,"藍方蓄電","藍壓低身體，讓三道電光環對準同一條直線。"],
+  [109,134,"磁軌光炮","藍被後座力推開。鏡頭追著炮口前的電光，橫越整條街。"],
+  [151,182,"紅盾攔截","紅撐起圓盾。炮光打在盾心，連著盾和紅一起往後推。"],
+  [202,229,"碎盾突進","盾面迸成碎片。雙方趁光炮消散，同時衝向街心。"],
+  [261,298,"第一輪交拳","藍先一步命中。紅穩住身體，趁藍追近時回了一拳。"],
+  [336,380,"空中換位","藍一拳把紅打上半空。紅從高處回擊，藍彈起追上，再從上方出拳。"],
+  [445,453,"砸穿路面","鏡頭轉向地面。紅砸進柏油路，積水和碎石一起往外飛。"],
+  [499,517,"貼地反擊","紅從坑邊送出一道貼地斬擊，逼藍跳起，兩邊重新拉開距離。"],
+  [558,578,"雙方展開結界","藍先在身邊張開結界。紅迎著藍光，撐開自己的赤色結界。"],
+  [669,691,"結界相撞","赤色和藍色的邊界在街心互相擠壓。看交界處的電弧，就能看出哪邊在往前推。"],
+  [745,794,"裂開的結界","兩側先後崩出碎片。13.05 秒，街心爆開，兩層結界一同消散。"],
+  [843,895,"紅方連拳","紅搶回主動，連出兩拳。藍被壓到低處，反而收緊身體，把電光聚到拳上。"],
+  [943,964,"藍方重擊","藍從低處彈起，迎面一擊把紅打飛。兩邊再次隔著路口相望。"],
+  [994,1065,"召喚晶隼與角狼","紅召來兩頭晶獸。晶隼在上方展翼，角狼壓低身體，分別瞄準藍的頭頂與腳下。"],
+  [1103,1112,"壓低躲過晶隼","晶隼俯衝。藍留在原地，把身體壓到最低，讓利爪擦過頭頂。"],
+  [1154,1161,"躍過角狼","角狼緊接著從低處撲來。藍把剛壓扁的身體彈起，從狼背上方越過。"],
+  [1207,1244,"雷網收攏","兩頭晶獸回身時，藍用雷網把牠們一起鎖住。20.84 秒，晶隼和角狼碎裂。"],
+  [1272,1358,"兩顆磁極","紅朝旋轉的兩顆磁極之間射出一道光。藍隨即收窄軌道，把這道光夾在中間。"],
+  [1391,1403,"磁極合體","兩顆磁極合成一顆紫色核心，電弧沿著球面向外竄。"],
+  [1431,1457,"街心大爆炸","紫色核心爆開，路面又多了一道坑。衝擊波帶著碎石把雙方推開。"],
+  [1527,1548,"雨中的藍","藍站在雨裡。爆炸的光已經退去，攻勢也停了下來。"],
+  [1578,1598,"指向街道","紅睜開眼，笑著指向街道。三道細長的紅光在手邊亮起。"],
+  [1619,1636,"瞳孔一縮","鏡頭貼近藍的眼睛。藍看出異樣時，瞳孔猛然收緊。"],
+  [1648,1704,"空間斬","一道斬線穿過街口。27.65 秒，藍的身體沿著斬線分開。"],
+  [1748,1765,"兩半落地","藍分開的兩半落回路面，各自輕輕彈起。兩圈水波在雨中散開。"]
+];
+const $=selector=>document.querySelector(selector),video=$('video');
+const end=i=>shots[i+1]?.[0]??1800;
+const pad=(n,k=2)=>String(n).padStart(k,'0');
+const stamp=f=>'00:'+pad(Math.floor(f/60))+':'+pad(f%60);
+const seconds=f=>(f/60).toFixed(2);
+let index=-1, repeat=-1, frame=0;
+const bars=[];
+const cards=shots.map(([first,poster,title],i)=>{
+  const card=document.createElement('button');
+  const bar=document.createElement('button');
+  const tone=[3,4,6,7,8,11,12,14,22,23,24,25].includes(i)?'var(--pink)':'var(--ice)';
+  card.className='cut';
+  card.style.setProperty('--tone',tone);
+  card.innerHTML='<img src="qa/'+pad(i+1)+'.jpg" alt=""><span><small><i>'+pad(i+1)+'</i>'+seconds(first)+' – '+seconds(end(i))+' s</small><b>'+title+'</b></span>';
+  const label=title+'，從 '+seconds(first)+' 秒開始';
+  card.setAttribute('aria-label',label);
+  bar.setAttribute('aria-label','第 '+(i+1)+' 段');
+  bar.title=label;
+  bar.style.setProperty('--tone',tone);
+  bar.style.flex=String(end(i)-first);
+  if(first===943||first===1431)bar.className='flash';
+  card.onclick=bar.onclick=()=>{
+    if(repeat>=0)repeat=i;
+    seek(first);
+    start();
+    if(innerWidth<=1110)$('.screen').scrollIntoView({block:'start'});
+  };
+  $('#progress').insertBefore(bar,$('#playhead'));
+  bars.push(bar);
+  $('#cuts').append(card);
+  return card;
+});
+function display(n,follow=true){
+  frame=Math.max(0,Math.min(1799,n));
+  $('#time').textContent=stamp(frame);
+  $('#idx').textContent=pad(frame,4)+' / 1799';
+  $('#playhead').style.left=100*frame/1800+'%';
+  let i=0;
+  while(i<shots.length-1&&shots[i+1][0]<=frame)i++;
+  if(i===index)return;
+  if(index>=0)for(const node of [cards[index],bars[index]])node.removeAttribute('aria-current');
+  index=i;
+  for(const node of [cards[i],bars[i]])node.setAttribute('aria-current','true');
+  $('#chapterNo').textContent=pad(i+1);
+  $('#rowid').textContent=pad(i+1)+' / '+shots.length;
+  $('#name').textContent=shots[i][2];
+  $('#detail').textContent=shots[i][3];
+  if(follow&&innerWidth>1110){
+    const box=$('#cuts'),b=box.getBoundingClientRect(),c=cards[i].getBoundingClientRect();
+    if(c.bottom>b.bottom||c.top<b.top)box.scrollTop+=c.top-b.top-.39*box.clientHeight;
+  }
+}
+function setLoop(i){repeat=i;$('#repeat').setAttribute('aria-pressed',String(i>=0))}
+function seek(n){
+  const f=Math.max(0,Math.min(1799,n));
+  if(repeat>=0&&(f<shots[repeat][0]||f>=end(repeat)))setLoop(-1);
+  display(f);
+  video.currentTime=(f+.12)/60;
+}
+async function start(){
+  if(video.ended)seek(0);
+  try{await video.play()}catch(e){if(e.name!=='AbortError')$('#error').hidden=false}
+}
+function toggle(){video.paused?start():video.pause()}
+function step(delta){video.pause();seek(frame+delta)}
+function refresh(current){
+  const f=Math.floor(current*60+.0001);
+  if(!video.paused&&repeat>=0&&f>=end(repeat))seek(shots[repeat][0]);
+  else display(f);
+}
+if('requestVideoFrameCallback' in video){
+  function tick(_,meta){if(!video.seeking&&!video.paused)refresh(meta.mediaTime);video.requestVideoFrameCallback(tick)}
+  video.requestVideoFrameCallback(tick);
+}else{
+  function tick(){if(!video.seeking&&!video.paused)refresh(video.currentTime);requestAnimationFrame(tick)}
+  requestAnimationFrame(tick);
+}
+video.addEventListener('seeked',()=>{if(!video.seeking)refresh(video.currentTime)});
+video.addEventListener('play',()=>{$('#play').textContent='Ⅱ 暫停'});
+video.addEventListener('pause',()=>{$('#play').textContent='▶ 播放'});
+video.addEventListener('ended',()=>{if(repeat>=0){seek(shots[repeat][0]);start()}else display(1799)});
+video.addEventListener('error',()=>{$('#error').hidden=false});
+if(video.error)$('#error').hidden=false;
+$('#play').onclick=toggle;
+$('#prev').onclick=()=>step(-1);
+$('#next').onclick=()=>step(1);
+$('#all').onclick=()=>{setLoop(-1);seek(0);start()};
+$('#repeat').onclick=()=>{if(repeat<0){setLoop(index);seek(shots[index][0]);start()}else setLoop(-1)};
+$('#rate').onchange=e=>{video.playbackRate=+e.target.value};
+window.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(['Space','ArrowLeft','ArrowRight'].includes(e.code)){
+    e.preventDefault();
+    if(e.code==='Space')toggle();else step(e.code==='ArrowLeft'?-1:1);
+  }
+},true);
+display(0,false);
+</script>
+</body>
+</html>
