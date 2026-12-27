@@ -1,14 +1,17 @@
-# 史萊姆魔法大戰　烈焰火龍 05
+# 史萊姆魔法大戰　碎星 06
 
-[下載 30 秒正片](https://github.com/shawn0620/ICG/raw/refs/heads/main/SlimeDuel.mp4)　·　[烈焰火龍穿環](https://github.com/shawn0620/ICG/raw/refs/heads/main/Dragon.mp4)　·　[魔法陣與水柱](https://github.com/shawn0620/ICG/raw/refs/heads/main/Geyser.mp4)　·　[只看水刃段落](https://github.com/shawn0620/ICG/raw/refs/heads/main/Waterblade.mp4)　·　[21 格分鏡](qa/storyboard.jpg)　·　[粒子效果對照](qa/geometry.jpg)
+[下載 30 秒正片](https://github.com/shawn0620/ICG/raw/refs/heads/main/SlimeDuel.mp4)　·　[水刃碎星 3.35 秒](https://github.com/shawn0620/ICG/raw/refs/heads/main/Impact.mp4)　·　[烈焰火龍穿環](https://github.com/shawn0620/ICG/raw/refs/heads/main/Dragon.mp4)　·　[魔法陣與水柱](https://github.com/shawn0620/ICG/raw/refs/heads/main/Geyser.mp4)　·　[只看水刃段落](https://github.com/shawn0620/ICG/raw/refs/heads/main/Waterblade.mp4)　·　[21 格分鏡](qa/storyboard.jpg)　·　[粒子效果對照](qa/geometry.jpg)
 
-![史萊姆魔法大戰劇照](qa/cover.jpg)
+![水刃從碰觸隕石到碎石飛散的八個瞬間](qa/impact.jpg)
 
-一部 30 秒的 OpenGL 3D 短片。紅從金色法陣召出烈焰火龍。藍迅速膨脹，身體中央開出一個洞。火龍從洞裡穿過，直撞湖後的山峰。趁著煙塵升起，紅逼近湖面，藍已經看準牠的落點。湖面亮起法陣，一道藍色水柱把紅送上高空。紅翻過兩座浮島，砸進第三座的岩面，又借力起跳，從高空召來隕石。藍閉眼深吸一口氣，身體裡冒出氣泡，一縷白霧從嘴角飄出。等楓葉輕觸湖面，牠睜開眼睛，從嘴裡吐出一道月牙水刃。牠們最後一次交鋒留下的水滴，竟然也會笑。
+**碎星**　20.23 秒水刃碰上隕石。刀鋒切入的一瞬間，畫面褪成銀灰，冰藍色沿著裂縫往外跑。波前掃過天際，明暗反轉。橘紅的火光從切面透出，20.52 秒岩塊向兩側爆開。
+
+一部 30 秒的 OpenGL 3D 短片。紅從金色法陣召出烈焰火龍。藍迅速膨脹，身體中央開出一個洞。火龍從洞裡穿過，直撞湖後的山峰。趁著煙塵升起，紅逼近湖面，藍已經看準牠的落點。湖面亮起法陣，一道藍色水柱把紅送上高空。紅翻過兩座浮島，砸進第三座的岩面，又借力起跳，從高空召來隕石。藍閉眼深吸一口氣，身體裡冒出氣泡，一縷白霧從嘴角飄出。等楓葉輕觸湖面，牠睜開眼睛，從嘴裡吐出一道月牙水刃。水刃劈開隕石，擦著紅的臉頰飛過。牠們最後一次交鋒留下的水滴，竟然也會笑。
 
 ## 播放與逐格檢視
 
 - 直接開啟 **SlimeDuel.mp4**。影片為 H.264、1920 × 1080、60 fps、1,800 幀，聲音為 48 kHz 雙聲道 AAC。
+- **Impact.mp4** 從 18.60 秒到 21.95 秒，包含藍睜眼、吐出水刃、切開隕石、碎片爆開和紅側身閃避。正片及節錄的切擊段落有快速的全畫面色彩與明暗變化。想逐格看可以開啟分鏡播放器，點「水刃碎星」，暫停後按左右鍵。
 - **Dragon.mp4** 收錄第 98 至 335 格，約 3.97 秒。從紅召喚火龍到藍開洞躲過，鏡頭穿出水環後追到山峰爆炸。
 - **Geyser.mp4** 收錄第 336 至 583 格，約 4.13 秒。從雙陣展開到水柱擊飛紅方與落地。
 - **Waterblade.mp4** 收錄第 797 至 1,326 格，共 530 格，從背後仰拍隕石一路接到紅閃過水刃。
@@ -40,13 +43,15 @@
 - **山景**　`caldera.py` 生成後山、前坡與遠景。撞擊後分階段繪製亮裂紋、膨脹的火團、碎石和煙霧。
 - **魔法陣與水柱**　`tidal_seal` 讓兩圈符文反向旋轉，光線連接施法者與目標。水柱由 `geyser` 曲面網格與 GLSL 材質共同塑形。捲曲水流從柱身分出，頂端水花受重力拉回湖面。擊中後的飛行約 2.69 秒，水平跨越 19.8 個場景單位。攝影機先抬高、後拉遠，再跟著角色下降，途中兩座浮島的葉子依序被氣流捲起。
 - **時間軸**　`slime.py` 的 `BEATS` 逐對記錄動畫時間和播放秒數。`story_time` 把每格播放時間換成場景參數，`screen_time` 讓水柱、飛行與水刃按實際秒數運動。所有影格均重新渲染。
+- **轉場**　八處同場景的鏡位變化以兩側相機參數的差值平滑銜接，保留角色的位移。另九處則在切點前後短暫繪製兩個視角。鏡頭沿動作方向轉動，在後處理階段加入方向模糊並移動交界。楓葉落水的轉場改用從中心向外擴展的圓弧。
+- **碎星**　GLSL 後處理依時間、畫面亮度、邊緣對比和斬線距離控制四段色彩。鏡頭持續推近，岩層的缺口在 3D 空間打開，碎石往斬線兩側飛出。聲音先收細，加入玻璃延展與短促的裂響，讓出最後的爆破重音。
 - **水刃篇** 在變形前的角色座標中計算 44 個氣泡中心與半徑，片段著色器在折射方向上找出最近交點，再繪製表情。楓葉的葉尖、鋸齒和彎折由曲面網格產生，葉脈由著色器繪製。噴流起點跟隨嘴巴，每股水流在前端散開，與單獨飛行的三維月牙水刃銜接。
 - **表情與力道**　藍壓低眉頭、閉眼凝神，從吸氣到睜眼都保持嘴巴微張，發射時才張大。白霧跟著畫面右側的嘴角移動，向外捲開，避免遮住眼睛。吐氣聲也偏向右側。噴流緊貼嘴部，離口後水刃和角色各自移動。反衝配合阻尼、分段濺水、短暫運鏡震動與破空聲，0.2 秒內角色沿湖面後退約 2.66 個場景單位，切鏡前共滑出約 4.32 個場景單位。水刃離口至命中歷時 1.35 秒。
 - **realm.py** 產生湖畔橋廊、塔樓、浮島、星環與植被。渲染器依序處理光源深度、鏡面攝影機、主攝影機的不透明物件，再拷貝已繪場景供透明角色取樣，最後疊加粒子與後處理。使用深度測試、陰影貼圖、4× MSAA、景深和泛光。
 - **折射和流體** 採用螢幕空間折射、Fresnel 邊光、程序紋理、沿曲線生成的水柱、波紋及帶重力與阻力的粒子。看不到畫面外的折射資訊，沒有做全域光線追蹤、有限元素軟體或網格流體求解。
 - **Geometry Shader** 可直接搜尋 `slime.py` 的 `PG` 和 `self.ss.render`。頂點著色器計算粒子位移。幾何著色器接收 POINTS，按位置、視角、方向與長寬比，逐點呼叫四次 `EmitVertex()` 和一次 `EndPrimitive()`，輸出兩個三角形。片段著色器畫出光斑、星芒、水珠和速度線。
 - **聲音與沿用素材**　以同一個圖學專案《星果》V3 的 OpenGL 程式為起點，沿用該片以 Sound 生成的原創配樂 **score.wav**。本片 **foley.py** 合成新動作音效，**finish.py** 做配樂閃避、等化、立體聲混音和封裝。本片使用程式建模與即時計算的場景資料，以固定時間步逐格離線輸出。
-- [水柱與水刃 04](https://github.com/shawn0620/ICG/tree/35e321c483b8b8dcd0ef696b44a25041216d0b2d)、[水刃篇 03](https://github.com/shawn0620/ICG/tree/5b098278ee0d5771a573425845558b14fbb57d8f)和[《星果》第三版影片與原始碼](https://github.com/shawn0620/ICG/tree/7ee1e4cea6ae5da720eb8fadc2491839b5898a0e)保存在先前的提交中。
+- [烈焰火龍 05](https://github.com/shawn0620/ICG/tree/bbca0fd4f0740d456a2eaa41a82c837c5b8ad249)、[水柱與水刃 04](https://github.com/shawn0620/ICG/tree/35e321c483b8b8dcd0ef696b44a25041216d0b2d)、[水刃篇 03](https://github.com/shawn0620/ICG/tree/5b098278ee0d5771a573425845558b14fbb57d8f)和[《星果》第三版影片與原始碼](https://github.com/shawn0620/ICG/tree/7ee1e4cea6ae5da720eb8fadc2491839b5898a0e)保存在先前的提交中。
 
 ## 重新輸出
 
@@ -55,7 +60,7 @@
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -B slime.py --width 864 --still 2.74 3.87 4.73 5.17 5.95 6.49 7.33 17.86 19.96 20.84 23.59 29.85
+.\.venv\Scripts\python.exe -B slime.py --width 864 --still 2.74 3.87 4.73 5.17 5.95 6.49 7.33 17.86 19.96 20.25 20.35 20.43 20.49 20.84 23.59 29.85
 .\.venv\Scripts\python.exe -B slime.py --width 1920 --fps 60
 .\.venv\Scripts\python.exe -B foley.py
 .\.venv\Scripts\python.exe -B finish.py --audio-only
@@ -72,9 +77,10 @@ python -m venv .venv
 | --- | --- | --- |
 | verify_story.py | 60 組姿勢、穿環時的龍身與洞口間距、撞山座標、雙方的螢幕間距、施法與噴湧順序、飛行軌跡、口型、白霧方向、楓葉落水、反衝與水刃命中位置 | qa/motion.json |
 | check_movie.py | 解碼、時間戳、影格張數、重複格、黑畫面和停格 | qa/final.json |
-| verify_sync.py | 25 處 AAC 解碼訊號相對於混音母帶的取樣偏差。這項測試只檢查封裝前後的音訊時間 | qa/sync.json |
-| verify_effects.py | 800 × 450 下，28 個有可見特效的樣本加一個負對照。17.93 秒楓葉特寫由水面材質繪出漣漪，開關粒子時畫面相同 | qa/geometry.json |
-| excerpt.py | 火龍、水柱和水刃三段影片的逐格差異、時間戳和取樣長度 | qa/dragon.json、qa/geyser.json、qa/excerpt.json |
+| verify_cuts.py | 17 處鏡位變化、撞擊前後的相鄰影格差異和四個色彩階段 | qa/cuts.json、qa/impact.jpg |
+| verify_sync.py | 30 處 AAC 解碼訊號相對於混音母帶的取樣偏差。這項測試只檢查封裝前後的音訊時間 | qa/sync.json |
+| verify_effects.py | 800 × 450 下，31 個有可見特效的樣本加一個負對照。17.93 秒楓葉特寫由水面材質繪出漣漪，開關粒子時畫面相同 | qa/geometry.json |
+| excerpt.py | 火龍、水柱、水刃和碎星四段影片的逐格差異、時間戳和取樣長度 | qa/dragon.json、qa/geyser.json、qa/excerpt.json、qa/impact.json |
 | finish.py --audio-only | 音源、增益、各段音量、四倍取樣峰值與削波樣本數 | qa/mix.json |
 
 選用的播放器檢查位於 qa/player_test.cjs。若已安裝 Node.js、Playwright 及 Edge，可用 `node qa/player_test.cjs --edge` 以離線模式測試。這些工具僅供檢查播放器，播放影片與重建 3D 畫面不需安裝。

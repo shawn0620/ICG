@@ -13,7 +13,7 @@ S=lambda *p:np.diag(p if len(p)==3 else (p[0],)*3).astype('f')
 I=S(1.)
 O=V(0,0,0)
 # Original animation keys and their playback times. Render the entire scene
-# (including the shader clock) at each newly sampled pose, never blend frames.
+# (including the shader clock) at each pose, including both live views during a cut.
 BEATS=np.array([[0,0],[1.5,1.5],[2.35,2.08],[3.67,3.13],[4.92,4.12],[7.18,6.38],[8.95,8.95],[9.73,9.73],[13.917,13.267],[19.61,18.96],[19.913,19.45],[20.23,20.23],[30,30]],dtype='f8')
 def story_time(seconds):
     return float(np.interp(seconds,BEATS[:,1],BEATS[:,0]))
@@ -672,6 +672,9 @@ void main(){
             float f=smoothstep(20.196,20.449,t);
             float hit=smoothstep(.0,.074,t-20.166-.028*abs(x))*(1.-smoothstep(20.521,20.723,t));
             float cut=abs(y+.061*x*x+.074*noise(vec2(x*22.1,3.6))-.033);
+            float gap=.69*smoothstep(20.439,20.635,t)*(1.-smoothstep(20.635,20.718,t));
+            if(cut<gap) discard;
+            cut-=gap;
             float soft=exp(-cut*5.77);
             h=mix(h,vec3(.05,.44,.99),.97*hit*soft);
             h+=hit*(vec3(.03,.641,1.32)*soft+vec3(.915,1.28,1.55)*(1.-smoothstep(.021,.056+.082*f,cut)));
@@ -826,7 +829,9 @@ out vec2 st;
 void main(){st=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(2.*st-1.,0,1);}
 """
 POST="""#version 330
-uniform sampler2D img,dep,sunDepth;
+uniform sampler2D img,dep,sunDepth,otherView;
+uniform vec3 shutter;
+uniform int handoff;
 uniform mat4 fromClip;
 uniform float focal,aperture,flash,time;
 in vec2 st;
@@ -879,7 +884,88 @@ void main(){
     }
     float strike=smoothstep(20.207,20.238,time)*(1.-smoothstep(20.24,20.306,time));
     r+=vec3(.051,.167,.225)*strike;
+    // The cut passes through the whole exposure. Ink in the shadows, invert
+    // through the moving pressure front, then let the incandescent debris out.
+    if(time>20.208 && time<20.564){
+        float t=clamp((time-20.23)/.286,0.,1.);
+        vec2 p=(st-.5)*vec2(1.77778,1.);
+        vec2 dir=normalize(vec2(1.,.74));
+        float u=dot(p,dir), v=dot(p,vec2(-dir.y,dir.x));
+        float d=length(p),a=atan(p.y,p.x);
+        float slice=v+.065*u*u+.014-.048*t;
+        float rad=.018+1.1*pow(t,1.62);
+        float front=rad-d+.013*sin(a*9.+d*16.)+.008*sin(a*19.);
+        float wash=smoothstep(-.098,.067,front);
+        float shock=exp(-abs(front)*32.)+.43*exp(-abs(front-.052)*112.);
+        float reach=smoothstep(-.16,.064,t*2.56-.56-u);
+        float width=.0025+.009*t+.052*smoothstep(.62,1.,t);
+        float core=1.-smoothstep(.0,width,abs(slice));
+        float halo=exp(-abs(slice)*19.)*(.33+.67*t);
+        // Fine broken lines race across the face of the stone.
+        float spoke=a*2.22817+.063*sin(d*48.+a*7.)+.016*sin(d*133.-a*11.);
+        float fissure=abs(fract(spoke)-.5)*max(d,.02);
+        float split=exp(-fissure*247.)*smoothstep(-.19,.019,front)*
+                    (1.-smoothstep(.39,.72,d))*(.24+.76*shock);
+        vec3 luma=vec3(.27,.61,.12);
+        vec2 dx=vec2(.0011,0.),dy=vec2(0.,.00196);
+        vec3 gx=textureLod(img,st+dx,1.).rgb-textureLod(img,st-dx,1.).rgb;
+        vec3 gy=textureLod(img,st+dy,1.).rgb-textureLod(img,st-dy,1.).rgb;
+        float edge=clamp(1.23*length(vec2(dot(gx,luma),dot(gy,luma))),0.,1.);
+        float light=dot(clamp(r,0.,1.),luma);
+        float ink=smoothstep(.27,.86,light);
+        float ice=smoothstep(.13,.5,r.b-r.r+.12)*smoothstep(.52,.92,r.b);
+        float tone=mix(.79*ink,.81*(1.-ink),wash);
+        vec3 plate=mix(vec3(.019,.026,.105),vec3(.354,.747,1.),tone);
+        plate+=vec3(.54,.74,.86)*(edge*.81+ice*.62);
+        plate+=vec3(.217,.54,.82)*(shock*.64+split+halo*reach*1.78);
+        plate+=vec3(.97,1.,1.)*core*reach;
+        // Four beats, one continuous trajectory. Keep the slash white throughout.
+        float paper=smoothstep(.19,.86,light);
+        vec3 silver=vec3(.028+.77*paper+.41*edge+.44*ice);
+        silver+=vec3(.8,.92,1.)*(core+.49*halo)*reach;
+        vec3 printColor=mix(vec3(.045,.011,.104),vec3(1.,.922,.826),
+                            1.-smoothstep(.18,.79,light));
+        printColor+=vec3(.44,.12,.45)*edge+vec3(.38,.65,.92)*(shock+halo*reach+ice);
+        printColor+=vec3(.91,.95,1.)*(split+core*reach);
+        plate=mix(silver,plate,smoothstep(20.257,20.293,time));
+        float reverse=smoothstep(20.374,20.412,time);
+        plate=mix(plate,printColor,reverse);
+        float heat=1.42*smoothstep(20.439,20.553,time)-abs(slice)-.09*abs(u);
+        vec3 ember=mix(vec3(.088,.012,.092),vec3(1.,.331,.041),ink);
+        ember+=vec3(1.,.74,.25)*(.58*edge+halo+split+.55*shock);
+        ember+=vec3(.93,.98,1.)*core;
+        plate=mix(plate,ember,smoothstep(-.044,.16,heat)*smoothstep(.69,.87,t));
+        float returnColor=smoothstep(.124,.63,heat)*smoothstep(20.466,20.553,time);
+        float strength=smoothstep(20.208,20.239,time)*(1.-returnColor)*
+                       (1.-smoothstep(20.531,20.564,time));
+        r=mix(r,min(plate,vec3(1.)),strength);
+    }
     r=mix(r,vec3(1.,.937,.86),flash);
+    // Expose each moving camera along the pan. The second pass composites
+    // at a soft traveling edge, so two faces never linger on top of each other.
+    if(handoff!=0){
+        float u=shutter.x;
+        float weight=sin(3.14159*u);
+        vec2 lane=shutter.yz;
+        vec2 offset=st-.5;
+        bool iris=length(lane)<.01;
+        float distance=iris ? length(offset*vec2(1.43,1.))-.394 : dot(offset,lane);
+        vec2 vector=iris ? offset*.93 : lane;
+        vec2 stride=vector*vec2(.082,.134)*weight*weight;
+        vec3 streak=vec3(0.);
+        for(int i=-5;i<=5;i++){
+            vec2 point=st+stride*(float(i)/5.);
+            streak+=textureLod(img,clamp(point,.002,.998),1.+1.36*weight).rgb*(6.-abs(float(i)));
+        }
+        r=mix(r,min(vec3(1.),streak/36.),.87*weight*weight);
+        if(handoff==2){
+            float edge=1.62*u-.81-.79*distance;
+            float show=smoothstep(-.245,.245,edge);
+            vec3 prev=texture(otherView,st).rgb;
+            r=mix(prev,r,show);
+            if(iris) r+=vec3(.046,.103,.133)*weight*exp(-37.*abs(edge+.019));
+        }
+    }
     outp=vec4(r,1.);
 }
 """
@@ -904,6 +990,9 @@ class Render:
         self.scene=g.framebuffer([self.col],self.dep)
         self.aa=g.framebuffer([g.renderbuffer(self.size,4,samples=4,dtype='f2')],g.depth_renderbuffer(self.size,samples=4))
         self.output=g.simple_framebuffer(self.size)
+        self.previous=g.texture(self.size,4)
+        self.bridge=g.framebuffer([self.previous])
+        self.post['otherView']=3
         self.dummy=g.texture((2,2),4)
         self.sbuf=g.buffer(reserve=15*4*7500,dynamic=True)
         self.ss=g.vertex_array(self.particles,[(self.sbuf,"4f 4f 3f 4f","ps","tint","meta","motion")])
@@ -924,8 +1013,31 @@ class Render:
                 self.grid[key]=ib,vao
             ib,vao=self.grid[key];ib.write(np.asarray(part,dtype='f'))
     def frame(self,t,effects=True,measure=False):
-        t=story_time(t)
+        for cut,span,x,y in CUTS:
+            if abs(t-cut)<span:
+                # Sample both sides at playback speed on entry and exit, easing
+                # each view to its own boundary. No dependency on the last frame.
+                u=(t-cut+span)/(2.*span)
+                before=cut-max(.00001,span*(1.-u)**2)
+                after=cut+max(.00001,span*u*u)
+                ramp=(u,x,y)
+                _,a=self._view(before,effects,measure,1,ramp)
+                self.ctx.copy_framebuffer(self.bridge,self.output)
+                rgb,b=self._view(after,effects,measure,2,ramp)
+                return rgb,a+b
+        return self._view(t,effects,measure,0,(0.,0.,0.))
+    def _view(self,seconds,effects,measure,phase,ramp):
+        t=story_time(seconds)
         scene,eye,at,lens,bank,focus,ap=animate(t)
+        eye,at,lens,bank=tracking(seconds,eye,at,lens,bank)
+        if phase:
+            # Pan both real cameras through their outer handles. The departing
+            # subject clears the centre just as the next subject enters it.
+            u,x,y=ramp
+            right=unit(np.cross(at-eye,V(0,1,0)))
+            up=unit(np.cross(right,at-eye))
+            pan=(right*x+up*y)*np.linalg.norm(at-eye)*np.tan(radians(lens*.5))
+            at=at-pan*(u*u if phase==1 else -(1.-u)**2)*1.54
         self.upload(scene,'fg')
         g=self.ctx;m=self.mix
         self.dummy.use(3)
@@ -992,8 +1104,11 @@ class Render:
         self.post['focal']=np.linalg.norm(eye-at)*focus;self.post['aperture']=ap
         self.post['time']=t
         self.post['flash']=scene.flash
+        self.post['shutter']=ramp
+        self.post['handoff']=phase
+        self.previous.use(3)
         self.quad.render(vertices=3)
-        data=self.output.read(components=3,alignment=1)
+        data=None if phase==1 else self.output.read(components=3,alignment=1)
         err=g.error
         if err!='GL_NO_ERROR':raise RuntimeError(err)
         return data,count
@@ -1216,7 +1331,10 @@ def meteor(g,t,p,size):
         ux=sqrt(max(0.,1-y*y))
         r=.052+.167*((j*.731)%1.)
         v=phase@V(ux*sin(angle),y,ux*cos(angle))
-        g.geom('stone',p+size*v*(.99+.108*sin(t*4+j)),V(.87,1.3,.95)*size*r,'352031',62,phase@X(j))
+        shear=V(-.574,.819,0)
+        peel=smooth(20.37+.038*(j*.63%1),20.645,t)
+        offset=shear*np.sign(np.dot(v,shear))*peel*(.86+.37*cos(j))
+        g.geom('stone',p+size*v*(.99+.108*sin(t*4+j))+offset,V(.87,1.3,.95)*size*r,'352031',62,phase@X(j+peel))
         q=V(.734*cos(angle),.423,.697*sin(angle))
         q1=p+size*q
         length=size*(.741+1.245*sin(j*2.57+t*3.25)**2)
@@ -1338,8 +1456,8 @@ def blade_path(t):
     travel=blend(ORIGIN,HIT,f)
     travel+=V(0,0,2.62)*smooth(.425,.953,f)
     if t>=CONTACT:
-        travel=blend(CONTACT_POINT,HIT,smooth(20.268,20.392,t))
-        travel+=ATTACK*max(0.,t-20.456)*13.634
+        travel=blend(CONTACT_POINT,HIT,smooth(CONTACT,20.43,t))
+        travel+=ATTACK*max(0.,t-20.43)*13.634*smooth(20.43,20.508,t)
     extent=.052+1.51*(1.-exp(-27.9*age))+1.961*smooth(.269,.708,age)
     return travel,extent
 
@@ -1755,9 +1873,17 @@ def wyrm_shot(g,t,s):
         wind=window(s,1.643,2.158,2.253,2.461)
         leap=window(s,2.18,2.399,2.542,2.873)
         x=-2.24-7.186*smooth(1.625,2.355,s)
-        r=body(g,t,0,x,.316*leap,0.,.657+.661*leap,.079-.273*wind,-.153+.272*wind,
-               1.-.327*wind+.165*leap,1.,(blink(s,1.73),.816,.393+.38*leap,.927),
-               (.157,.02,.959,0.),.311+.619*leap,leap)
+        turn=smooth(1.63,1.805,s)
+        r=body(g,t,0,x,.316*leap,.046*sin(4*t)*(1.-turn),
+               blend(.688+.073*sin(2.63*t),.657+.661*leap,turn),
+               .017+.062*turn-.273*wind,blend(.084*sin(4*t),-.153+.272*wind,turn),
+               1.-.327*wind+.165*leap+(.042*sin(5.2*t)+bounce(t,1.02))*(1.-turn),1.,
+               (blink(s,1.73),.38+.436*turn,.26+.133*turn+.38*leap,.95-.023*turn),
+               (.162-.005*turn,.012+.008*turn,1.-.041*turn,0.),.311+.619*leap,leap)
+        if s<2.08:
+            # Keep the defender and landing spray alive until the moving
+            # camera has actually cleared them, including their reflections.
+            intro(g,t,continuation=True)
         summoning=window(s,1.833,2.349,2.637,3.036)
         seal(g,t,V(x+1.225,1.448,0),1.218*summoning,True,Y(1.47))
         g.ripple(V(x,.017,.0),max(0.,s-1.689),.62)
@@ -1809,7 +1935,7 @@ def wyrm_shot(g,t,s):
     return eye,at,45.461+4.21*back,.039*sin(71.*dt)*shake
 
 
-def intro(g,t):
+def intro(g,t,continuation=False):
     a=smooth(.252,1.02,t)
     b=smooth(.687,1.42,t)
     for i,step in enumerate((a,b)):
@@ -1820,7 +1946,8 @@ def intro(g,t):
         x=side*(-2.24-.84*(1.-step))
         yaw=.688+.073*sin(2.63*t+i) if not i else -.76
         mood=(blink(t,1.11),.38,.26,.95) if not i else (blink(t,1.49),.35,.05,.58)
-        body(g,t,i,x,y,.046*sin(4*t+i),yaw,.017,.084*sin(4*t+i),stretch,1.,mood,(side*.162,.012,1.,0),.31,0.)
+        if not continuation or i==1:
+            body(g,t,i,x,y,.046*sin(4*t+i),yaw,.017,.084*sin(4*t+i),stretch,1.,mood,(side*.162,.012,1.,0),.31,0.)
         spray(g,V(x,.01,0),t-land,.79,i==0,False,i,True)
     f=smooth(-.32,2.81,t)
     at=V(0,1.46-.49*f,0);eye=at+V(-2.47+3.46*f,3.85-2.82*f,11.8-2.41*f)
@@ -2162,8 +2289,8 @@ def fragments(g,t):
         if j<6:rad*=1.97
         if rad<.012:continue
         # A visible gap follows the line of the cutting arc.
-        side=1 if d[0]+.71*d[1]>0. else -1
-        v=d*(2.17+4.46*(j*.671%1.))+V(1.63*side,1.43+side*.88,0)
+        side=1 if d[1]-.71*d[0]>0. else -1
+        v=d*(2.17+4.46*(j*.671%1.))+V(-1.34*side,1.43+side*1.86,0)
         q=HIT+d*(.82+1.33*(j*.618%1))+v*dt-V(0,5.73*dt**2,0)
         if q[1]<.12:continue
         g.geom('stone',q,V(rad,rad*1.21,rad*.85),'472229',62,X(theta+dt*3.)@Y(j*.87-dt*4.53))
@@ -2177,6 +2304,8 @@ def invocation(g,t):
     platform(g,t)
     leap=smooth(9.726,10.815,t)
     rz=V(CRASH[0]+1.92*leap+1.098*smooth(10.941,12.879,t),1.052+9.11*leap+.135*sin(4.9*t),-.023)
+    rise=smooth(9.73,9.976,t)
+    rz=blend(CRASH+V(0,.722,0),rz,rise)
     call=window(t,10.277,11.34,12.53,13.17)
     bluepos=V(-1.,.734,0.)
     if t<13.917:
@@ -2186,8 +2315,9 @@ def invocation(g,t):
                 p=rz+V(.49*sin(j*2.4),-3.25*f,.414*cos(j*2.4))
                 g.spark(p,.105,GOLD,1.31*(1.-f),3,1.56,6.26)
         if t<13.917:
-            jelly(g,t,0,rz,1.172-.655*call,.277-.473*call,.09*cos(t*6),1.+.19*sin(pi*leap),1.,
-                  (blink(t,10.786),.88,.671+.222*call,1.),(.14,-.11+.26*call,.93,0.),.52+.66*call,call)
+            jelly(g,t,0,rz,.363+.809*rise-.655*call,.277*rise-.473*call,.09*rise*cos(t*6),1.+.19*sin(pi*leap),1.,
+                  (blink(t,10.786),.26+.62*rise,.61+.061*rise+.222*call,.07+.93*rise),
+                  (.14,.093-.203*rise+.26*call,.74+.19*rise,0.),.43+.09*rise+.66*call,call)
         sig=window(t,10.16,11.77,12.5,13.67)
         seal(g,t,rz+V(0,-.921,0),2.46*sig,True,X(1.571))
         seal(g,-t*.72,rz+V(-.63,.61,-1.27),2.87*sig,True,Y(.21),14)
@@ -2200,7 +2330,7 @@ def invocation(g,t):
     appear=smooth(11.326,12.32,t)
     mp=falling(min(t,20.23))
     if 11.23<t<20.86:
-        size=2.534*appear*smooth(20.767,20.503,t)*(1.+.169*window(t,13.917,15.55,16.,18.22))
+        size=2.534*appear*smooth(20.642,20.497,t)*(1.+.169*window(t,13.917,15.55,16.,18.22))
         if t<15.55 or t>=19.913:meteor(g,t,mp,size)
         g.star=mp;g.glow=1.73
     if 11.39<t<13.68:
@@ -2286,7 +2416,7 @@ def invocation(g,t):
             bolt(g,t,mp+V(0,0,2.84),mp+V(cos(a)*2.17,sin(a)*2.17,1.943),CYAN,.014,.114,j)
     fragments(g,t)
     blast(g,t,HIT,20.516,1.46)
-    g.flash=.141*window(t,19.525,19.543,19.552,19.611)+.67*window(t,20.47,20.537,20.556,20.774)
+    g.flash=.141*window(t,19.525,19.543,19.552,19.611)+.49*window(t,20.495,20.536,20.548,20.705)
     if t<19.913:
         dt=t-SHOT
         # Hold the camera on the launch site as the mage is sent skidding.
@@ -2307,12 +2437,19 @@ def invocation(g,t):
         blade,radius=blade_path(t)
         at=blend(blade,mp,.402-.307*f)
         at[1]+=.774*(1.-f)
+        at=blend(at,HIT,smooth(20.135,20.23,t))
         eye=at+V(.496-2.157*(1.-f),-1.398+.796*(1.-f),10.68-1.002*f)
         return eye,at,52.2-9.9*f,-.173+.219*f
-    contact=window(t,20.225,20.244,20.258,20.398)
-    quake=max(contact*.79,window(t,20.468,20.556,20.583,21.211))
+    # Carry the camera into the seam, then recoil before fragments overtake it.
+    contact=window(t,20.228,20.25,20.265,20.343)
+    press=smooth(20.228,20.51,t)
+    release=smooth(20.487,20.787,t)
+    recoil=window(t,20.507,20.553,20.578,21.211)
+    quake=max(.61*contact,recoil)
     at=HIT+V(.136*quake*cos(94*t),.106*quake*sin(112*t),0)
-    return at+V(.418,-1.345,9.814-.494*contact+4.61*smooth(20.486,21.272,t)),at,40.,.052*sin(78*t)*quake
+    eye=at+V(.496-.932*press+.854*release,-1.398+.548*(press-release),
+             9.678-1.51*press+2.627*release+3.629*smooth(20.55,21.272,t))
+    return eye,at,42.3-2.3*press,.046-.128*press+.082*release+.049*sin(78*t)*quake
 
 def counter(g,t):
     # The same crescent clears the rubble and grazes the side of the fire mage.
@@ -2558,6 +2695,30 @@ def animate(t):
     else:eye,at,lens,bank=finale(g,t)
     pollen(g,t,at)
     return g,eye,at,lens,bank,1.,2.72
+
+# Continuations use one real 3D camera. Across cuts the actor and light stay
+# on the original clock. The difference between the two camera rigs decays to
+# zero before the next beat, including the brief eye-open and breath poses.
+TRAVEL=((1.63,.208),(2.346,.141),(9.73,.207),(screen_time(10.51),.175),
+        (screen_time(12.954),.22),(screen_time(16.22),.171),
+        (screen_time(FOLLOW_LEAF),.221),(screen_time(19.376),.124))
+# Different lines of sight use a pair of live cameras instead. Direction
+# follows the subject, except for the water ripple expanding into the eye.
+CUTS=((3.196,.106,.99,.08),(5.596,.137,.16,-.53),
+      (screen_time(11.764),.146,-.08,-1.05),(screen_time(13.917),.115,.23,-.62),
+      (screen_time(15.55),.126,-.73,-.38),(screen_time(18.763),.136,0.,0.),
+      (screen_time(19.913),.103,-.83,.55),(21.353,.121,-.53,.49),
+      (22.114,.138,.89,-.37))
+_RIG_DELTA={}
+def tracking(seconds,eye,at,lens,bank):
+    for boundary,span in TRAVEL:
+        if abs(seconds-boundary)>=span:continue
+        if boundary not in _RIG_DELTA:
+            a,b=[animate(story_time(boundary+offset))[1:5] for offset in (-.000001,.000001)]
+            _RIG_DELTA[boundary]=tuple(y-x for x,y in zip(a,b))
+        w=smooth(boundary-span,boundary+span,seconds)-float(seconds>=boundary)
+        return tuple(x+w*delta for x,delta in zip((eye,at,lens,bank),_RIG_DELTA[boundary]))
+    return eye,at,lens,bank
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()

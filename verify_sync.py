@@ -15,11 +15,13 @@ def main():
     actual=np.frombuffer(data,dtype='<f4').reshape(-1,2).mean(1)
     expected=read(ROOT/'mix.wav').mean(1).astype(np.float32)
     events={'red':1.02,'blue':1.42,'dragon_head':2.32,'dragon_launch':2.57,
-            'water_ring':3.33,'through_ring':3.84,'tail':4.31,'mountain':4.88,'water_column':6.22,
+            'water_ring':3.33,'through_ring':3.84,'tail':4.31,'mountain':4.88,
+            'smoke_to_circles':5.596,'water_column':6.22,
             'first_island':7.10,'second_island':8.15,'land':8.95,
-            'clouds':11.7997,'shock':14.91,'leaf_touch':17.696,'eye_flash':18.33,
+            'clouds':11.7997,'meteor_tilt':13.267,'shock':14.91,'leaf_touch':17.696,'eye_flash':18.33,
             'waterblade':18.88,'blade_flight':19.45,
-            'hit':20.23,'split':20.52,'graze':21.67,'clash':23.97,'burst':24.39,
+            'hit':20.23,'cold_glass':20.30,'fracture':20.42,'split':20.52,
+            'debris_to_face':21.353,'graze':21.67,'clash':23.97,'burst':24.39,
             'baby':26.77,'laugh':29.30}
     checks=[]
     for event,t in events.items():

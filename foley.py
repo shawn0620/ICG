@@ -414,13 +414,34 @@ def synthesize():
     whoosh(19.883,.351,(-.24,-.85),.129,308,111,.752,live=True)
     whoosh(20.003,.221,(.197,-.76),.078,817,2610,.804,live=True)
     rng.bit_generator.state = state
-    # The blade stops on contact, cracks the meteor and punches through.
+    # Initial contact takes the low end out of the scene for a moment.
     knock(20.23,.211,.031,.619,288,64)
     whoosh(20.23,.132,-.061,.169,1189,457,.093)
     glass(20.237,.224,.053,.138,1371)
     pause(20.271,20.326,20.491,20.526,.046)
-    for at,p in ((20.366,.074),(20.423,-.179),(20.483,.321)):
-        whoosh(at,.042,p,.074,1476,504,.137)
+    for at,p in ((20.363,.074),(20.42,-.219),(20.481,.648)):
+        whoosh(at,.042,p,.064,1476,504,.137)
+
+    # A wet slicing edge narrows into a glassy, cold strain. The two
+    # resonances bend apart as the fracture runs out from the centre.
+    state = rng.bit_generator.state
+    whoosh(20.231,.074,(.41,-.357),.08,2428,1216,.187)
+    glass(20.30,.137,.026,.054,1803)
+    t = clock(.163)
+    u = t/t[-1]
+    for side in (-1,1):
+        f = 1422 + side*(12+287*u*u) + 13*np.sin(116*t)
+        y = np.sin(phase(f))+.37*grain(t,1670,.112)
+        add(20.312,.021*shape(t,.569)*y,(side*.02,side*.49))
+        whoosh(20.344,.176,(side*.61,0),.039,1294,167,.867)
+    # Branches race toward opposite edges. Keep the centre free for the
+    # return of the full impact at 20.52, with only a faint brittle tail.
+    for at,p in ((20.42,.142),(20.433,-.36),(20.457,.528),
+                 (20.468,-.651),(20.487,.817),(20.497,-.87)):
+        glass(at,.061,p,.053,rnd(1582,2854))
+        whoosh(at,.022,p,.038,2372,861,.136)
+    rng.bit_generator.state = state
+
     knock(20.52,.946,0,.919,154,44)
     knock(20.537,.361,.081,.398,447,127)
     for side in (-1,1):

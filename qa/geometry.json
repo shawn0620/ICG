@@ -8,7 +8,7 @@
   {
     "at": 2.47,
     "triangles": 1570,
-    "pixels": 25314,
+    "pixels": 25401,
     "control": false
   },
   {
@@ -132,15 +132,33 @@
     "control": false
   },
   {
-    "at": 20.26,
-    "triangles": 1152,
-    "pixels": 86625,
+    "at": 20.25,
+    "triangles": 1390,
+    "pixels": 54626,
+    "control": false
+  },
+  {
+    "at": 20.32,
+    "triangles": 1104,
+    "pixels": 48042,
+    "control": false
+  },
+  {
+    "at": 20.43,
+    "triangles": 1050,
+    "pixels": 58980,
+    "control": false
+  },
+  {
+    "at": 20.49,
+    "triangles": 1004,
+    "pixels": 51142,
     "control": false
   },
   {
     "at": 20.75,
-    "triangles": 2270,
-    "pixels": 80230,
+    "triangles": 2166,
+    "pixels": 79824,
     "control": false
   },
   {

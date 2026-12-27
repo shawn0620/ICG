@@ -142,7 +142,8 @@ def launch_metrics(mixed):
         ('compression',18.69,18.76), ('pre_launch',18.80,18.87),
         ('launch',18.88,18.95), ('recoil',19.089,19.45),
         ('flyby',19.45,20.23), ('contact',20.23,20.30),
-        ('stall',20.33,20.49), ('breakup',20.52,20.68)):
+        ('cold_glass',20.30,20.42), ('fracture',20.42,20.52),
+        ('breakup',20.52,20.68)):
         y = mixed[round(start*RATE):round(end*RATE)]
         mono = y.mean(axis=1)
         frequencies = np.fft.rfftfreq(len(y),1/RATE)
@@ -177,10 +178,10 @@ def create_mix():
     stems['master'] = mixed
     peak = float(db(peak4(mixed)))
     assert peak < -2 and np.max(np.abs(mixed-output)) < 5e-5
-    markers = [0,1.02,1.42,1.63,2.32,2.57,3.2,3.33,3.68,3.84,4.31,4.88,5.6,5.95,6.22,6.38,
-               7.1,8.15,8.95,9.7,10.279,11.8,12.408,12.619,13.253,14.91,
+    markers = [0,1.02,1.42,1.63,2.32,2.57,3.2,3.33,3.68,3.84,4.31,4.88,5.596,5.95,6.22,6.38,
+               7.1,8.15,8.95,9.7,10.279,11.8,12.408,12.619,13.267,14.91,
                15.45,15.53,16.104,16.67,17.696,18.33,18.88,18.96,19.45,
-               20.23,20.326,20.52,21.67,22.1,23.85,23.97,
+               20.23,20.30,20.42,20.52,21.353,21.67,22.1,23.85,23.97,
                24.273,24.39,25.4,25.807,26.194,26.66,26.77,27.7,28.62,29.3,30]
     stats = dict(sample_rate=RATE, channels=2, frames=N, duration_s=N/RATE, bits=16,
                  waterblade=launch_metrics(mixed),

@@ -1,0 +1,10 @@
+{
+  "start_frame": 1116,
+  "end_exclusive": 1317,
+  "frames": 201,
+  "seconds": 3.35,
+  "fps": 60,
+  "max_frame_mean_rgb_error": 0.6858333333333333,
+  "audio_frames": 160800,
+  "ok": true
+}
