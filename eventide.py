@@ -1,7 +1,8 @@
 """Eventide / 引界. Self-contained direction layer over the Axiom renderer.
-Master clock = 51 s at 60 fps, +Y up. Each frame can be rendered independently.
+Master clock = 40 s at 60 fps, +Y up. Each frame can be rendered independently.
 """
 import axiom as a
+from pace import to40, to51
 from math import sin,cos,pi,sqrt,exp
 from pathlib import Path
 import argparse, subprocess, json
@@ -41,7 +42,12 @@ CUTS.extend([(2024,.039,-.861,.081),(2061,.069,.114,.135),(2124,.067,.08,.39),
 CUTS.extend((k+540,r,x,y) for k,r,x,y in a.CUTS if k>=2217)
 # Keep the simulation clock for inertia and shared poses. Skip the wind-up.
 HEAD=3.
-CUTS=[(k-180,span,x,y) for k,span,x,y in CUTS if k>180]
+SOURCE_CUTS=[(k-180,span,x,y) for k,span,x,y in CUTS if k>180]
+# Keep the true fractional cut boundary for the camera. Thumbnail and QA
+# indexes use the nearest display frame.
+CAMERAS=tuple((to40(k/60.),(to40(k/60.+span)-to40(k/60.-span))*.5,x,y)
+              for k,span,x,y in SOURCE_CUTS)
+CUTS=[(round(t*60),span,x,y) for t,span,x,y in CAMERAS]
 KICKS=[(2.51,.043),(2.94,.118),(3.85,.263),(4.25,.103),(5.33,.051),(10.42,.197),
        (13.12,.117),(17.05,.039),(17.91,.087),(18.72,.064),(19.08,.182),(23.49,.183),
        (28.53,.11),(29.74,.089),(30.55,.08),(31.58,.043),(32.55,.088),(33.61,.14),
@@ -62,8 +68,8 @@ def install():
     a.cast=n.cast=cast
     s.grove=ruins.city
     s.animate=lambda seconds:scene(master(seconds))
-    s.story_time=s.output_time=lambda t:stock(t+HEAD)
-    s.CUTS=tuple((k/60,r,x,y) for k,r,x,y in CUTS)
+    s.story_time=s.output_time=lambda t:stock(to51(t)+HEAD)
+    s.CUTS=CAMERAS
     # A colder horizon, brighter against a dark shell for the rim-lit takeover.
     f=s.FRAG.replace('float fog=1.-exp(-.00333*pow(max(d-5.,0.),2.));',
         'float fog=1.-exp(-(t<4.? .00056:.00282)*pow(max(d-5.,0.),2.));')
@@ -927,7 +933,7 @@ def render():
     ap.add_argument('--out',default='visual.mp4')
     ap.add_argument('--crf',type=int,default=18)
     ap.add_argument('--first',type=int,default=0)
-    ap.add_argument('--end',type=int,default=3060)
+    ap.add_argument('--end',type=int,default=2400)
     args=ap.parse_args()
     install()
     app=s.Render(args.width)

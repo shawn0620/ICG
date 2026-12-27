@@ -1,9 +1,9 @@
-"""51 s cut. Run python -B soundmix.py to rebuild mix.wav and qa/audio.json.
+"""40 s cut. Run python -B soundmix.py to rebuild mix.wav and qa/audio.json.
 
 The only input is the existing stereo score. All weather, creature, physical
-and magical effects are generated here on a 48 kHz sample clock. Retain the
-original lead-in while synthesizing to preserve the effects and master gain,
-then remove exactly 144000 samples and restore the cannon's initial transient.
+and magical effects are generated here on a 48 kHz sample clock. Schedule the
+effects on the new clock before synthesis to preserve their frequencies.
+Use the preroll only to restore the cannon's initial transient.
 """
 import hashlib
 import json
@@ -11,14 +11,15 @@ from pathlib import Path
 import wave
 
 import numpy as np
+from pace import to40
 
 
 ROOT = Path(__file__).resolve().parent
 SR, FPS = 48000, 60
-SOURCE_N = SR*54
 TRIM = SR*3
 ATTACK = round(.08*SR)
-N = SOURCE_N-TRIM
+N = SR*40
+SOURCE_N = N+TRIM
 TAU = 2*np.pi
 SEED = 895360
 
@@ -44,9 +45,14 @@ SOURCE_CUES = {
     'separate':52.21, 'bounce':53.14,
 }
 
-# Published cue times start at the cannon. Subtract on the integer PCM clock.
+def clock(t):
+    """Production time including the 3 s preroll, mapped to the new cut."""
+    return TRIM/SR+to40(t-TRIM/SR)
+
+
+# Published cues omit preroll and use the same sample clock as the renderer.
 CUES = {'double_cannon':0.}
-CUES.update({key:(round(t*SR)-TRIM)/SR for key,t in SOURCE_CUES.items()
+CUES.update({key:(round(clock(t)*SR)-TRIM)/SR for key,t in SOURCE_CUES.items()
              if round(t*SR)>=TRIM})
 
 
@@ -72,7 +78,7 @@ def fader(points):
     """Cubic dB automation, common to the left and right channels."""
     level = np.zeros(SOURCE_N)
     for (a,x),(b,y) in zip(points,points[1:]):
-        i,j = round(a*SR),round(b*SR)
+        i,j = round(clock(a)*SR),round(clock(b)*SR)
         level[i:j] = x+(y-x)*smooth(np.arange(j-i)/(j-i))
     return 10**(level[:,None]/20)
 
@@ -80,13 +86,18 @@ def fader(points):
 def stage():
     rng = np.random.default_rng(SEED)
     uniform = rng.uniform
-    rain = np.zeros((SOURCE_N,2))
-    action = np.zeros_like(rain)
+    rain = np.zeros((54*SR,2))
+    action = np.zeros((SOURCE_N,2))
     bus = rain
     c = SOURCE_CUES
 
+    def span(at,d):
+        # Keep continuous rain at real speed. Each gesture has its own
+        # duration, including gestures that span more than one edit.
+        return d if bus is rain else clock(at+d)-clock(at)
+
     def send(at,y,pan):
-        start = round(at*SR)
+        start = round((at if bus is rain else clock(at))*SR)
         if isinstance(pan,tuple):
             pan = np.linspace(*pan,len(y))
         theta = (1+pan)*np.pi/4
@@ -103,12 +114,14 @@ def stage():
         return x/(np.sqrt(np.mean(x*x))+1e-10)
 
     def rush(at,d,pan,k,lo,hi,peak=.36):
+        d = span(at,d)
         t = sec(d)
         u = smooth(t/d)*np.pi/2
         y = texture(t,lo)*np.cos(u)+texture(t,hi)*np.sin(u)
         send(at,k*y*arch(t,peak),pan)
 
     def sweep(at,d,pan,k,path,peak=.39,rough=.2):
+        d = span(at,d)
         t = sec(d)
         hz = np.interp(t,np.linspace(0,d,len(path)),path)
         p = phase(hz)
@@ -116,6 +129,7 @@ def stage():
         send(at,k*y*arch(t,peak),pan)
 
     def thump(at,d,pan,k,hi=246,lo=62):
+        d = span(at,d)
         t = sec(d)
         q = np.exp(-6.3*t/d)
         p = phase(lo+(hi-lo)*q)
@@ -124,6 +138,7 @@ def stage():
         send(at,k*y*q*smooth(t/.0014)*smooth((d-t)/.005),pan)
 
     def shard(at,d,pan,k,hz):
+        d = span(at,d)
         t = sec(d)
         decay = np.exp(-6*t/d)
         p = TAU*hz*t*(1+.014*t/d)
@@ -162,7 +177,8 @@ def stage():
 
     def gel(at,pan,k,body):
         # Elastic recoil loses pitch and amplitude as the surface settles.
-        t = sec(.459)
+        d = span(at,.459)
+        t = sec(d)*(.459/d)
         wobble = np.exp(-7.9*t)*np.sin(TAU*(7.4*t-2*t*t))
         p = phase(body*(183+139*wobble+277*np.exp(-54*t)))
         y = (np.sin(p)+.22*np.sin(2.1*p))*(1+.34*wobble)
@@ -188,6 +204,7 @@ def stage():
         spray(at+.021,.689*d,0.,.89,46,.11*k,'stone')
 
     def creature(at,d,pan,k,base):
+        d = span(at,d)
         t = sec(d)
         f = base*np.interp(t/d,[0,.21,.45,.78,1],[.79,1.42,1.25,.75,.59])
         p = phase(f*(1+.04*texture(t,68,.5)))
@@ -239,7 +256,12 @@ def stage():
     for _ in range(155):
         f = uniform(513,1589)
         thump(uniform(.01,53.839),.113,uniform(-.917,.917),uniform(.011,.041),f,f*1.63)
+    # Remove 11 s from the steady rain during the muffled domain section.
+    # The original rain profile at the start and end is untouched.
     bus = action
+    x = smooth(np.linspace(0,1,2*SR))[:,None]*np.pi/2
+    rain[13*SR:15*SR] = (np.cos(x)*rain[13*SR:15*SR]+np.sin(x)*rain[24*SR:26*SR])
+    rain = np.vstack((rain[:15*SR],rain[26*SR:]))
 
     # Rooftop pressure. One field draws the rain inward while its opposite
     # opens outward. Fuse their paths into two offset fronts of one beam.
@@ -327,7 +349,7 @@ def stage():
         spray(a,.9,side*.44,.5,13,.041,'glass')
     a = c['shrine_rise']
     # The shrine sounds like a single large hide stretched over a deep body.
-    t = sec(1.214)
+    t = sec(span(a,1.214))
     q = np.exp(-t*4.24)
     p = phase(62+64*np.exp(-t*38))
     membrane = np.sin(p)+.54*np.sin(p*1.593)+.231*np.sin(p*2.134)+.157*texture(t,393)
@@ -369,7 +391,7 @@ def stage():
     for offset in (0,.319,.534,.699,.845,.96,1.054,1.114,1.176,1.22):
         p = uniform(-.87,.87)
         f = uniform(799,1836)
-        t = sec(.104)
+        t = sec(span(a+offset,.104))
         y = np.sin(TAU*f*t*(1.027-.02*t))+.18*texture(t,2371)
         send(a+offset,.146*y*np.exp(-6*(1-t/t[-1]))*smooth((t[-1]-t)/.002),(p,p*.19))
     draw_in(a+.439,.828,.056)
@@ -533,7 +555,7 @@ def stage():
     # Keep the ringing unobtrusive. Near and far grit punctuate a muffled
     # return of the street, then a very low growl gives away red's ambush.
     a = c['ringing']
-    t = sec(1.607)
+    t = sec(span(a,1.607))
     send(a,.025*np.sin(phase(2462-63*t))*smooth(t/.048)*np.exp(-2.62*t)*
          smooth((t[-1]-t)/.15),(-.069,.107))
     rush(a,1.412,(-.491,.17),.021,298,677,.233)
@@ -594,15 +616,14 @@ def read(path, samples=N):
 
 
 def score_mix(source):
-    # Equal-power overlaps at the field burnout and the falling tower.
+    # A single equal-power overlap covers the field burnout.
     # Each passage uses only the existing stereo recording, at native speed.
     def overlap(track, offset, start, end):
         a,b = round(start*SR),round(end*SR)
         x = smooth(np.linspace(0,1,b-a))[:,None]*np.pi/2
         return np.vstack((track[:a],np.cos(x)*track[a:b]+np.sin(x)*track[a-offset:b-offset],
                           track[b-offset:]))
-    source = overlap(source,19*SR,19.26,20.18)
-    source = overlap(source,5*SR,33.63,34.51)
+    source = overlap(source,SOURCE_N-len(source),clock(19.26),clock(20.18))
     bed = fader([(0,-9),(.32,1.5),(1.23,2),(2.54,.9),(2.87,-11),(3.15,-1),
                  (3.96,-2.6),(4.27,-4.1),(5.4,.9),(7,-.2),(9.44,.4),(10.42,-1),
                  (11.16,1),(12.89,-.4),(14.31,-3.5),(15.74,-3.1),(16.29,-7),
@@ -615,7 +636,7 @@ def score_mix(source):
                  (47.84,-26),(48.042,-2.4),(48.996,-4.6),(49.337,-27),
                  (49.946,-25),(50.622,-19.4),(51.13,-17.4),(51.435,-36),
                  (51.493,-39),(51.735,-66),(52.06,-110),(54,-110)])
-    bed[round(52.06*SR):] = 0
+    bed[round(clock(52.06)*SR):] = 0
     duck = np.zeros(SOURCE_N)
     for name,t in SOURCE_CUES.items():
         if not t or t>=49.35:
@@ -623,7 +644,7 @@ def score_mix(source):
         depth = 3.3 if name.startswith('dash') else 2.5
         if name in ('double_cannon','tower_hit','ground','blue_flash','ambush','field_shatter','rupture','thunder_fist','giant_lands','collision','city_blast'):
             depth = 4.1
-        i = round((t-.094)*SR)
+        i = round((clock(t)-.094)*SR)
         x = sec(.322)-.094
         dip = .5+.5*np.cos(np.pi*x/np.where(x<0,.094,.228))
         duck[i:i+len(x)] = np.maximum(duck[i:i+len(x)],depth*dip)
@@ -686,7 +707,7 @@ def main():
     combined[-2400:] *= smooth(sec(.05)[::-1]/.05)[:,None]
     gain_db = min(-20.35-rms(combined),-2.35-peak4(combined))
     # Crossfade the missed 60 ms of attack into the first 80 ms of the cut.
-    # No music offset, and all PCM after that short pickup stays unchanged.
+    # Keep the score in place under that short pickup.
     onset = round(SOURCE_CUES['double_cannon']*SR)
     attack = effects[onset:onset+ATTACK].copy()
     effects,music,combined = effects[TRIM:],music[TRIM:],combined[TRIM:]

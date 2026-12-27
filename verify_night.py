@@ -5,19 +5,27 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image
 import eventide as n
+from pace import to40, to51, MARKS
 
 QA=Path('qa')
 def scene_audit():
     n.install()
     city=n.s.grove()
-    times=set(range(0,3060,20))|{k for k,*_ in n.CUTS}
-    times.update(round(t*60) for t in (7.42,10.33,13.33,14.64,16.08,17.65,18.34,20.49,23.22,25.53,26.74,27.55,28.58,29.55,30.61,31.31,32.41,34.09,35.65,36.92,37.73,38.85))
-    times.update((2908,2909,2953,3009,3059))
+    # Every output frame selects a distinct point on the animation clock.
+    samples=np.array([to51(k/60.) for k in range(2401)])
+    assert np.allclose([to40(t) for t in samples],np.arange(2401)/60.)
+    assert np.min(np.diff(samples))>=1/60.-1.e-9
+    assert max(abs(to51(y/60.)*60-x) for x,y in MARKS)<1.e-6
+    assert np.allclose(samples[:91],np.arange(91)/60.)
+    assert np.allclose(samples[2127:],np.arange(2787,3061)/60.)
+    times=set(range(0,2400,15))|{k for k,*_ in n.CUTS}
+    times.update(round(to40(t)*60) for t in (7.42,10.33,13.33,14.64,16.08,17.65,18.34,20.49,23.22,25.53,26.74,27.55,28.58,29.55,30.61,31.31,32.41,34.09,35.65,36.92,37.73,38.85))
+    times.update((2248,2249,2293,2349,2399))
     assert len(city.parts['block'])>500
     max_grid=max_rings=max_particles=0
     gap=[]
     for frame in sorted(times):
-        g,eye,at,lens,roll,foc,ap=n.scene(frame/60+n.HEAD)
+        g,eye,at,lens,roll,foc,ap=n.scene(to51(frame/60)+n.HEAD)
         assert np.isfinite([*eye,*at,lens,roll,foc,ap,*g.star]).all()
         assert 20<lens<65 and np.linalg.norm(eye-at)>1.
         max_particles=max(max_particles,len(g.sparks))
@@ -32,7 +40,7 @@ def scene_audit():
                 assert len(group)<=3600
         top=next(p for p in g.parts['jelly'] if p[15]==41)
         base=[p for p in g.parts['jelly'] if p[15]==42]
-        assert (len(base)==1)==(frame>=2909)
+        assert (len(base)==1)==(frame>=2249)
         if base:
             delta=np.subtract(base[0][9:12],top[9:12])
             assert sum(p[15]==105 for p in g.parts['orb'])==2
@@ -71,14 +79,15 @@ def scene_audit():
     samples=[]
     strip=Image.new('RGB',(1152,648))
     for i,t in enumerate((0.13,.53,1.47,4.42,7.52,10.2,11.36,13.29,14.673,16.138,17.62,18.38,20.29,23.31,25.578,26.748,27.55,28.614,29.58,31.536,32.428,37.67,41.54,43.51,45.18,49.77)):
-        out,count=viewer.frame(t,measure=True)
-        control,_=viewer.frame(t,False)
+        seconds=round(to40(t)*60)/60.
+        out,count=viewer.frame(seconds,measure=True)
+        control,_=viewer.frame(seconds,False)
         a=np.frombuffer(out,'u1').reshape(360,640,3)[::-1]
         b=np.frombuffer(control,'u1').reshape(360,640,3)[::-1]
         d=np.abs(a.astype('i2')-b)
         pixels=int((d.max(axis=2)>7).sum())
         assert count>0 and count%2==0 and pixels>5,(t,count,pixels)
-        samples.append(dict(seconds=t,triangles=int(count),changed=pixels))
+        samples.append(dict(seconds=seconds,triangles=int(count),changed=pixels))
         if t in (11.36,27.55,45.18):
             y=(11.36,27.55,45.18).index(t)
             for j,arr in enumerate([b,a,np.minimum(d*2,255).astype('u1')]):
@@ -87,20 +96,20 @@ def scene_audit():
     result=dict(city_blocks=len(city.parts['block']),sampled_poses=len(times),peak_particles=max_particles,
                 peak_halos=max_rings,largest_group=max_grid,split_offsets=gap,geometry_shader=samples,passed=True)
     (QA/'motion.json').write_text(json.dumps(result,indent=2)+'\n')
-    print('Scene OK',len(times),'poses,',len(samples),'on/off pairs, split at 2909.',gap[-1])
+    print('Scene OK',len(times),'poses,',len(samples),'on/off pairs, split at 2249.',gap[-1])
 
 def film_audit():
     def decode(filters):
         return subprocess.check_output([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-nostdin','-xerror','-i','SlimeDuel.mp4',
             '-an','-vf',filters,'-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','-'])
-    low=np.frombuffer(decode('scale=224:126:flags=area'),'u1').reshape(3060,126,224,3)
+    low=np.frombuffer(decode('scale=224:126:flags=area'),'u1').reshape(2400,126,224,3)
     deltas=np.array([0.]+[float(np.abs(a.astype('i2')-b).mean()) for a,b in zip(low[1:],low[:-1])])
     assert np.isfinite(deltas).all() and min(deltas[1:])>0
     cuts={int(k):round(float(deltas[k]),3) for k,*_ in n.CUTS}
     # The brief impact inserts and final slash are deliberately abrupt.
-    assert 0<deltas[2909] and np.mean(deltas[2923:3059])>.31
-    times=[3,38,104,261,647,832,1038,1554,1734,1864,1922,2118,2327,2490,2599,2710]
-    ending=[2813,2864,2898,2911,2931,2962,3010,3059]
+    assert 0<deltas[2249] and np.mean(deltas[2263:2399])>.31
+    times=[round(to40(k/60.)*60) for k in (3,38,104,261,647,832,1038,1554,1734,1864,1922,2118,2327,2490,2599,2710)]
+    ending=[2153,2204,2238,2251,2271,2302,2350,2399]
     cards=sorted(set(times+ending))
     selector='+'.join(r'eq(n\,%d)'%k for k in cards)
     pictures=np.frombuffer(decode('select='+selector+',scale=448:252:flags=lanczos'),'u1').reshape(len(cards),252,448,3)
@@ -117,7 +126,7 @@ def film_audit():
     left=np.where(occupancy[:80]>8)[0];right=np.where(occupancy[80:]>8)[0]+80
     assert len(left)>10 and len(right)>10,(len(left),len(right))
     assert np.min(occupancy[int(left.mean()):int(right.mean())])<7
-    report=dict(bridges=cuts,showcase=times,ending=ending,tail_frame=3059,mean_frame_delta=float(deltas[1:].mean()),
+    report=dict(bridges=cuts,showcase=times,ending=ending,tail_frame=2399,mean_frame_delta=float(deltas[1:].mean()),
         last_blue_columns=[int(len(left)),int(len(right))],passed=True)
     (QA/'cuts.json').write_text(json.dumps(report,indent=2)+'\n')
     print('Decoded frames OK,',len(cuts),'bridges, strongest at',max(cuts,key=cuts.get),max(cuts.values()))

@@ -1,4 +1,4 @@
-"""Run python -B deliver.py for the 51 s master, 4.55 s tail and 1.7x class cut."""
+"""Run python -B deliver.py for the 40 s master, 4.55 s tail and 4/3x class cut."""
 import hashlib
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ from soundmix import CUES, FPS, N, SR, read
 
 ROOT = Path(__file__).resolve().parent
 FRAMES = (N//SR)*FPS
-FIRST = FRAMES-273  # Zero-based frame 2787, 46.45 s.
+FIRST = FRAMES-273  # Zero-based frame 2127, 35.45 s.
 COMPACT = 30*FPS
 SPEED = FRAMES/COMPACT
 LIMIT = 85*1024**2
@@ -112,7 +112,7 @@ def compact_cut(visual, mix, compact, events):
     fast = np.frombuffer(raw,dtype='<f4').reshape(length,2)
     if not np.isfinite(fast).all() or np.max(abs(fast))>=1.:
         raise ValueError('Invalid PCM after time compression')
-    # Frame i needs the nearest source frame to 17*i/10, with half frames up.
+    # Frame i needs the nearest source frame to 4*i/3.
     # Use an integer output time base to avoid any duplicate timestamps.
     select = f"eq(n,floor(round(n*{COMPACT}/{FRAMES})*{FRAMES}/{COMPACT}+0.5))"
     subprocess.run(FF+[

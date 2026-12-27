@@ -1,4 +1,4 @@
-"""Extract V14 storyboard frames from the final SlimeDuel.mp4 in one pass."""
+"""Extract V15 storyboard frames from the final SlimeDuel.mp4 in one pass."""
 import argparse
 import json
 from pathlib import Path
@@ -7,10 +7,10 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 QA = ROOT / 'qa'
-TOTAL, FPS = 3060, 60
+TOTAL, FPS = 2400, 60
 COVER = '200%「茈」發射'
 COLUMNS = 5
-FLASHES = (0.00, 0.85, 1.25, 4.35, 4.96, 5.60, 6.32, 6.94, 7.42, 10.12, 16.08, 17.29, 20.49, 21.55, 22.41, 23.22, 30.61, 32.49, 34.17, 35.01, 39.13, 42.92, 44.85, 48.47)
+FLASHES = (0.00, 0.85, 1.25, 3.50, 3.91, 4.33, 4.81, 5.22, 5.54, 7.59, 11.91, 13.01, 15.73, 16.49, 17.05, 17.58, 23.08, 24.60, 25.58, 26.07, 29.28, 32.35, 34.00, 37.47)
 CHAPTERS = (0, 5, 10, 16, 23, 30, 35, 45)
 
 
@@ -32,14 +32,14 @@ def load_index():
     starts = [r[0] for r in shots]
     assert len(shots) == 50 and starts[0] == 0
     assert len({r[2] for r in shots}) == len(shots)
-    assert shots[0][2] == COVER and starts[1] == 51
-    assert [starts[i] for i in CHAPTERS] == [0, 238, 550, 981, 1444, 1894, 2179, 2787]
-    assert {607, 630, 1143, 1837, 2300, 2575, 2691, 2908}.issubset(starts)
+    assert shots[0][1] == 5 and shots[0][2] == COVER and starts[1] == 51
+    assert [starts[i] for i in CHAPTERS] == [0, 195, 402, 729, 1088, 1431, 1610, 2127]
+    assert {455, 478, 876, 1385, 1715, 1941, 2040, 2248}.issubset(starts)
     notice = re.search(r'<details id="notice">(.*?)</details>', page, re.S).group(1)
     assert all(f'{t:.2f}' in notice for t in FLASHES)
     assert tuple(json.loads(re.search(r'const flashes=(\[.*?\]);', page).group(1))) == FLASHES
-    assert all(f'href="{name}.mp4"' in page for name in ('SlimeDuel', 'LastCut', 'Compact'))
-    assert TOTAL-starts[-5] == 273  # The 4.55-second ending starts on frame 2787.
+    assert all(f'href="{name}.mp4"' in page for name in ('SlimeDuel', 'LastCut', 'Compact', 'Extended'))
+    assert TOTAL-starts[-5] == 273  # The 4.55-second ending starts on frame 2127.
     # The film constructs its camera handoffs dynamically in master frames.
     from eventide import CUTS
     transitions = tuple(CUTS)
@@ -48,6 +48,8 @@ def load_index():
         assert type(start) is int and type(poster) is int and start < poster < stop
         assert title.strip() and desc.strip()
         shot[1] = clean_poster(start, poster, stop, transitions)
+    assert shots[0][1] == 5, 'Opening thumbnail must remain on frame 5'
+    assert shots[48][0] < 2249 < shots[49][0] and '2249' in shots[48][3]
     return shots
 
 

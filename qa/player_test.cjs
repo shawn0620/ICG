@@ -12,24 +12,26 @@ const assert=require('node:assert/strict');
   new vm.Script(code,{filename:file});
   const table=JSON.parse(code.match(/const shots=(\[[\s\S]+?\]);/)[1]);
   assert.equal(table.length,50);
-  assert.equal(table[0][0],0);
+  assert.deepEqual(table[0].slice(0,2),[0,5]);
+  assert(table[0][3].includes('紅的雙眼'));
+  assert(table[48][3].includes('2249')&&table[48][0]===2248);
   assert.equal(table[0][2],'200%「茈」發射');
   assert.equal(table[1][0],51);
-  assert.equal(3060-table[45][0],273);
+  assert.equal(2400-table[45][0],273);
   for(const [i,[first,poster,title,detail]] of table.entries()){
     assert(Number.isInteger(first)&&Number.isInteger(poster));
-    assert(first<poster&&poster<(table[i+1]?.[0]??3060));
+    assert(first<poster&&poster<(table[i+1]?.[0]??2400));
     assert(title&&detail);
   }
   const chapters=[...html.matchAll(/<option value="(\d+)">[壹貳參肆伍陸柒捌]/g)].map(match=>Number(match[1]));
   assert.deepEqual(chapters,[0,5,10,16,23,30,35,45]);
-  assert.deepEqual(chapters.map(i=>table[i][0]),[0,238,550,981,1444,1894,2179,2787]);
-  assert(html.includes('1.7 倍')&&html.includes('51 秒完整版'));
-  const flashTimes=[0.00,0.85,1.25,4.35,4.96,5.60,6.32,6.94,7.42,10.12,16.08,17.29,20.49,21.55,22.41,23.22,30.61,32.49,34.17,35.01,39.13,42.92,44.85,48.47];
+  assert.deepEqual(chapters.map(i=>table[i][0]),[0,195,402,729,1088,1431,1610,2127]);
+  assert(html.includes('4/3 倍')&&html.includes('40 秒主版')&&html.includes('51 秒延長版'));
+  const flashTimes=[0.00,0.85,1.25,3.50,3.91,4.33,4.81,5.22,5.54,7.59,11.91,13.01,15.73,16.49,17.05,17.58,23.08,24.60,25.58,26.07,29.28,32.35,34.00,37.47];
   assert.deepEqual(JSON.parse(code.match(/const flashes=(\[.*?\]);/)[1]),flashTimes);
-  for(const name of ['SlimeDuel','Compact','LastCut'])assert(html.includes('href="'+name+'.mp4"'));
+  for(const name of ['SlimeDuel','Compact','LastCut','Extended'])assert(html.includes('href="'+name+'.mp4"'));
   if(process.argv.includes('--check')){
-    console.log('PASS. V14 embedded JavaScript, 50 time ranges, three media links and 24 alert positions.');
+    console.log('PASS. V15 embedded JavaScript, 50 time ranges, four media links and 24 alert positions.');
     return;
   }
   const {chromium}=require('playwright');
@@ -54,7 +56,7 @@ const assert=require('node:assert/strict');
       await page.waitForFunction(n=>video.paused&&!video.seeking&&frame===n&&
           Math.floor(video.currentTime*60)===n,n,{timeout:5000});
     };
-    assert.match(await page.title(),/新宿斷層・引界 · 版本 14/);
+    assert.match(await page.title(),/新宿斷層・引界 · 版本 15/);
     await page.waitForFunction(()=>video.readyState>=2&&Array.from(document.images).every(x=>x.naturalWidth===480));
     assert.equal(await page.locator('.cut').count(),50);
     assert.equal(await page.locator('#progress button').count(),50);
@@ -62,11 +64,11 @@ const assert=require('node:assert/strict');
     const warning=await page.locator('#notice').textContent();
     assert(warning.includes('快速明暗切換')&&flashTimes.every(t=>warning.includes(t.toFixed(2))));
     assert.equal(await page.locator('video').getAttribute('src'),'SlimeDuel.mp4');
-    for(const name of ['SlimeDuel','Compact','LastCut']){
+    for(const name of ['SlimeDuel','Compact','LastCut','Extended']){
       assert.equal(await page.locator('a[href="'+name+'.mp4"]').count(),1);
       assert(fs.statSync(path.resolve(__dirname,'../'+name+'.mp4')).size>0);
     }
-    assert(await page.evaluate(()=>Math.abs(video.duration-51)<.05&&video.videoWidth===1920&&
+    assert(await page.evaluate(()=>Math.abs(video.duration-40)<.05&&video.videoWidth===1920&&
         video.videoHeight===1080&&shots.every(([a,b],i)=>a<b&&b<end(i))&&
         document.documentElement.scrollWidth<=innerWidth+1));
     assert.equal(await page.locator('#chapter option').count(),8);
@@ -88,10 +90,15 @@ const assert=require('node:assert/strict');
     await expected(f+1);
     await page.keyboard.press('ArrowLeft');
     await expected(f);
+    await page.evaluate(()=>seek(2248));
+    await expected(2248);
+    await button('下一格').click();
+    await expected(2249);
+    assert.equal(await page.locator('#time').textContent(),'00:37:29');
     await page.getByLabel('播放速度').selectOption('1');
     await button('循環本段').click();
-    await page.waitForFunction(()=>!video.seeking&&video.currentTime>49.61);
-    await page.waitForFunction(()=>!video.seeking&&video.currentTime<49.27&&index===48,null,{timeout:5000});
+    await page.waitForFunction(()=>!video.seeking&&video.currentTime>38.61);
+    await page.waitForFunction(()=>!video.seeking&&video.currentTime<38.27&&index===48,null,{timeout:5000});
     await button('從頭播放').click();
     await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime<1);
     assert.equal(await button('循環本段').getAttribute('aria-pressed'),'false');
@@ -108,13 +115,13 @@ const assert=require('node:assert/strict');
     await page.keyboard.press('Space');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&
         document.querySelector('#error').hidden));
-    await page.evaluate(()=>seek(3059));
-    await expected(3059);
+    await page.evaluate(()=>seek(2399));
+    await expected(2399);
     await button('下一格').click();
-    await expected(3059);
-    assert.equal(await page.locator('#time').textContent(),'00:50:59');
+    await expected(2399);
+    assert.equal(await page.locator('#time').textContent(),'00:39:59');
     assert.deepEqual(errors,[]);
-    console.log('PASS. V14, three local movies, 50 shots, eight chapters, flash indicators, playback speed, stepping, loop, restart and mobile layout.');
+    console.log('PASS. V15, four local movies, 50 shots, eight chapters, flash indicators, playback speed, stepping, loop, restart and mobile layout.');
   } finally {
     await browser.close();
   }
