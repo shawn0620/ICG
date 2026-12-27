@@ -1,4 +1,4 @@
-"""Extract V16 storyboard frames from the final SlimeDuel.mp4 in one pass."""
+"""Extract V17 storyboard frames from the final SlimeDuel.mp4 in one pass."""
 import argparse
 import json
 from pathlib import Path
@@ -52,6 +52,18 @@ def load_index():
     assert shots[48][0] < 2249 < shots[49][0] and '2249' in shots[48][3]
     assert shots[49][:3] == [2322, 2382, '瓦礫中的微笑']
     assert '落地' in shots[48][3] and '彩色' in shots[49][3]
+    assert '版本 17' in page and '俯視' in shots[-1][3]
+    # A comparison card must show a frame within the excerpt it opens.
+    comparison = (ROOT / 'selection.html').read_text(encoding='utf-8')
+    pairs = json.loads(re.search(r'<script type="application/json" id="shots">(.*?)</script>', comparison, re.S).group(1))
+    assert len(pairs) == 15
+    previous = 0
+    for first, last, name, start, stop, card, kind, original, local in pairs:
+        assert previous <= first < last <= 109.981
+        previous = last
+        assert name and kind and original and local
+        assert 1 <= card <= len(shots)
+        assert 0 <= start <= shots[card-1][1]/FPS < stop <= TOTAL/FPS, name
     return shots
 
 

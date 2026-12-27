@@ -3,7 +3,7 @@
   "frames": 2400,
   "fps": 60,
   "duration_s": 40.0,
-  "size_bytes": 72473992,
+  "size_bytes": 70853845,
   "sample_rate": 48000,
   "cue_count": 56,
   "cues": [
@@ -464,7 +464,7 @@
     "frames": 273,
     "fps": 60,
     "duration_s": 4.55,
-    "size_bytes": 9628711,
+    "size_bytes": 9559587,
     "sample_rate": 48000,
     "cue_count": 4,
     "cues": [
@@ -513,7 +513,7 @@
     "frames": 1800,
     "fps": 60,
     "duration_s": 30.0,
-    "size_bytes": 78720828,
+    "size_bytes": 78692229,
     "sample_rate": 48000,
     "cue_count": 56,
     "cues": [
@@ -972,6 +972,6 @@
     "tempo": 1.3333333333333333,
     "reference": "atempo PCM",
     "limit_bytes": 89128960,
-    "average_bps": 20992220.8
+    "average_bps": 20984594.4
   }
 }

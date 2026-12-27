@@ -11,6 +11,7 @@ import numpy as np
 import imageio_ffmpeg
 import slime as s
 import night as n
+import breach, ascent, keylight
 from night import (aim, phase, bell, seed, impact, light, trail, beam, splinters,
                    V, O, L, R, UP, F, I, X, Y, Z, unit, fit, blend, smooth, window,
                    line, arc, bolt, ring, seal, EMBER, AQUA, ICE, SUN, MAGENTA, BOLT, PEARL)
@@ -128,6 +129,7 @@ def install():
     if(handoff!=0){""".replace('IMPULSES',fx))
     s.POST=s.POST.replace('1393.&&flashFrame<=1399.', '1393.&&flashFrame<=1395.')
     s.POST=s.POST.replace('2329.&&flashFrame<=2334.', '2329.&&flashFrame<=2331.')
+    keylight.install()
 
 def arm_scale(t,j):
     hit,back=(4.25,6.694) if not j else (33.639,36.383)
@@ -327,6 +329,7 @@ def highrise(g,t):
         seal(g,t,red+V(-.721,.091,.286),guard*1.246,True,Y(-1.132),9)
     missing(g,t,4.25,V(14.55,15.496,.574),V(3.981,2.973,.423),'ff436e')
     if t>4.25:splinters(g,t,4.25,V(14.43,15.407,.398),.812,MAGENTA,38,.639)
+    if t>4.46:keylight.collapse(g,t)
     if 5.25<t<6.837:
         trail(g,t,red,V(-.63,-1.,0.),EMBER,1.27,.737)
         if t>5.798:trail(g,t,blue,V(.711,-1.,0.),AQUA,1.216,.764)
@@ -337,18 +340,18 @@ def highrise(g,t):
     if t<2.35:return aim(blue+V(.566,.164,.19),V(1.203,-.296,5.651-.921*smooth(1.59,2.35,t)),37.4,.054)
     if t<2.95:return aim(blue+V(1.457,.233,.231),V(-2.93,.546,6.686),39.34,-.116)
     if t<205/60:
-        f=phase(t,2.95,3.7)
-        glide=smooth(3.,3.358,t)
-        return aim(front+R*(-.973+2.715*glide),blend(V(-1.072,.456,6.583),V(-4.21+4.57*f,3.155-2.496*f,12.389-2.881*f),glide),43.6,-.142+.283*f)
+        return keylight.fire(g,t,blue,front,launch)
     if t<3.7:
         catch=smooth(3.394,3.754,t)
-        return aim(red+V(-.259,.054,.566),V(-.768+.266*catch,.139-.148*catch,2.141-.391*catch),34.7,.059-.123*catch)
+        return aim(red+V(-.244,.047,.598),V(-.775+.425*catch,.133-.148*catch,2.037-.56*catch),33.8,.103-.208*catch)
     if t<250/60:
-        return aim(red-L*.181,V(1.699,1.24,7.431+hit*2.319),45.,.105)
+        return keylight.rooftop(g,t,red,front)
     if t<308/60:
         f=smooth(4.166,5.136,t)
-        return aim(red+V(.746+.472*f,.109,0),V(1.56,.825,5.216+1.924*f),37.8,-.148+.098*f)
-    if t<364/60:return aim(red+V(-1.354,-.719,0),V(-6.586,4.84,11.884),45.7,-.16)
+        return aim(red+V(.494+.472*f,.093,0),V(1.83-.952*f,.745,4.089+2.218*f),37.8,-.182+.161*f)
+    if t<364/60:
+        u=smooth(5.13,6.06,t)
+        return aim(red+V(.23,-.618,.0),V(-4.825+1.435*u,7.955-6.428*u,7.815+2.31*u),44.5,-.288+.426*u)
     return aim((red+blue)*.5,V(-1.64,5.234-3.41*fall,22.147-8.31*fall),43.6,.218-.309*fall)
 
 
@@ -464,7 +467,7 @@ def domains(g,t):
     if 19.832<t<20.832:
         c=(red+blue)*.5+F*.415
         n.punch(g,t,1,blue,c,window(t,20.147,20.271,20.381,20.573),PEARL)
-        black(g,t,20.29,V(-.193,1.127,1.044),1.28)
+        black(g,t,20.29,V(-.193,1.127,.832),.89)
         impact(g,t,20.29,V(-.177,1.142,.5),EMBER,1.078)
         trail(g,t,blue,R,ICE,.971,lunge)
     if 19.251<t<21.912:
@@ -486,6 +489,10 @@ def domains(g,t):
     if t>23.232:
         impact(g,t,23.49,V(.05,1.948,.38),AQUA,2.21)
         splinters(g,t,23.473,V(.17,1.55,.061),2.07,EMBER,105)
+    rig=domain_view(g,t,blue,red,lunge=lunge,shrink=shrink,push=push)
+    return breach.shot(g,t,blue,red,rig)
+
+def domain_view(g,t,blue,red,*,lunge,shrink,push):
     if t<760/60:
         f=smooth(12.17,12.632,t)
         return aim(blue+UP*.084,V(.743-.693*f,.026,3.509-.53*f),36.61,-.051)
@@ -503,8 +510,10 @@ def domains(g,t):
         return aim(g.boundary+UP*.387,V(-4.646+4.347*phase(t,17.39,18.472),1.743,14.55),42.4,-.066)
     if t<1162/60:
         return aim(blue+V(1.213,.203,.0),V(1.086,.167,10.476-4.*smooth(18.552,19.345,t)),40.7,.051)
-    if t<1191/60:return aim(blue+UP*.21,V(1.47,.453,3.946),38.,-.073)
-    if t<1242/60:return aim((red+blue)*.5+UP*.135,V(-.23,.657,6.547-1.502*lunge),42.,.065)
+    if t<1191/60:return aim(blue+UP*.135,V(1.096,.159,3.568-.743*smooth(19.37,19.85,t)),36.1,-.097)
+    if t<1242/60:
+        pull=smooth(20.304,20.69,t)
+        return aim((red+blue)*.5+UP*.118,V(-.98+1.339*pull,.476-.607*lunge,5.616-2.03*lunge+3.48*pull),40.,.125-.198*pull)
     if t<21.6:
         f=smooth(20.818,21.443,t)
         return aim(blend(blue+UP*.169,g.glyph,.928*f),V(.212-.191*f,.411,.026+3.484-2.374*f),38.4,-.029)
@@ -655,18 +664,22 @@ def tandem(g,real):
         if t>30.636:splinters(g,t,30.636,V(-4.338,4.042,.71),.647,ICE,49)
         if t>30.64:impact(g,t,30.641,V(-7.22,4.93,-9.672),EMBER,.831)
     if t<25.0:
+        if t>=24.48:return keylight.summoning(g,t)
         return aim(red+V(-.422,.124,0),V(-1.692,.043,4.8),37.,-.056)
     if t<26.2:
         f=smooth(25.,26.2,t)
-        return aim(V(x,2.515+.734*(1.-summon),-.156),V(.72-.956*f,.761-1.167*f,8.493-.383*f),40.44,.021)
+        center=blend(m['face'],V(x,2.576,-.156),smooth(25.194,25.987,t))
+        return aim(center,V(1.736-2.058*f,-.833-.36*f,3.22+5.388*f),39.6,.159-.242*f)
     if t<27.1:
         return aim(V(-1.981,2.794-.87*duck,.271),V(-1.038,-1.388,10.636),44.7,-.112)
     if t<1690/60:
-        return aim(V(-1.158,2.625,.31),V(-1.894+.926*turn,1.064,9.724),43.9,.072)
+        dive=smooth(27.096,27.87,t)
+        return aim(blend(blue,m['face'],.475)+UP*.064,V(-3.431+1.73*dive,7.671-8.224*dive,6.401+1.895*dive),44.6,.286-.441*dive)
     if t<29:
         a=smooth(28.16,28.999,t)
-        return aim(blend(m['face'],m['wheel'],.46+.473*a),V(-3.132+1.209*a,1.763+.627*a,2.238-.765*a),36.,-.087+.185*a)
-    if t<1804/60:return aim(V(-1.823,2.775,.579),V(-.983,.199,6.689-.661*guard),47.2,.057)
+        return aim(blend(m['face'],m['wheel'],.115+.818*a),V(-2.201+.644*a,.104+2.367*a,1.393+.298*a),36.,-.192+.315*a)
+    if t<1804/60:
+        return aim(V(-1.76,2.658,.533),V(-2.146+1.34*guard,2.631-3.244*guard,6.353-.872*guard),44.9,.159-.267*guard)
 
     if real<2024/60:
         return aim(V(-1.311,2.753,.24),V(.616,-.656,10.125),43.9,-.043)
@@ -772,8 +785,8 @@ def convergence(g,t):
     cast(g,t,1,b,yaw=.673-.792*ghost-.519*beckon-.427*instant,
          roll=.074+.212*pull-.417*blackbeat-.126*instant,tilt=-.283+.128*ghost+.086*beckon,
          mouth=.076+.571*blackbeat+.327*beckon+.244*instant,
-         smile=.17+.496*instant+.468*heal*(1.-beckon),anger=.974-.382*instant,
-         up=.239-.37*blackbeat,shut=max(bell(t,36.061,.089),bell(t,43.849,.083)),
+           smile=.17+.468*heal*(1.-beckon)-.486*instant,anger=.974-.115*instant,
+           up=.239-.37*blackbeat,shut=max(bell(t,36.061,.089),bell(t,43.608,.063)),
          look=.668-.313*instant,flap=pull,hands=.736+.371*ghost-.644*beckon+.413*instant,stretch=1.-.179*blackbeat+.173*pull)
     if 38.565<=t<40.35:
         import seals
@@ -866,7 +879,8 @@ def convergence(g,t):
             p=V(cos(j*1.57),sin(j*1.57),.12)
             bolt(g,t,red_point+p*.138,ANCHOR+p*.236,'f494ff',.011,.089,j)
         if prog>.008:seed(g,t,center,.483*prog,'c72bff',.748)
-    return last_cameras(t,b,r,m,joint,red_point)
+    rig=last_cameras(t,b,r,m,joint,red_point)
+    return ascent.shot(g,t,b,r,m,joint,red_point,rig)
 
 def last_cameras(t,b,r,m,joint,small):
     if t<35.4:
@@ -892,14 +906,16 @@ def last_cameras(t,b,r,m,joint,small):
         f=smooth(42.713,43.452,t)
         return aim(blend(r,small,.253*f),V(-1.481,.624,4.276+4.817*f),39.7,.072)
     if t<2656/60:
-        return aim(b+V(.043,.164,0.),V(.944,.234,3.503-.616*bell(t,44.046,.124)),36.87,-.138)
+        focus=smooth(43.58,44.209,t)
+        return aim(b+V(.149,.133,.213),V(.523,.376,2.393+1.147*focus),34.87,-.139+.123*focus)
     if t<2698/60:
         return aim((small+ANCHOR)*.5,V(.681,1.134,5.296),39.7,.033)
     f=smooth(45.016,45.983,t)
     return aim((small+ANCHOR)*.5,V(1.864-3.277*f,1.296-1.941*f,6.066-1.811*f),41.72,-.159+.192*f)
 
 def finale(g,t):
-    return a.detonate(g,t-9.)
+    rig=a.detonate(g,t-9.)
+    return keylight.resolve(g,t-9.,rig)
 
 
 def scene(t):
@@ -912,7 +928,7 @@ def scene(t):
     g.star=V(0,0,0);g.glow=.0;g.flashlight=.0;g.flash=.0
     ruins.draw(g,t)
     if t<418/60:rig=highrise(g,t)
-    elif t<12.1666666666:rig=n.melee(g,q)
+    elif t<12.1666666666:rig=keylight.alley(g,q,n.melee(g,q))
     elif t<13.12:
         import seals
         rig=seals.domain(g,t)
@@ -929,7 +945,9 @@ def scene(t):
     for stamp,j in HITS:
         if (stamp<11 or 24<stamp<27) and abs(t-stamp)<.282:
             pa,pb=n.fight_curve(n.FIGHTS if stamp<11 else n.DUEL2,stamp-(3. if stamp<11 else 10.5))
-            black(g,t,stamp,(pa+pb)*.5+F*.777,.972 if j else .831)
+            # Let the first guard catch the incoming force before the arc fans out.
+            lag=.076 if stamp==7.35 else .0
+            black(g,t,stamp+lag,(pa+pb)*.5+F*.695,(.682 if lag else .903) if j else .778)
     if t>=10.42:n.crater(g,t,4.61,.0,10.42,1.05)
     if t>=47.85:n.crater(g,t,.31,-.732,47.85,2.11)
     eye,at,lens,bank,focal,ap=rig
