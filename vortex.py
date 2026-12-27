@@ -48,7 +48,11 @@ VERTEX = """
         float h = -1.894+arch*(1.-climb*climb)-(arch-1.894)*f1*f1*(3.-2.*f1);
         float rise = 4.024*arch*climb-11.928*(arch-1.894)*f1*(1.-f1);
         float z = -1.241*(1.-smoothstep(.319,.962,u));
-        vec3 axis = origin+vec3(side*lateral,h,z);
+        // Only move the two nozzles. Anchor the feet of both funnels to
+        // their original sigils as the more powerful spell gains ground.
+        float lock = smoothstep(.41,.99,u);
+        vec3 axis = origin+vec3(side*lateral,h,z)
+                  -(origin-vec3(-5.,1.976,0.))*(1.-lock);
         vec3 outwards = normalize(vec3(side*rise,inward,0.));
         vec3 forward = vec3(0.,0.,1.);
         float clock = t-22.1;
@@ -57,7 +61,8 @@ VERTEX = """
         float a = phase;
         float pulse = sin(14.1*u-clock*7.42);
         float w = .207+.843*smoothstep(.0,.393,u)+.107*sin(u*14.6);
-        w *= 1.-.863*smoothstep(.49,.99,u);
+        w *= 1.-.735*smoothstep(.49,.99,u);
+        w *= 1.+smoothstep(.77,1.,u)*(.43+.28*sin(39.*u-33.*clock+side));
         w *= (.959+.042*pulse)*force;
         float width = 1.;
         if(layer<.5){
@@ -166,16 +171,18 @@ def cyclone(g, t, p, warm, force, reach):
     if t <= start or force < .001:
         return
     colour, hot = ('ff4219', 'ffcb50') if warm else ('218aff', 'acefff')
-    floor = p+V(side*5.034, -1.894, -1.241)
+    base = V(-5.,1.976,0.)
+    floor = base+V(side*5.034, -1.894, -1.241)
     seal_size = smooth(start, start+.345, t)*smooth(24.274, 23.907, t)
     if seal_size > .01:
         engine.seal(g, t, floor, 1.417*seal_size, warm, X(.5*pi), 12)
-    growth = smooth(start+.073, start+.626, t)
-    power = (.624+.376*force)*growth*smooth(24.378, 24.018, t)
+    growth = smooth(start+.073, start+.548, t)
+    power = (.67+.33*force)*growth*smooth(24.397, 24.162, t)
+    power *= 1.-side*.135*(p[0]-base[0])
     if power < .011:
         return
     head = growth*(reach+(.248 if warm else .096)*(1.-reach))
-    tail = .996*smooth(24.009, 24.379, t)
+    tail = .996*smooth(24.174, 24.396, t)
     g.geom('vortex', p, (power, head, .01+tail), colour, 81 if warm else 82)
 
     # Fire crests and flung droplets peel off the accelerating helical sheets.
@@ -193,7 +200,7 @@ def cyclone(g, t, p, warm, force, reach):
         climb = max(0., 1.-u/.497)
         drop = max(0., (u-.497)/.503)
         rise = 4.024*arch*climb-11.928*(arch-1.894)*drop*(1.-drop)
-        axis = p+V(side*5.034*(1.-x*sqrt(x)),
+        axis = base+(p-base)*smooth(.41,.99,u)+V(side*5.034*(1.-x*sqrt(x)),
                    -1.894+arch*(1.-climb**2)-(arch-1.894)*drop**2*(3.-2.*drop),
                    -1.241*(1.-smooth(.319,.962,u)))
         normal = V(side*rise, inward, 0)/hypot(inward, rise)
@@ -201,7 +208,7 @@ def cyclone(g, t, p, warm, force, reach):
         phase = 21.4*u-10.9*clock+.95*sin(8.9*u-4.4*clock)+side*.417
         a = phase+2.4*j+.793*sin(j*7.13+clock*2.61)
         w = (.207+.843*smooth(0.,.393,u)+.107*sin(u*14.6))*power
-        w *= (1.-.863*smooth(.49,.99,u))*(1.168+1.057*(j*.715%1))
+        w *= (1.-.735*smooth(.49,.99,u))*(1.168+1.057*(j*.715%1))
         radial = cos(a)*normal+V(0,0,sin(a))
         velocity = .673*tangent+.88*(-sin(a)*normal+V(0,0,cos(a)))
         pos = axis+radial*w

@@ -4,7 +4,7 @@ import json
 import numpy as np
 from slime import (animate, falling, HIT, gas_cells, drifting_maple, LEAF_TOUCH, LEAF_POND,
                    SHOT, ORIGIN, nozzle, pressure_pose, blade_path, breath_state, cam, V,
-                   story_time, screen_time, track_time, output_time, IMPACTS, CONTACT, red_path, gate_pose, GATE, ROCK_FACE,
+                   story_time, screen_time, track_time, output_time, INK_CUTS, IMPACTS, CONTACT, red_path, gate_pose, GATE, ROCK_FACE,
                    flight_point, snout_x, STRIKE, PASSAGE, newscene, fire_dragon, geometry)
 
 times = [0, .5, 1.02, 1.42, 1.92, 2.83, 4.05, 4.93, 5.32, 5.52, 6.12, 6.94,
@@ -118,7 +118,13 @@ def check():
     arc=np.array([red_path(story_time(track_time(i/60))) for i in range(376,527)])
     apex=int(np.argmax(arc[:,1]))
     assert arc[apex,1]>12.4 and arc[apex:,1].min()>=10.19 and np.all(np.diff(arc[:apex+1,1])>0) and np.all(np.diff(arc[apex:,1])<0)
-    assert np.all(np.diff(arc[:,0])<0)
+    brake=int(np.argmin(arc[:,0]))
+    assert np.all(np.diff(arc[:brake+1,0])<0) and np.all(np.diff(arc[brake:,0])>0)
+    assert abs((376+brake)/60-8.28)<.034
+    overshoot=float(red_path(9.73)[0]-arc[brake,0])
+    assert 1.30<overshoot<1.55
+    dx=np.diff(arc[:,0])*60
+    assert dx[453-376]<-8. and dx[476-376]<-4. and dx[509-376]>3.
     span_red=output_time(screen_time(9.73))-6.22
     before,after=animate(9.73-1e-5),animate(9.73)
     assert np.linalg.norm(before[0].flame-after[0].flame)<.001
@@ -140,7 +146,9 @@ def check():
             pt=scene.flame if red else np.array(scene.parts['sickle'][0][9:12])
             x,y,z,w=cam(eye,target,lens,bank)@V(*pt,1.)
             assert w>0 and abs(x/w)<.94 and abs(y/w)<.91,(sec,x/w,y/w)
-            assert last_x is None or pt[0]<last_x,sec
+            if last_x is not None:
+                rebounding=red and round(sec*60)>376+brake
+                assert (pt[0]>last_x if rebounding else pt[0]<last_x),sec
             last_x=pt[0]
     tip_path=np.array([blade_path(story_time(track_time(t)))[0] for t in np.linspace(output_time(screen_time(SHOT)),contact,82)])
     blade_distance=float(np.linalg.norm(np.diff(tip_path,axis=0),axis=1).sum())
@@ -220,6 +228,20 @@ def check():
     assert graze.mood[0,0]>.95 and graze.flame[0]<look.flame[0]-.91
     assert laugh.mood[0,3]>.89 and laugh.mood[0,2]>.75
     assert shot(21.15).parts['sickle'][0][11]>shot(21.39).parts['sickle'][0][11]+7.
+    assert INK_CUTS[-1]==IMPACTS[-1] and set(np.diff(INK_CUTS))=={3,4}
+    assert any(p[15]==83 for p in shot(19.62).parts['log'])
+    assert all(p[15]!=83 for p in shot(20.12).parts.get('log',[]))
+    # Match the actual funnel tips at first contact, both reversals and fusion.
+    contacts=[]
+    for sec in (23.26,23.54,23.86,24.16):
+        encounter=shot(sec)
+        funnels=encounter.parts['vortex']
+        assert len(funnels)==2 and {p[15] for p in funnels}=={81,82}
+        assert all(abs(p[4]-1.)<1e-5 for p in funnels)
+        assert np.linalg.norm(np.subtract(funnels[0][9:12],funnels[1][9:12]))<1e-5
+        assert any(p[8]==3 and p[10]>15 for p in encounter.sparks)
+        contacts.append(round(float(funnels[0][9]+5),4))
+    assert abs(contacts[0])<.16 and contacts[1]>.8 and contacts[2]<-.8 and abs(contacts[-1])<.16,contacts
     for sec in (23.13,23.62,23.95,24.07):
         funnels=shot(sec).parts['vortex']
         assert {p[15] for p in funnels}=={81,82},sec
@@ -230,6 +252,7 @@ def check():
     answer=dict(aperture_frames=passes,minimum_clearance_fraction=margin,pass_s=PASSAGE,
                 strike_s=STRIKE,poses=len(times),samples_s=[round(output_time(screen_time(t)),5) for t in times],largest_particle_batch=maximum,
                 red_flight_s=round(span_red,3),blade_flight_s=round(span_blade,3),
+                brake_frame=brake+376,overshoot=overshoot,duel_front_x=contacts,ink_edits=INK_CUTS,
                 red_apex=float(arc[apex,1]),seal_rings=len(rune.parts["halo"]),geyser_heights=jet_heights,
                 spacing_frames=len(gaps),minimum_projected_gap_fraction=min(gaps),
                 blade_distance=blade_distance,slide_at_cut=full_slide,

@@ -31,7 +31,7 @@ const assert=require('node:assert/strict');
    await page.getByRole('button',{name:/水刃碎星/}).click();
    await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime>=18.50&&video.currentTime<19.2);
    await page.waitForFunction(()=>!video.seeking&&video.currentTime>=19.22&&video.currentTime<19.53);
-   assert(await page.evaluate(()=>document.querySelector('#detail').textContent.includes('短短 20 格')));
+   assert(await page.evaluate(()=>document.querySelector('#detail').textContent.includes('26 格內連切八個角度')));
    for(const [label,start,end] of [['眼中的水刃',1213,1260],['一刃分雲',1260,1316],['再來一招',1316,1349],['雙龍捲',1349,1439]]){
      await page.getByRole('button',{name:new RegExp(label)}).click();
      await page.waitForFunction(([a,b])=>!video.seeking&&video.currentTime*60>=a-.01&&video.currentTime*60<b,[start,end]);

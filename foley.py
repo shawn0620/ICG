@@ -305,14 +305,23 @@ def synthesize():
     # Save the meteor's noise stream while replacing the airborne action.
     rng.bit_generator.advance(593887)
     state = rng.bit_generator.state
-    # Free ascent, two sides of one aerial roll, then a soft braking jet.
+    # The first braking jet slips sideways. A short strained squeak and
+    # thinning exhaust give way to the free rush of air again.
     whoosh(6.342,1.954,(.34,-.67),.143,447,106,.406,live=True)
     whoosh(6.699,1.124,(-.69,.247),.094,171,1075,.613,live=True)
-    whoosh(7.487,.659,(.668,-.778),.135,1008,289,.528,live=True)
-    whoosh(7.942,.547,(-.604,.335),.106,257,997,.378,live=True)
-    glide(7.917,.342,(-.406,-.181),.147,[461,297,216,373,525],.611,.24,live=True)
-    whoosh(8.15,.606,(-.141,-.325),.168,168,692,.364,live=True)
-    particles(8.196,.574,-.244,.328,26,.046,'fire',live=True)
+    whoosh(7.487,.659,(.668,-.778),.114,1008,289,.531,live=True)
+    whoosh(7.54,.39,(-.534,.337),.157,238,1194,.338,live=True)
+    glide(7.571,.313,(-.41,.24),.183,[334,441,545,271,211],.464,.58,live=True)
+    particles(7.572,.29,-.11,.505,17,.059,'fire',live=True)
+    whoosh(7.813,.268,(.381,-.418),.114,1074,337,.48,live=True)
+    # A stronger sustained shove arrests the tumble. The gel overshoots
+    # and recoils once before red turns to counterattack.
+    whoosh(8.07,.48,(-.53,-.117),.19,163,642,.423,live=True)
+    whoosh(8.089,.437,(.526,-.168),.094,1397,512,.68,live=True)
+    glide(8.087,.433,-.236,.182,[248,324,476,529,408,303],.602,.52,live=True)
+    particles(8.089,.369,-.241,.417,29,.055,'fire',live=True)
+    knock(8.28,.203,-.187,.284,237,95,live=True)
+    glide(8.315,.237,-.221,.137,[198,101,284,229],.361,.27,live=True)
     glide(8.541,.306,-.283,.138,[197,271,403,337],.632,.45,live=True)
     whoosh(8.687,.729,(-.427,.131),.133,371,156,.534,live=True)
     rng.bit_generator.state = state
@@ -333,6 +342,19 @@ def synthesize():
     particles(13.291,2.236,.08,.762,69,.055,'fire')
     for j, at in enumerate((13.971,14.338,14.64,14.891,15.103,15.271,15.416)):
         knock(at,.309,.039,.112+.026*j,112,49)
+
+    # Long atmospheric drag, with a rough low core and an irregular wake
+    # of ablating rock. Stop before the close-up of blue's eye.
+    state = rng.bit_generator.state
+    t = clock(3.48)
+    travel = ramp(t/3.48)
+    rumble = (.079*(1-travel)*grain(t,141,.52)+.116*travel*grain(t,76,.48))
+    add(10.52,rumble*ramp(t/.37)*ramp((3.48-t)/.277),(.21,-.178),live=True)
+    whoosh(10.52,2.47,(.477,-.483),.074,244,888,.51,live=True)
+    whoosh(11.741,2.211,(-.638,.548),.077,837,212,.723,live=True)
+    particles(10.535,3.211,.039,.813,77,.048,'fire',live=True)
+    particles(10.863,2.843,-.052,.706,29,.057,'rock',live=True)
+    rng.bit_generator.state = state
 
     # The pupil contracts. Air pockets rise inside the water slime and gather
     # around a low, pulsing pressure sound. Keep the extra bubbles independent
@@ -472,6 +494,17 @@ def synthesize():
         whoosh(20.53,.361,(0,side*.76),.129,1057,358,.131)
     particles(20.535,.948,.014,.879,76,.134,'rock')
     particles(20.56,.746,0,.797,29,.067,'light')
+    # Keep the preceding cut intact. A broad wake of hot fragments follows
+    # the initial break and falls away as the camera turns back toward red.
+    state = rng.bit_generator.state
+    start = BREAK_FRAME/60
+    whoosh(start,.237,.019,.136,1029,284,.137,live=True)
+    for side in (-1,1):
+        whoosh(start+.048,.489,(.02,side*.932),.149,127,356,.38,live=True)
+        whoosh(start+.082,.431,(side*.28,side*.91),.084,1491,694,.308,live=True)
+        particles(start+.071,.384,side*.517,.35,20,.089,'rock',live=True)
+    whoosh(start+.117,.504,(.131,-.143),.132,104,66,.457,live=True)
+    rng.bit_generator.state = state
     # Keep the later vortex and the ending independent of this close-up.
     rng.bit_generator.advance(48881)
     state = rng.bit_generator.state
@@ -509,12 +542,33 @@ def synthesize():
     whoosh(22.211,1.718,(-.673,-.063),.197,117,286,.69,8.4)
     particles(22.15,1.607,.419,.38,82,.071,'water')
     particles(22.271,1.494,-.413,.388,68,.068,'fire')
-    for j in range(4):
-        p = (-1)**j*.746
-        whoosh(22.213+.398*j,.491,(p,-p),.093,933,271,.409)
-    knock(23.97,.491,0,.646,242,69)
-    whoosh(23.97,.321,.041,.191,457,1436,.162)
-    pause(24.143,24.273,24.365,24.395,.128)
+    # Save the ending's noise stream while replacing the contact motion.
+    rng.bit_generator.advance(94280)
+    knock(23.26,.491,0,.714,242,69,live=True)
+    whoosh(23.26,.321,.041,.191,457,1436,.162,live=True)
+    state = rng.bit_generator.state
+    # One continuous front: fire pushes right, water forces it back left,
+    # then both streams compress at the centre before bursting.
+    origin = 23.26
+    t = clock(1.107)
+    times = [23.26,23.347,23.54,23.668,23.86,23.993,24.16,24.367]
+    positions = [0,.071,.59,.532,-.573,-.511,0,0]
+    pan = np.interp(origin+t,times,positions)
+    pressure = ramp(t/.025)*ramp((1.107-t)/.147)
+    core = .121*grain(t,152,.45)+.071*grain(t,427,.52)
+    add(origin,pressure*core,pan,live=True)
+    whoosh(23.208,.256,(-.459,.246),.173,1338,236,.261,live=True)
+    whoosh(23.314,.47,(-.284,.715),.143,194,578,.529,live=True)
+    particles(23.356,.322,.364,.282,21,.059,'fire',live=True)
+    whoosh(23.643,.467,(.728,-.654),.155,619,237,.494,live=True)
+    particles(23.705,.331,-.364,.283,31,.065,'water',live=True)
+    for side in (-1,1):
+        whoosh(23.964,.345,(side*.76,.018),.114,333,1286,.624,live=True)
+    for at in rnd(23.264,24.247,41):
+        p = np.clip(np.interp(at,times,positions)+rnd(-.174,.174),-.85,.85)
+        whoosh(at,rnd(.011,.042),p,rnd(.019,.054),rnd(1840,3490),976,.166,live=True)
+    rng.bit_generator.state = state
+    pause(24.178,24.317,24.365,24.395,.128)
     knock(24.39,.831,0,.924,178,47)
     for side in (-1,1):
         splash(24.396,side*.293,1.12)

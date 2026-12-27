@@ -1,4 +1,4 @@
-"""Audit decoded cuts and the four colour beats. All indices start at zero."""
+"""Audit decoded cuts and the rapid monochrome montage. All indices start at zero."""
 from pathlib import Path
 import json
 import subprocess
@@ -8,11 +8,11 @@ from PIL import Image
 
 ROOT=Path(__file__).resolve().parent
 QA=ROOT/'qa'
-from slime import CUTS,TRAVEL,output_time,IMPACTS
+from slime import CUTS,TRAVEL,output_time,INK_CUTS,animate,story_time,track_time,cam,pressure_centre,V
 CUT_FRAMES=sorted(int(np.ceil(output_time(c[0])*60-1e-6)) for c in CUTS+TRAVEL+((9.73,),))
-BEATS=np.array(IMPACTS[:4])
-STRIKE=[1153,1156,1158,1161,1163,1165,1168,1171]
+STRIKE=[(a+b-1)//2 for a,b in zip(INK_CUTS,INK_CUTS[1:])]
 RIFT=[1229,1247,1257,1265,1298,1310,1336,1438]
+CONTEST=[457,478,497,519,1396,1413,1432,1451]
 
 def decode(selector):
     return subprocess.check_output([imageio_ffmpeg.get_ffmpeg_exe(),'-nostdin','-v','error','-xerror',
@@ -29,22 +29,40 @@ def main():
     cuts={i:{'at':round(delta[i],3),'peak_9_frames':round(delta[i-4:i+5].max(),3)}
           for i in CUT_FRAMES}
     assert max(r['peak_9_frames'] for r in cuts.values())<39,cuts
-    block=delta[IMPACTS[0]:IMPACTS[-1]+1]
-    # Check movement within each short accent, away from the leading edge.
-    motion=[delta[i+1:i+5].mean() for i in BEATS]
-    assert block.min()>.8 and min(motion)>2.,(block,motion)
-    # Sample both halves of each camera accent. Measure colour separately
-    # from local motion, so geometry on its own cannot satisfy the grade test.
+    block=delta[INK_CUTS[0]:INK_CUTS[-1]+1]
+    motion=[delta[i+1:j].mean() for i,j in zip(INK_CUTS,INK_CUTS[1:])]
+    # Do not count edits themselves as movement. Every brief view contains
+    # live animation, and each cut must change the composition measurably.
+    cuts_in_ink=delta[list(INK_CUTS)]
+    assert block.min()>.6 and min(motion)>1.2,(block,motion)
+    assert min(cuts_in_ink)>18,cuts_in_ink
     samples=frames[STRIKE].astype(float)
-    values=samples.mean(axis=(1,2))
-    carbon,etch,ice,teal,negative,violet,ember,gold=values
-    assert carbon[0]>carbon[1]+40 and etch[2]>etch[0]+14
-    assert ice[2]>ice[0]+50 and teal[1]>teal[0]+46 and teal[1]>ice[1]+21
-    assert negative[0]>ice[0]+22 and violet[2]>violet[1]+17
-    assert ember[0]>ember[2]+38 and gold[1]>ember[1]+12
-    for x in (0,170):
-        patch=samples[2,:,x:x+54]
-        assert patch[:,:,2].mean()-patch[:,:,0].mean()>24
+    ink=frames[INK_CUTS[0]:INK_CUTS[-1]].astype(float)
+    black=(ink.max(3)<62).mean((1,2))
+    paper=(ink.min(3)>191).mean((1,2))
+    # One print across all views. The fine red fringe is kept separate from
+    # the white highlight and the hard black shapes. Test the whole montage.
+    spread=np.ptp(ink,axis=3).mean((1,2))
+    assert max(spread)<32 and min(black)>.044 and min(paper)>.046,(spread,black,paper)
+    restored=frames[1178].astype(float)
+    assert np.ptp(restored,axis=2).mean()>56
+    # Track the dense white core, excluding isolated sparks and highlights
+    # on the characters. Compare with the world-space contact projected by
+    # the live camera. After frame 1440 the core turns translucent violet.
+    centres=[]
+    for j in (1396,1413,1432):
+        mask=frames[j,43:95,70:154].min(axis=-1)>236
+        density=np.lib.stride_tricks.sliding_window_view(mask,(9,9)).sum((2,3))
+        assert density.max()>64
+        yy,xx=np.nonzero(density>=.93*density.max())
+        pixel=np.array([74.5+xx.mean(),47.5+yy.mean()])
+        t=story_time(track_time(j/60))
+        _,eye,target,lens,bank,*_=animate(t)
+        x,y,z,w=cam(eye,target,lens,bank)@V(*pressure_centre(j/60),1.)
+        projected=np.array([(x/w+1)*112,(1-y/w)*63])
+        assert np.linalg.norm(pixel-projected)<3,(j,pixel,projected)
+        centres.append(round(float(pixel[0]),3))
+    assert abs(centres[0]-112)<3 and centres[1]>116 and centres[2]<108,centres
     # Cyan arc in each half of the face expands as the water blade approaches.
     eyes=frames[[1226,1239,1246,1253]].astype(float)
     cyan=(eyes[:,:,:,2]>eyes[:,:,:,0]+58)&(eyes[:,:,:,1]>eyes[:,:,:,0]+39)
@@ -55,21 +73,22 @@ def main():
     dark=(sky.mean(3)<62).sum((1,2))
     assert np.all(np.diff(dark)>0) and dark[-1]>1800,dark
     assert cuts[527]['peak_9_frames']<6
-    assert len(cuts)==17 and len(block)==21
-    for indices,filename in [(STRIKE,'impact.jpg'),(RIFT,'rift.jpg')]:
+    assert len(cuts)==17 and len(block)==27
+    for indices,filename in [(STRIKE,'impact.jpg'),(RIFT,'rift.jpg'),(CONTEST,'contest.jpg')]:
         selector='+'.join(r'eq(n\,%d)'%i for i in indices)
         raw=decode('select='+selector+',scale=480:270:flags=lanczos')
         tiles=np.frombuffer(raw,'u1').reshape(2,4,270,480,3)
         board=tiles.transpose(0,2,1,3,4).reshape(540,1920,3)
         Image.fromarray(board).save(QA/filename,quality=95,subsampling=0)
-    data=dict(cuts=cuts,impact_samples=STRIKE,beats=BEATS.tolist(),burst=IMPACTS[-1],
+    data=dict(cuts=cuts,impact_samples=STRIKE,ink_cuts=INK_CUTS,burst=INK_CUTS[-1],
+              max_ink_rgb_spread=round(float(max(spread)),3),clash_centres_224w=centres,
               eye_cyan_pixels=arcs.tolist(),dark_sky_pixels=dark.tolist(),rift_samples=RIFT,
-              motion_per_beat=np.round(motion,3).tolist(),
+              motion_per_shot=np.round(motion,3).tolist(),
               impact_deltas=[round(i,3) for i in block],
               average_rgb=samples.mean(axis=(1,2)).round(2).tolist(),passed=True)
     (QA/'cuts.json').write_text(json.dumps(data,indent=2)+'\n')
     print('17 transitions, peak delta',max(r['peak_9_frames'] for r in cuts.values()))
-    print('Four beats',data['beats'],data['motion_per_beat'],data['average_rgb'])
+    print('Eight ink views',STRIKE,'motion',data['motion_per_shot'],'clash centres',centres)
 
 if __name__=='__main__':
     main()

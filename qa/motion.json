@@ -66,9 +66,28 @@
     28.83,
     29.85
   ],
-  "largest_particle_batch": 1958,
+  "largest_particle_batch": 2257,
   "red_flight_s": 2.56,
   "blade_flight_s": 1.27,
+  "brake_frame": 497,
+  "overshoot": 1.424600601196289,
+  "duel_front_x": [
+    -0.0724,
+    1.131,
+    -0.9686,
+    0.0504
+  ],
+  "ink_edits": [
+    1146,
+    1149,
+    1152,
+    1155,
+    1159,
+    1162,
+    1165,
+    1168,
+    1172
+  ],
   "red_apex": 12.436396598815918,
   "seal_rings": 19,
   "geyser_heights": [

@@ -4,7 +4,7 @@
   "frames": 432,
   "seconds": 7.2,
   "fps": 60,
-  "max_frame_mean_rgb_error": 0.6870601851851852,
+  "max_frame_mean_rgb_error": 0.7609027777777778,
   "audio_frames": 345600,
   "ok": true
 }
