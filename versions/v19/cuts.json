@@ -1,0 +1,90 @@
+[
+  {
+    "title": "五條發射虛式紫",
+    "output60": [
+      0,
+      50
+    ],
+    "module": "opening"
+  },
+  {
+    "title": "沿途樓群連鎖崩塌",
+    "output60": [
+      50,
+      218
+    ],
+    "module": "opening"
+  },
+  {
+    "title": "宿儺察覺來襲，架起雙臂",
+    "output60": [
+      218,
+      292
+    ],
+    "module": "opening"
+  },
+  {
+    "title": "接住紫，犁地後滑，防線斷裂",
+    "output60": [
+      292,
+      454
+    ],
+    "module": "opening"
+  },
+  {
+    "title": "煙塵散去，確認傷勢與再生",
+    "output60": [
+      454,
+      572
+    ],
+    "module": "opening"
+  },
+  {
+    "title": "同時結印，領域展開，神龕張口",
+    "output60": [
+      572,
+      766
+    ],
+    "module": "contact"
+  },
+  {
+    "title": "領域斬線和閃避",
+    "output60": [
+      766,
+      890
+    ],
+    "module": "contact"
+  },
+  {
+    "title": "衝拳、格擋、反擊、落地",
+    "output60": [
+      890,
+      1058
+    ],
+    "module": "contact"
+  },
+  {
+    "title": "蒼吸引、赫折返、黑閃",
+    "output60": [
+      1058,
+      1270
+    ],
+    "module": "contact"
+  },
+  {
+    "title": "法輪、三對一、顎吐突襲與魔虛羅追斬",
+    "output60": [
+      1270,
+      1944
+    ],
+    "module": "assault"
+  },
+  {
+    "title": "爭奪空中的兩顆球，合併引爆",
+    "output60": [
+      1944,
+      2400
+    ],
+    "module": "zenith"
+  }
+]

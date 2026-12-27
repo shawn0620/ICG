@@ -1,4 +1,4 @@
-"""V19 effects stem. Rebuild with python -B effects.py.
+"""V20 effects stem. Rebuild with python -B effects.py.
 
 All sounds are procedural. No movie, music or recorded stems are inputs.
 Each local 30 Hz tick is 1,600 samples. Shot boundaries may move independently.
@@ -7,17 +7,28 @@ import json
 import wave
 from pathlib import Path
 import numpy as np
+from edit import EDL, START
 
 ROOT=Path(__file__).resolve().parent
 SR=48000
 N=SR*40
 TAU=2*np.pi
 SEED=831620
+MASTER_DB=-3.851  # Keep the approved level through the unchanged action.
 
 def sample(tick):
-    if not 0<=tick<1200:
-        raise ValueError(tick)
-    return round(tick*1600)
+    for i,(first,last,_,_) in enumerate(EDL):
+        if first<=tick<last:
+            return round((START[i]+tick-first)*1600)
+    raise ValueError(tick)
+
+
+def city_tick(age):
+    """Map the 3 s tower simulation to two shots around the reaction insert."""
+    u=max(0.,age/3.)
+    k=25+33*u/.594 if u<.594 else 88+21*(u-.594)/.406
+    return round(k*2)/2
+
 
 def sec(duration):
     return np.arange(round(duration*SR))/SR
@@ -45,7 +56,7 @@ def render():
 
     def cue(frame,name):
         m=sample(frame)
-        cues.append(dict(event=name,tick30=frame,frame60=round(m/800),
+        cues.append(dict(event=name,tick30=m/1600,frame60=round(m/800),
                          sample=m,sec=m/SR))
         return m/SR
 
@@ -261,25 +272,28 @@ def render():
             x=3.91*(i-3)+side*.616+.167*np.sin(code)
             width=1.322+.148*np.sin(3.79*code)
             arrival=(x-width-1.912+15.54)/12.98
-            tick=round((25+28*arrival)*2)/2
+            tick=city_tick(arrival)
             a=cue(tick,'facade_%02d'%(code+1))
             pan=side*(.694-.198*i/6.)
-            rush(a,.124,pan,.117,1260,335,.076)
-            thump(a,.312,pan,.31,uniform(235,338),uniform(59,104))
-            spray(a,.28,pan,.217,18,.051,'glass')
-            b=a+.074+uniform(.565,.826)
-            if b<3.59:
-                thump(b,.418,pan,.302,173,59)
-                rush(b,.36,pan,.076,559,107,.213)
-                spray(b,.226,pan,.221,12,.054,'stone')
-    wind(45,.736,1,.105)
-    wind(87,.649,-1,.106)
+            rush(a,.124,pan,.097,1260,335,.076)
+            thump(a,.312,pan,.277,uniform(235,338),uniform(59,104))
+            spray(a,.212,pan,.217,18,.04,'glass')
+            b=city_tick(arrival+.074+uniform(.565,.826))/30
+            thump(b,.418,pan,.279,173,59)
+            rush(b,.36,pan,.069,559,107,.213)
+            spray(b,.216,pan,.221,12,.044,'stone')
+    wind(city_tick(20/28),.736,1,.094)
+    wind(city_tick(62/28),.649,-1,.097)
 
-    # Close-up. Pull back the city to a faint ringing edge before the brace.
-    a=cue(109,'eyes')
-    sweep(a,.326,-.156,.079,[808,1414,1128,714],.109,.16)
-    rush(a,.599,(-.216,.315),.029,727,169,.239)
-    a=cue(127,'brace')
+    # Pull back the city before the silent reaction, then catch it mid-fall.
+    t=np.arange(sample(119))/1600
+    bed=1-smooth((t-56.35)/1.65)+smooth((t-86.69)/1.31)
+    fade=smooth((t-106.6)/4.2)*smooth((119-t)/7.)
+    bus[:len(t)]*=(bed*(1-.85*fade))[:,None]
+    a=cue(58,'eyes')
+    sweep(a,.326,-.156,.009,[808,1414,1128,714],.11,.1)
+    rush(a,.599,(-.216,.315),.004,497,169,.239)
+    a=cue(127,'thrust')
     thump(a,.276,.072,.373,338,105)
     gel(a,.183,.132,.854)
     draw_in(a+.087,.458,.081)
@@ -303,11 +317,11 @@ def render():
     thump(a,.407,.193,.499,212,68)
     gel(a+.027,.167,.213,.818)
     spray(a,.376,.219,.572,26,.084,'stone')
-    a=cue(257,'arm_reforming')
-    rush(a,.738,(-.613,.037),.076,159,941,.684)
-    spray(a,.613,.04,.417,42,.057,'water')
-    sweep(a+.109,.526,(.27,-.18),.113,[172,236,517,371,725],.739,.287)
-    gel(cue(278,'regrow_snap'),-.14,.201,1.09)
+    a=cue(242,'arm_reforming')
+    rush(a,.378,(-.613,.037),.076,159,941,.684)
+    spray(a,.313,.04,.417,42,.057,'water')
+    sweep(a+.052,.296,(.27,-.18),.113,[172,236,517,371,725],.739,.287)
+    gel(cue(252,'regrow_snap'),-.14,.201,1.09)
 
     # Contrasting domains. A pair of seals, simultaneous expansion, hinged jaws.
     a=cue(286,'seals')
@@ -416,6 +430,28 @@ def render():
         rush(final+.326,.818,(0,side*.91),.117,192,633,.149)
         spray(final+.365,.638,side*.551,.376,27,.092,'stone')
 
+    # Place new close-up layers last to keep the same deterministic random
+    # sequence for the rest of the fight. Air and fabric replace the street.
+    a=cue(74,'hands_lift')
+    for side in (-1,1):
+        rush(a,.346,(side*.262,side*.586),.027,339,768,.591)
+    thump(a+.203,.159,-.031,.082,312,107)
+    a=cue(88,'breach_return')
+    rush(a,.658,(-.418,.589),.094,172,603,.183)
+    thump(a,.476,.079,.324,196,54)
+    a=cue(109,'guard_spread')
+    for side in (-1,1):
+        rush(a,.538,(side*.058,side*.888),.058,747,228,.44)
+        rush(a+.219,.352,(side*.798,side*.123),.037,373,889,.721)
+    thump(a+.131,.383,.036,.121,193,64)
+    a=cue(136,'incoming_violet')
+    rush(a,.165,(-.641,.076),.112,188,649,.728)
+    sweep(a,.154,(-.51,.023),.065,[119,178,362],.718,.35)
+
+    a=cue(1203,'settling_rubble')
+    rush(a,.89,(-.35,.44),.065,234,74,.13)
+    spray(a,.69,.1,.53,19,.057,'stone')
+
     # Short reflections model a narrow street. Roll off each successive
     # reflection in the opposite channel. Size the tail before mastering.
     y=bus.copy()
@@ -423,6 +459,10 @@ def render():
         off=round(delay*SR)
         for i in (0,1):
             y[off:,i]+=amount*np.convolve(bus[:,1-i],np.ones(taps)/taps,'same')[:-off]
+    # Tame only the reflected tails across the hard cut to the eye.
+    i,j=sample(57.5),sample(63.5)
+    x=np.arange(j-i)/1600
+    y[i:j]-=(y[i:j]-bus[i:j])*(smooth(x/.5)*smooth((6-x)/.5))[:,None]
     for frame in (25,146,217,326,616,847,932,1162):
         end=sample(frame)
         t=sec(.107)
@@ -459,7 +499,7 @@ def levels(x):
 
 def main():
     signal,cues=render()
-    gain=min(-22.5-rms(signal),-5.2-peak4(signal))
+    gain=min(MASTER_DB,-5.2-peak4(signal))
     audio=signal*10**(gain/20)
     assert audio.shape==(1920000,2) and np.isfinite(audio).all()
     assert np.max(abs(audio))<.6

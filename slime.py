@@ -1069,8 +1069,18 @@ class Render:
         self.shadow=g.framebuffer(depth_attachment=self.mask)
         self.rtt=g.texture((width//2,width*9//32),4,dtype='f2')
         self.mirror=g.framebuffer([self.rtt],g.depth_renderbuffer(self.rtt.size))
+        from grade import EXTRACT
+        self.filter=g.program(vertex_shader=QUAD,fragment_shader=EXTRACT)
+        self.filter['scene']=0
+        self.maskquad=g.vertex_array(self.filter,[])
+        self.bright=g.texture((width//2,width*9//32),4,dtype='f2')
+        self.bright.repeat_x=self.bright.repeat_y=False
+        self.glowbuf=g.framebuffer([self.bright])
+        self.post['bloom']=4
         self.col=g.texture(self.size,4,dtype='f2')
+        self.col.repeat_x=self.col.repeat_y=False
         self.dep=g.depth_texture(self.size);self.dep.compare_func=''
+        self.dep.repeat_x=self.dep.repeat_y=False
         self.scene=g.framebuffer([self.col],self.dep)
         self.aa=g.framebuffer([g.renderbuffer(self.size,4,samples=4,dtype='f2')],g.depth_renderbuffer(self.size,samples=4))
         self.output=g.simple_framebuffer(self.size)
@@ -1184,7 +1194,15 @@ class Render:
                 count=qry.primitives
             else:self.ss.render(gl.POINTS,vertices=len(scene.sparks))
             self.aa.depth_mask=True
-        g.copy_framebuffer(self.scene,self.aa);self.output.use();g.enable_only(0);self.col.build_mipmaps(0,5)
+        g.copy_framebuffer(self.scene,self.aa)
+        g.enable_only(0)
+        self.col.build_mipmaps(0,5)
+        self.glowbuf.use()
+        self.col.use(0)
+        self.maskquad.render(gl.TRIANGLES,vertices=3)
+        self.bright.build_mipmaps(0,5)
+        self.bright.use(4)
+        self.output.use()
         self.col.use(0);self.dep.use(1)
         self.mask.use(2)
         self.post['sunDepth']=2

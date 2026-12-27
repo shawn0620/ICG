@@ -1,5 +1,5 @@
 {
-  "sha256": "c50ee85e3aeb9a0c2d559d28ce1406afe35508eab4f6efcd210d7a8ae6e682b4",
+  "sha256": "4233c778d4b65b9cf362a8b35ba21797122ba1613f1369ffdef9f90f5fe68f4e",
   "size": [
     1920,
     1080
@@ -7,7 +7,7 @@
   "seconds": 40.0,
   "frames": 2400,
   "fps": 60,
-  "segments": 11,
+  "segments": 16,
   "checked_pts": 2400,
   "decoded_checks_at_160x90": {
     "repeats": [],
@@ -15,6 +15,6 @@
   },
   "stereo_samples": 1920000,
   "sample_rate": 48000,
-  "peak": 0.45812,
-  "foley_correlation": 0.999921
+  "peak": 0.46241,
+  "foley_correlation": 0.999916
 }

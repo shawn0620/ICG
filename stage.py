@@ -6,55 +6,8 @@ from slime import V,O,X,Y,Z,I
 from edit import locate
 from functools import lru_cache
 
-POST="""#version 330
-uniform sampler2D img,dep,sunDepth,otherView;
-uniform vec3 shutter;
-uniform int handoff;
-uniform mat4 fromClip;
-uniform float focal,aperture,flash,time,beat,play;
-uniform bool twoBeat;
-in vec2 st;
-out vec4 outp;
-float rng(vec2 p){return fract(sin(dot(p,vec2(33.73,83.52)))*14751.222);}
-void main(){
-    vec2 q=st-.5;
-    float z=texture(dep,st).x;
-    float d=.07/max(.0003,1.-z*.999);
-    float b=clamp(abs(1.-focal/d)*aperture-.603,0.,3.4);
-    vec2 px=1.19/vec2(textureSize(dep,0));
-    vec3 c=textureLod(img,st,b).rgb;
-    float frame=(play-.1)/.0018;
-    float rush=0.;
-    float shocks[16]=float[](24.,43.,89.,146.,217.,326.,388.,459.,501.,616.,665.,751.,800.,847.,932.,1162.);
-    for(int j=0;j<16;j++){
-        float x=frame-shocks[j];
-        rush+=exp(-x*x*.084);
-    }
-    if(rush>.012){
-        vec3 smear=vec3(0.);
-        float power=min(rush,1.)*smoothstep(.16,.613,length(q));
-        for(int j=1;j<=7;j++)
-            smear+=textureLod(img,st-q*.031*float(j)*power,1.).rgb;
-        c=mix(c,smear/7.,power*.767);
-    }
-    vec3 fire=textureLod(img,st,3.).rgb*.67+textureLod(img,st,5.).rgb*.33;
-    c+=max(fire-.571,0.)*.43;
-    float diff=max(max(texture(dep,st+vec2(px.x,0)).x,texture(dep,st-vec2(px.x,0)).x),
-                   max(texture(dep,st+vec2(0,px.y)).x,texture(dep,st-vec2(0,px.y)).x))-z;
-    float ink=smoothstep(.0005,.004,diff*d)*(1.-smoothstep(0.,2.,b));
-    float val=dot(c,vec3(.26,.65,.09));
-    c=mix(c,vec3(val),.079);
-    c*=1.-.681*ink*(1.-smoothstep(9.,33.,d));
-    float paper=rng(floor(st*vec2(1917.,1079.))+floor(time*1200.));
-    float strokes=smoothstep(.84,.986,sin(1134.*st.x+764.*st.y+paper*.63));
-    c*=1.-.186*strokes*(1.-smoothstep(.17,.46,val));
-    c=1.09*c-.026+vec3(.0,.008,.018)+.016*(paper-.5);
-    c*=1.026-.429*dot(q,q);
-    c=mix(c,vec3(.995,.962,1.062),min(flash,.989));
-    if(handoff>0)c+=shutter*texture(otherView,st).rgb;
-    if(twoBeat)c+=vec3(beat+play+texture(sunDepth,(fromClip*vec4(st,0.,1.)).xy).x);
-    outp=vec4(c,1.);
-}"""
+from grade import POST
+
 MATERIALS="""
     if(k==130){
         vec3 a=normalize(P-eye);
@@ -165,7 +118,13 @@ def backdrop(g,eye):
 def sample(module,f):
     g=fresh(f)
     if module=='voidfight':g.setting='black'
-    rig=importlib.import_module(module).draw(g,f)
+    pose=f
+    # Keep camera drift and exposure on real time while loading the contact.
+    for hit,duration in ((459.,.5),(480.,.5),(501.,.5),(616.,1.),(800.,1.),(847.,.5),(932.,.5),(1080.,.5)):
+        delta=f-hit
+        if 0<=delta<4.:
+            pose=hit if delta<=duration else f-duration*(1.-s.smooth(duration,4.,delta))
+    rig=importlib.import_module(module).draw(g,pose)
     backdrop(g,rig[0])
     eye,at,lens,bank,focus,iris=rig
     for hit,force in ((24,1.),(41,.61),(89,.73),(146,.91),(180,.37),(217,1.23),(239,.45),(326,.64),(359,.53),
@@ -195,3 +154,6 @@ def init():
     import voidfight, fighters
     voidfight.install()
     fighters.install()
+    end='pixel=vec4(h,1);'
+    assert end in s.FRAG
+    s.FRAG=s.FRAG.replace(end, 'pixel=vec4(h, (k==140||k==108||k==106||k==107||k==7)?1.:0.);')

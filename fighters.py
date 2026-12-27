@@ -33,7 +33,20 @@ vec3 chibiPaint(vec2 p,vec3 skin,bool white,vec4 pose){
     vec3 h=mix(skin,skin*vec3(1.,.63,.64),.32*(1.-smoothstep(.0,.164,blush)));
     float smile=pose.y;
     float angry=pose.z;
-    float flinch=pose.w;
+    float flinch=min(pose.w,1.);
+    if(!white && pose.w>1.5){
+        // Scorch and cuts in head space are exclusive to the last shot.
+        float soot=smoothstep(-.21,.54,p.x+.29*p.y+.055*sin(38.*p.y));
+        h*=mix(vec3(.89,.66,.58),vec3(.328,.18,.24),soot);
+        float bruise=chibiLine(p,vec2(-.51,.358),vec2(-.403,-.345),.034);
+        bruise=max(bruise,chibiLine(p,vec2(-.41,-.319),vec2(-.44,-.524),.016));
+        bruise=max(bruise,chibiLine(p,vec2(-.108,-.612),vec2(-.156,-.903),.032));
+        for(int i=0;i<6;i++){
+            vec2 a=vec2(-.48+.039*float(i),-.526+.078*sin(32.*float(i)));
+            bruise=max(bruise,chibiLine(p,a,a+vec2(.063,.072),.007));
+        }
+        h=mix(h,vec3(.176,.016,.026),bruise);
+    }
     float u=(b.x-.428)/.286;
     float arch=sqrt(max(0.,1.-u*u));
     float lift=white?.052:.038;
@@ -82,6 +95,7 @@ vec3 chibiPaint(vec2 p,vec3 skin,bool white,vec4 pose){
     float lip=-.541+(.011+.074*smile-.049*flinch)*w*w+.062*smile*p.x;
     float aperture=(.074*smile+.136*flinch)*max(0.,1.-w*w);
     float teeth=smoothstep(.09,.55,smile)*chibiEdge(p.y-lip+.022,.023);
+    if(!white && pose.w>1.5)teeth=chibiEdge(p.y-lip+.026,.029);
     vec3 mouth=mix(vec3(.164,.028,.041),vec3(.972,.922,.863),teeth);
     float area=smoothstep(lip-aperture-aa,lip-aperture+aa,p.y)*(1.-smoothstep(lip-aa,lip+aa,p.y));
     h=mix(h,mouth,area*chibiEdge(w,1.));

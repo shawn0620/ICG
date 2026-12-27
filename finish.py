@@ -51,10 +51,10 @@ def check():
     print(summary,flush=True)
 
 def gallery():
-    frames=[26,112,190,240,278,314,393,494,
-            602,636,678,770,918,961,1001,1231,
-            1278,1358,1400,1440,1504,1600,1672,1804,
-            1870,2002,2052,2112,2160,2258,2326,2374]
+    frames=[4,36,108,135,166,201,252,319,
+            538,572,614,706,854,897,937,1168,
+            1214,1294,1336,1376,1440,1536,1608,1740,
+            1806,1938,1988,2048,2096,2194,2310,2386]
     expr='+'.join('eq(n,'+str(k)+')' for k in frames)
     vf="select='"+expr+"',scale=336:189:flags=lanczos,tile=4x8:padding=3:color=0x10121c"
     ff('-i','SlimeDuel.mp4','-vf',vf,'-frames:v','1','-q:v','2','qa/frames.jpg')
@@ -62,12 +62,12 @@ def gallery():
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--verify-only',action='store_true')
-    p.add_argument('--segments',action='store_true',help='Join four separately rendered chapters')
+    p.add_argument('--segments',action='store_true',help='Join four chapters and the aftermath')
     args=p.parse_args()
     if args.segments and not args.verify_only:
-        cuts=[0,572,1270,1944,2400]
+        cuts=[0,508,1206,1880,2336,2400]
         listing=''.join(f'file {name}.mp4\nduration {(y-x)/60:.9f}\n'
-                        for name,x,y in zip('abcd',cuts,cuts[1:]))
+                        for name,x,y in zip('abcde',cuts,cuts[1:]))
         (ROOT/'qa/segments.txt').write_text(listing,encoding='ascii',newline='\n')
         ff('-f','concat','-safe','0','-i','qa/segments.txt','-map','0:v','-c','copy',
            '-movflags','+faststart','visual.mp4')
