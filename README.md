@@ -1,39 +1,44 @@
-# 新宿決戰 ｜ 史萊姆版 V18
+# 新宿決戰 ｜ 四段攻防 · V19
 
-[下載 40 秒成片](https://github.com/shawn0620/ICG/raw/refs/heads/main/SlimeDuel.mp4)　·　[查看 13 段剪輯表](cuts.json)　·　[渲染檢查紀錄](qa/final.json)
+[觀看 40 秒成片](https://github.com/shawn0620/ICG/raw/refs/heads/main/SlimeDuel.mp4)　·　[分鏡時間表](cuts.json)　·　[檢查紀錄](qa/final.json)
 
-開場從白髮史萊姆發射紫開始，沿街道追到高架橋，穿過領域的斬線，最後在兩座大樓間引爆。全片彩色、無字，1920 × 1080，60 fps，雙聲道。
+全片採用 Q 版人形、無字彩色 3D 動畫。1920 × 1080，每秒 60 幀，48 kHz 雙聲道。人物、場景、術式與破壞效果都由程式渲染，音軌由 [79 個擬音時間點](qa/sfx.json) 合成。
 
-![從開場到紅藍交會的 24 個實際畫面](qa/frames.jpg)
+## 四段戰鬥
 
-## 時間軸
-
-| 片中秒數 | 動作 | 3D 分鏡 |
+| 秒數 | 畫面 | 動作與攝影 |
 | --- | --- | --- |
-| 0–10 | 紫貫穿樓群，兩邊在路口交手，撞向高樓 | [opening.py](opening.py) |
-| 10–18 | 雙方結印，神龕張口，衝破交錯的斬線 | [voidfight.py](voidfight.py) |
-| 18–24 | 蒼拉近距離，赫折返，黑閃後法輪現身 | [rematch.py](rematch.py) |
-| 24–32 | 魔虛羅追過高架，沿著玻璃帷幕往上打 | [guardian.py](guardian.py) |
-| 32–40 | 空中夾擊，赫升空與蒼交會，爆炸收尾 | [zenith.py](zenith.py) |
+| 0–9.53 | 第一發虛式紫 | [紫貫穿兩排樓群](breach19.py)，[宿儺擋下衝擊](opening.py)，雙腳劃開屋頂，煙霧散去後露出斷臂。 |
+| 9.53–21.17 | 領域對決 | [兩人同時展開領域](contact.py)。斬線之間，宿儺出腳、五條反打、宿儺格擋。反擊打穿領域，落回街面。 |
+| 21.17–32.40 | 魔虛羅與顎吐 | [法輪轉動](assault.py)，兩隻式神從影中現身。[顎吐](agito.py)正面壓制，[魔虛羅](general.py)從側面追斬。五條用蒼反制，再把蒼留在高空。 |
+| 32.40–40 | 最後一發虛式紫 | [五條將赫送上空中](zenith.py)，攔截魔虛羅，讓小顆的赫與先前的大顆蒼合流，引爆紫。 |
 
-選段依據是[參考動畫](https://www.youtube.com/watch?v=dTOT3K7aqD0)的本機版本。剪輯表按每秒 30 幀記錄原片位置，按每秒 60 幀記錄輸出位置，從 0 起算，區間包含起點並排除終點。選取的 1,200 幀維持原速，兩個原片時間點之間的半幀也由 3D 場景直接算出。
+![依播放順序擷取的 32 個畫面，每兩排對應一段戰鬥](qa/frames.jpg)
 
-角色保留史萊姆的輪廓，用蓄力壓縮、側鰭撞擊與光印轉譯人類的拳腳和手勢。V18 沿用角色模型與繪圖元件，重新編排動作、攝影機和特效。公開成片的 2,400 幀由程式渲染，音效含 [88 個同步點](qa/sfx.json)。原片畫面、原音與左右對照片均未收錄。
+## 動作與圖學
+
+- 參考素材是使用者提供的[原片](https://www.youtube.com/watch?v=dTOT3K7aqD0)與角色圖。選取近戰、結印、夾擊和空中攔截動作，按四段因果重新編排。開場原片由城市直接切到近身戰，這裡加拍了完整接招。專案不含原片影像與原音。
+- [角色骨架](fighters.py) 以腰部為根節點，使用局部座標、手肘和膝蓋彎曲控制、拳面與手掌定位。宿儺穿無袖衣，黑色臂紋畫在皮膚材質上。顎吐的角、面甲、肩毛、蛇尾與虎紋分開建模。
+- [渲染管線](slime.py) 與 [場景](stage.py) 使用 ModernGL、透視投影、深度測試、陰影貼圖、實例繪製、景深和輪廓描邊。[赫與蒼](power.py) 皆使用球體網格。外推與內吸的碎石軌跡呈現不同的力向。
+- [分鏡](edit.py) 每秒以 30 個時間單位描述，每半個單位直接重算一次動作和相機。輸出幀號從 0 起，時間區間包含起點並排除終點。
 
 ## 重建
 
-測試環境為 Windows、Python 3.13 和支援 OpenGL 3.3 的顯示卡。請在專案根目錄以 PowerShell 執行。重建無需參考影片。
+已測試 Windows、Python 3.13 與支援 OpenGL 3.3 的顯示卡。請在專案目錄執行下列 PowerShell 命令，輸出會覆寫同名檔案。無需下載參考影片。
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -B edit.py
-.\.venv\Scripts\python.exe -B shoot.py
-.\.venv\Scripts\python.exe -B effects.py
-.\.venv\Scripts\python.exe -B finish.py
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install -r requirements.txt
+& $py -B edit.py
+& $py -B effects.py
+& $py -B shoot.py --start 0    --end 572  --out qa/a.mp4
+& $py -B shoot.py --start 572  --end 1270 --out qa/b.mp4
+& $py -B shoot.py --start 1270 --end 1944 --out qa/c.mp4
+& $py -B shoot.py --start 1944 --end 2400 --out qa/d.mp4
+& $py -B finish.py --segments
 ```
 
-- [edit.py](edit.py) 匯出剪輯表。[stage.py](stage.py) 處理街景、鏡頭震動、深度描邊、景深與光影。
-- [shoot.py](shoot.py) 預設產生全片影像 `visual.mp4`。若要快速檢查構圖，可執行 `python -B shoot.py --width 480 --sample 1086 1521 2244 2957 --out proof.jpg`，數字採原片幀號。
-- [effects.py](effects.py) 合成 48 kHz 音效。[finish.py](finish.py) 合成影片與音效並驗證每幀時間戳、解碼結果和音訊長度。命令會覆寫同名輸出。
-- [上一版專案](https://github.com/shawn0620/ICG/tree/395877b2248ae8399ad1d5f7e42592fb2f2a47a0) 留作版本紀錄。
+只想試拍時，可執行 `python -B shoot.py --width 480 --sample 159 480 800 1144 --out proof.jpg`。四個數字為各場一個時間點。執行 `python -B finish.py --verify-only` 可核對現有成片、音效與逐幀時間。
+
+[上一版 V18](https://github.com/shawn0620/ICG/tree/29a70236b82126f8a28c6bdfdbc947c82edc0f7a) 保留了史萊姆造型與原先剪輯。

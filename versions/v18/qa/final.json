@@ -1,0 +1,20 @@
+{
+  "sha256": "37d01c3eaf5a77651ec8f79597007862500abbaea19d41980548d15930b55c3d",
+  "size": [
+    1920,
+    1080
+  ],
+  "seconds": 40.0,
+  "frames": 2400,
+  "fps": 60,
+  "segments": 13,
+  "checked_pts": 2400,
+  "decoded_checks_at_160x90": {
+    "repeats": [],
+    "uniform_frames": []
+  },
+  "stereo_samples": 1920000,
+  "sample_rate": 48000,
+  "peak": 0.50775,
+  "foley_correlation": 0.999913
+}

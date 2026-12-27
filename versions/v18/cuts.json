@@ -1,0 +1,158 @@
+[
+  {
+    "title": "發射、衝刺與撞地",
+    "source30": [
+      1080,
+      1250
+    ],
+    "output60": [
+      0,
+      340
+    ],
+    "module": "opening"
+  },
+  {
+    "title": "樓頂翻轉、格擋與崩樓",
+    "source30": [
+      1264,
+      1394
+    ],
+    "output60": [
+      340,
+      600
+    ],
+    "module": "opening"
+  },
+  {
+    "title": "雙方結印與神龕",
+    "source30": [
+      1512,
+      1605
+    ],
+    "output60": [
+      600,
+      786
+    ],
+    "module": "voidfight"
+  },
+  {
+    "title": "紅色空間中的交叉斬擊",
+    "source30": [
+      1704,
+      1776
+    ],
+    "output60": [
+      786,
+      930
+    ],
+    "module": "voidfight"
+  },
+  {
+    "title": "衝破斬網、近身反制",
+    "source30": [
+      1820,
+      1895
+    ],
+    "output60": [
+      930,
+      1080
+    ],
+    "module": "voidfight"
+  },
+  {
+    "title": "蒼與街道追擊",
+    "source30": [
+      2075,
+      2139
+    ],
+    "output60": [
+      1080,
+      1208
+    ],
+    "module": "rematch"
+  },
+  {
+    "title": "赫折返、重擊與法輪",
+    "source30": [
+      2151,
+      2267
+    ],
+    "output60": [
+      1208,
+      1440
+    ],
+    "module": "rematch"
+  },
+  {
+    "title": "魔虛羅出場和斬擊",
+    "source30": [
+      2267,
+      2380
+    ],
+    "output60": [
+      1440,
+      1666
+    ],
+    "module": "guardian"
+  },
+  {
+    "title": "追過高架、仰拍反擊",
+    "source30": [
+      2412,
+      2539
+    ],
+    "output60": [
+      1666,
+      1920
+    ],
+    "module": "guardian"
+  },
+  {
+    "title": "空中夾擊",
+    "source30": [
+      2644,
+      2713
+    ],
+    "output60": [
+      1920,
+      2058
+    ],
+    "module": "zenith"
+  },
+  {
+    "title": "赫升空",
+    "source30": [
+      2776,
+      2829
+    ],
+    "output60": [
+      2058,
+      2164
+    ],
+    "module": "zenith"
+  },
+  {
+    "title": "兩座大樓間的爭奪",
+    "source30": [
+      2862,
+      2906
+    ],
+    "output60": [
+      2164,
+      2252
+    ],
+    "module": "zenith"
+  },
+  {
+    "title": "雙色交會、爆炸",
+    "source30": [
+      2949,
+      3023
+    ],
+    "output60": [
+      2252,
+      2400
+    ],
+    "module": "zenith"
+  }
+]

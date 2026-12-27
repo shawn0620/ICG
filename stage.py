@@ -1,4 +1,4 @@
-"""Shooting stage for a 30 fps source clock. The half steps are rendered in 3D."""
+"""Shooting stage for a 30 Hz shot clock. The half steps are rendered in 3D."""
 import importlib, math
 import numpy as np
 import slime as s, night as n, axiom as a
@@ -25,7 +25,7 @@ void main(){
     vec3 c=textureLod(img,st,b).rgb;
     float frame=(play-.1)/.0018;
     float rush=0.;
-    float shocks[16]=float[](1096.,1117.,1159.,1205.,1224.,1298.,1335.,1855.,2106.,2185.,2226.,2296.,2369.,2467.,2705.,3003.);
+    float shocks[16]=float[](24.,43.,89.,146.,217.,326.,388.,459.,501.,616.,665.,751.,800.,847.,932.,1162.);
     for(int j=0;j<16;j++){
         float x=frame-shocks[j];
         rush+=exp(-x*x*.084);
@@ -87,6 +87,19 @@ MATERIALS="""
         h=mix(h,vec3(.617,.664,.712),smoothstep(14.,58.,d));
     }
     if(k==133)h=C;
+    if(k==140){
+        vec3 a=normalize(q);
+        vec3 source=normalize(vec3(-.49,.62,.61));
+        float edge=1.-clamp(dot(n,v),0.,1.);
+        float lit=max(0.,dot(n,source));
+        float field=fb(vec2(a.x+.45*a.z,a.y)*4.1+t*.87);
+        float pattern=cos((field+.45*a.y+.32*a.z)*16.4+t*6.2);
+        float filament=pow(.5+.5*pattern,10.);
+        float shell=pow(1.-abs(edge-.43),6.);
+        h=C*(.47+.46*lit+.24*field+.14*filament+.58*shell+.43*pow(edge,3.))
+          +vec3(.08,.055,.116)*filament+vec3(.95,.98,1.)*(.87*pow(lit,32.)+.31*pow(edge,7.));
+    }
+
     if(k==40||k==41){
         float u=smoothstep(.48,.496,dif);
         vec2 r=vec2(abs(q.x)-.333,q.y-.017);
@@ -155,9 +168,9 @@ def sample(module,f):
     rig=importlib.import_module(module).draw(g,f)
     backdrop(g,rig[0])
     eye,at,lens,bank,focus,iris=rig
-    for hit,force in ((1092,1.1),(1119,.67),(1160,.73),(1200,.54),(1222,1.17),(1298,.74),(1336,.56),
-                     (1363,.81),(1725,.48),(1855,.88),(2086,.31),(2106,.85),(2184,.62),(2224,.86),(2245,.96),
-                     (2296,.76),(2336,.41),(2467,.55),(2531,.66),(2664,.65),(2704,.82),(3004,.76)):
+    for hit,force in ((24,1.),(41,.61),(89,.73),(146,.91),(180,.37),(217,1.23),(239,.45),(326,.64),(359,.53),
+                      (388,.82),(459,.64),(480,.44),(501,.86),(519,.58),(600,.63),(616,1.29),(665,.5),
+                      (800,.64),(847,.64),(932,.91),(1017,.43),(1103,.53),(1162,1.01)):
         if 0.<=f-hit<8.:
             u=f-hit
             k=force*math.exp(-.424*u)
@@ -179,10 +192,6 @@ def init():
     s.animate=scene
     s.POST=POST
     s.FRAG=s.FRAG.replace('pixel=vec4(h,1);',MATERIALS+'\n    pixel=vec4(h,1);')
-    s.FRAG=s.FRAG.replace('float upper=xy.y+m.y*(-.94*xy.x-.093)+focus*(.09+.115*xy.x);',
-        'float upper=xy.y-.445*xy.x+(who==1?.059:.076)-.058*(1.-m.y);')
-    s.FRAG=s.FRAG.replace('if(m.y>0.)alive*=mix(1.,lid,m.y);','alive*=lid;')
-    s.FRAG=s.FRAG.replace('lens+=white*disc(e-vec2(-.254*side,.351),.229);',
-      'lens+=(who==1?vec3(.04,1.44,2.1):vec3(1.81,.029,.044))*exp(-abs(rad-.49)*8.1);lens+=white*disc(e-vec2(-.254*side,.351),.142);')
-    import voidfight
+    import voidfight, fighters
     voidfight.install()
+    fighters.install()

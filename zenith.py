@@ -1,217 +1,311 @@
-"""Final aerial sequence. f is an absolute sample on the 30 fps source clock."""
-from math import cos, sin, pi, exp
-
-import axiom as a
+"""The last eight beats of the aerial exchange. k is the 30 Hz edit clock."""
+from math import sin, cos, pi, exp
+import fighters as ch
 import general
-import night as n
 import slime as s
-from slime import V, X, Y, Z, line, ring, smooth as ease, blend, window
+import night as n
+from power import B, H, P, W, player, ball, wake, impact, cloud
+from slime import V, O, X, Y, Z, blend, line, smooth as ease, window
+from night import UP, R, F, aim, bell
 
-R='ff1033'
-B='21cafa'
-W='fffaff'
-VIOLET='de25ff'
-
-
-def cast(g,f,j,p,**state):
-    return a.cast(g,f/30.,j,p,hands=state.pop('hands',.25),**state)
-
-
-def pulse(x,width):
-    return exp(-(x/width)**2)
+SOURCE=V(-1.25,1.04,.25)
+BLUE=V(0.,6.18,-.7)
+UPPER=V(1.272,5.322,.354)
+BURST=UPPER+UP*1.98
+SKIN=ch.SKIN[1]
 
 
-def mote(g,t,p,r,c,power=1.):
-    if r<.003:return
-    g.geom('orb',p,r,c,106,Y(3.1*t)@X(.71))
-    g.spark(p,3.8*r,c,1.6*power)
-    g.spark(p,r*1.15,W,.85*power)
-    g.spark(p,.67*r,c,1.4*power,3,.0,12.)
-    for j in range(2):
-        ring(g,p,r*(1.13+.12*j),c,Z(j*1.85+4*t)@X(1.162),108)
+def _reach(r,d,elbow,wrist):
+    shoulder=V(.263*d,.434,0.)
+    r.add(shoulder,(.115,.113,.121),ch.TOP[1],150)
+    r.add(elbow,(.086,.09,.087),SKIN,147,m='gem')
+    cuff=blend(shoulder,elbow,.589)
+    ch._bar(r,blend(shoulder,elbow,.381),elbow,.088,.088,SKIN,147,'orb',1.49)
+    ch._bar(r,cuff,shoulder,.121,.119,ch.TOP[1],150,'log',1.063)
+    ch._bar(r,cuff,blend(cuff,shoulder,.073),.124,.122,ch.HEM[1],150,'log',1.71)
+    ch._bar(r,elbow,wrist,.085,.077,SKIN,147,'orb',1.42)
 
 
-def rush(g,p,d,f,c,amount,r=.65):
-    if amount<.02:return
-    for k in range(24):
-        phase=(k*.618-f*.112)%1.
-        theta=2.4*k
-        off=r*(.52+.53*sin(31*k)**2)*V(0,cos(theta),sin(theta))
-        start=p+off+d*(.21+phase*.55)
-        line(g,start,start+d*(.15+.5*phase),(.009+.035*(k%3==0))*amount,
-             c if k%4 else '1c142a',108 if k%4 else 1,'log')
+def _actor(g,k,hip,lift=None,spread=0.):
+    """Reuse the same character mesh, with bespoke shoulder and finger poses."""
+    launch=lift is not None
+    t=k/30.
+    aim_up=.152*(1-lift) if launch else -.083
+    root=s.Rig(g,hip,Y(-.087 if launch else .009))
+    g.actors.append(hip)
+    g.ice=hip
+    smile=.21 if launch else .16+.822*ease(1113,1127,k)
+    g.mood[1]=V(.914*bell(k,1110,2.2),smile,.701 if launch else .127,0.)
+    ch._torso(root,1,.11)
+    head=root.joint((0,.941,.013),X(aim_up)@Y(.086 if launch else .201*(1.-ease(1105,1123,k))))
+    ch._head(head,t,1,0.,.68,smile,0.)
+    for d in (-1,1):ch._leg(root,1,d,.174*d if launch else .0,0.)
+    if launch:
+        ch._arm(root,1,1,False,0.,0.,.772,0.,0.,0.,0.)
+        wrist=blend(V(-.401,.318,.376),V(-.415,1.049,.221),lift)
+        elbow=ch._bend(V(-.263,.434,0),wrist,V(-1.,-.79,.6),.354)
+        _reach(root,-1,elbow,wrist)
+        joint=root.joint(wrist,X(.218*(1-lift))@Y(-.577)@Z(.075-.11*lift))
+        joint.add((0,.08,0),(.093,.112,.064),SKIN,147)
+        for j in range(3):
+            sub=joint.joint((-.016-j*.043,.159,.0),X(1.21-.113*j))
+            for i in range(3):
+                sub.add((0,.019,.0),(.022,.045-i*.006,.024),SKIN,147,m='gem')
+                sub=sub.joint((0,.048-i*.008,0),X(1.31))
+        joint.add((.04,.127,.059),(.032,.072,.031),SKIN,147,Z(.593)@X(.436),m='gem')
+        joint.add((.039,.184,-.005),(.031,.085,.032),SKIN,147,m='orb')
+        joint.add((.038,.264,.0),(.024,.058,.023),SKIN,147,X(.029),m='orb')
+        return joint.world((.038,.322,.003))
+    for d in (-1,1):
+        wrist=blend(V(.398*d,-.111,.141),V(.871*d,.155,.049),spread)
+        elbow=ch._bend(V(.263*d,.434,0),wrist,V(0.,-1.,-.476),.346)
+        _reach(root,d,elbow,wrist)
+        ch._hand(root.joint(wrist+V(.074*d,.005,.02),Z(-d*1.447)@Y(-.993*d)),1,d,1.,0.,0.)
+    return head.world((0.,-.048,.322))
 
 
-def exchange(g,f):
-    t=f/30.
-    if f<2667:
-        # Low, canted view looking past the giant's torso. A blind-side
-        # attacker emerges behind the blue fighter's extended guard.
-        g.setting='sky'
-        dodge=ease(2646,2657,f)
-        turn=ease(2660,2666,f)
-        hit=pulse(f-2664,1.64)
-        blue=V(-.89+1.45*dodge-2.13*turn,8.19+.28*turn,-.37*dodge)
-        red=V(-2.54+1.00*dodge-1.17*turn,8.18+.47*dodge+.27*turn,-2.1+1.45*dodge)
-        general.draw(g,t,V(3.4+.97*dodge,3.67,1.7),yaw=-1.45,scale=1.69,guard=.73,slash=.58)
-        cast(g,f,1,blue,yaw=1.43-2.77*turn,roll=.17+.31*hit,stretch=.95-.23*hit,hands=.98)
-        cast(g,f,0,red,yaw=1.04-.68*turn,roll=-.19+.45*turn,stretch=1.08-.33*hit,look=.86-.56*hit)
-        n.punch(g,t,1,blue,blue+V(1.65,.34,.34),1-turn,B)
-        n.impact(g,t,2663.8/30.,red+V(.55,0,.41),R,.74)
-        rush(g,blue,V(2.16,0,0),f,B,hit)
-        return n.aim(V(.07,8.63,-.22),V(-.5+.58*dodge,-1.35,6.22),35.,.144-.116*turn)
-    if f<2684:
-        slide=ease(2667,2671,f)
-        hit=pulse(f-2672,1.95)
-        follow=ease(2675,2684,f)
-        red=V(1.43-.59*slide-.21*hit,3.57+.14*follow,0.)
-        blue=V(-3.31+2.41*slide+.24*hit,3.58+.33*slide+.23*follow,.11)
-        cast(g,f,1,blue,yaw=.994-.59*follow,roll=-.19+.23*follow,stretch=1.05-.21*hit,hands=1.03)
-        cast(g,f,0,red,yaw=-.867-.424*follow,roll=-.146*hit+.368*follow,stretch=.91-.134*hit,smile=.23)
-        n.punch(g,t,0,red,blue+V(.23,-.27,1.012),slide,R)
-        n.punch(g,t,1,blue,red+V(-.33,.46,.802),ease(2671,2678,f),B)
-        rush(g,blue,V(-2.,0,0),f,B,1.-slide+follow**5)
-        return n.aim(V(.224-.35*follow,3.67,.32),V(-.78+.98*follow,.2,4.08-.56*slide+.52*follow),
-                     37.,-.117+.22*follow)
-    if f<2704:
-        # Throw the smaller rival out of the bind and reveal the second threat.
-        u=ease(2684,2701,f)
-        spin=ease(2684,2696,f)
-        fall=ease(2695,2704,f)
-        red=V(-2.01-.97*spin-.83*fall,5.71-4.85*fall,-.73+.94*spin)
-        blue=V(-3.31+1.61*spin+.89*u,4.54+.51*sin(pi*u),.2)
-        cast(g,f,0,red,yaw=.67,roll=2.97*spin,tilt=.6,stretch=.91+.32*fall)
-        cast(g,f,1,blue,yaw=-1.13+2.55*u,roll=-.44+.396*u,hands=1.1,stretch=.812+.21*u)
-        general.draw(g,t,V(3.91-1.64*u,1.41,-1.43),yaw=-1.28,slash=.27+.45*u,stride=t*11.)
-        rush(g,blue,V(-2.6,0.,0.),f,'79d7fb',pulse(f-2697,2.23))
-        return n.aim(V(-1.18+1.75*u,4.81,-.34),V(1.93,1.48-1.9*u,6.84+.75*u),38.,-.227+.42*u)
-    u=(f-2704)/9.
-    p=V(-2.,.69,.3)
-    cast(g,f,0,p,roll=-.52+u*.4,yaw=.39,stretch=.62+.3*u,shut=.85)
-    n.impact(g,t,2704/30.,p,R,1.33)
-    for k in range(52):
-        theta=k*2.4
-        q=p+V(cos(theta),.26+.27*sin(k),sin(theta))*(.48+u*(1.4+3.1*cos(k*4.)**2))
-        g.geom('stone',q,.065+.236*sin(k)**2,'444457',109,Z(t+k)@Y(k))
-        g.spark(q,.93+.5*u,'a89a91',.62,6,theta)
-    return n.aim(p,V(.21,6.15+6.38*u,2.33),42.,-.18+.27*u)
+def _red(k):
+    u=ease(1017,1057,k)
+    v=ease(1042,1110,k)
+    return blend(V(-1.649,2.532,.431),V(-1.65,6.879,-.184),u)+V(4.18*v,.375*sin(pi*v),.367*v)
 
 
-def launch(g,f):
-    t=f/30.
+def _release(g,k):
     g.setting='sky'
-    if f<2813:
-        lift=ease(2778,2784,f)
-        flare=pulse(f-2791,2.13)
-        base=V(0,12.,0.)
-        p=base+V(.42-.53*lift,.18+1.95*lift+3.31*ease(2789,2796,f),1.29-1.12*lift)
-        cast(g,f,1,base,yaw=-.234+.233*lift,roll=.098-.19*lift,tilt=.28-.544*lift+.15*flare,
-             shut=.771*pulse(f-2793,1.75),anger=.76,look=.693,hands=.17+.88*lift,up=.095*lift,
-             stretch=.87+.196*lift-.137*flare,flap=.52*lift)
-        mote(g,t,p,.157+.066*flare,R)
-        n.light(g,p,.546+1.81*flare)
-        if f>2787:
-            rad=(f-2787)*.312
-            ring(g,base+V(-.12,2.17,.1),rad,'ff7587',X(1.51),108)
-            n.arc(g,base+V(-.12,2.17,.1),rad,W,.46,X(1.51),48,.047)
-        g.flash=.19*flare
-        return n.aim(base+V(.12,.09+.916*lift,0),V(-1.06,-.97-.75*lift,4.69+2.07*lift-.61*flare),34.,.036*flare)
-    if f<2826:
-        u=ease(2813,2824,f)
-        base=V(0,6.,0)
-        b=cast(g,f,0,base,yaw=-.33,tilt=-.14,anger=.79-.668*u,look=.93-.733*u,
-               mouth=.096+.18*u,smile=.34-.32*u,up=.097)
-        eye=b.world((.329,.042,.99))
-        g.spark(eye+V(.021,.026,.005),.058,R,1.09)
-        return n.aim(eye,V(-.18,-.061,.65+.55*u),35.,.31)
-    head=general.draw(g,t,V(0.,6.,0.),yaw=-.63,slash=.239+.131*(f-2826),stride=2.)['face']
-    return n.aim(head,V(.8,1.96,4.39),35.,.157)
+    lift=ease(973,1003,k)
+    tip=_actor(g,k,SOURCE,lift)
+    point=tip+.128*UP
+    if k>=1017:
+        point=_red(k)
+        wake(g,k,point,UP,H,.212)
+    power=ease(971,981,k)
+    if 973<=k<991:
+        for i in range(15):
+            u=(k*.077+i*.618)%1
+            d=V(cos(i*2.4),sin(i*2.4),.314*cos(i))
+            q=point+d*(.103+.581*u)
+            line(g,q,q+d*.117,.009,H,108,'log')
+    ball(g,k,point,.115*power,H,1)
+    ball(g,k,BLUE,.384,B,-1,False)
+    impact(g,k,1017,tip,H,.406)
+    if k<982:
+        return aim(blend(SOURCE+V(-.15,.771,.18),point,.368),
+                   V(-.383+.111*lift,.163,1.947+.488*lift),36.4,.124-.051*lift,.36)
+    u=ease(982,1016,k)
+    pull=ease(1017,1029,k)
+    return aim(SOURCE+V(-.168,.924+.174*u+.539*pull,.134),
+               V(-.349+.542*u,-.548-.554*u-1.245*pull,2.309+.74*u+.346*pull),
+               34.6,.084-.08*u,.43)
 
 
-def pursuit(g,f):
-    # Street canyon. Look steeply upward as the second pole hooks past the
-    # near side of the lens and recedes. Keep the first pole in silhouette.
-    t=f/30.
-    u=(f-2862)/44.
-    p=V(-1.22+.36*u,13.24,-15.6)
-    mote(g,t,p,.187,R)
-    blue=V(0.,1.65,0.)+V(1.9,2.7,-3.32)
-    if f>=2877:
-        turn=(f-2877)/32.
-        pos=blend(blue,p,turn**.792)+V(-4.33*sin(pi*turn),-2.64*sin(pi*turn),0.)
-        mote(g,t,pos,.347,B)
-        g.spark(pos,1.5,B,.44)
-        n.light(g,pos,1.05,True)
-    cast(g,f,1,V(-.61,10.68+1.15*u,-16.1),scale=.295,yaw=.34,tilt=-.356,stretch=1.08)
-    general.draw(g,t,V(6.09-4.37*u,8.31+1.31*u,-14.33),yaw=-1.31,scale=.59,slash=.37+.367*u)
-    return n.aim(V(0.,10.61+.31*u,-15.),V(.035, -8.84,15.14-.62*u),47.5,.023*sin(pi*u))
+def _watch(g,k):
+    g.setting='air'
+    u=ease(1029,1046,k)
+    head=player(g,k,0,V(4.17,1.114,.401),yaw=-.543-.303*u,tilt=-.096-.194*u,
+                smile=.54*(1-u),guard=.42)
+    eye=head['face']+Y(-.543-.303*u)@V(.139,.024,.0)
+    g.spark(eye+F*.022,.043,H,.39,1)
+    return aim(eye,V(.194-.202*u,.096-.094*u,.292+.338*u),37.6,.184-.109*u,.123)
 
 
-def orbit(f):
-    u=ease(2977,3002,f)
-    angle=(f-2978)*.548
-    reach=(1.-ease(2995,3002,f))*(2.46+.47*sin(u*pi))
-    return V(cos(angle)*reach,.073*sin(angle),sin(angle)*reach*.621),V(0,-.87+2.619*u,.341)
+def _flight(g,k):
+    g.setting='street'
+    g.geom('block',V(0,-.218,0),V(26,.112,37),'4c4751',132)
+    run=ease(1047,1079,k)
+    kick=ease(1080,1102,k)
+    # The guardian rises from screen right. A second launch, from the left,
+    # puts the fist against the jaw while the two spheres are still apart.
+    giant=V(5.778-3.757*run+5.191*kick,.032+2.929*run-2.66*kick,
+            -.84+1.118*run-2.95*kick)
+    joint=general.draw(g,k/30.,giant,yaw=-1.198+.35*kick,scale=.825,
+                       stride=k*.245,slash=.174+.377*run+.44*kick,guard=.36*run,
+                       turn=1.471*run,hurt=ease(1080,1087,k))
+    if k<1065:
+        cloud(g,k,V(5.718,.157,-.76),k-1047,1.21)
+        for i in range(42):
+            a=i*2.4
+            dt=(k-1047)/30
+            p=V(5.78,.13,-.84)+V(3*cos(a),3.7+.17*(i%11),3*sin(a))*dt-UP*7.3*dt*dt
+            g.geom('stone',p,.083,'464053',1,X(a))
+    if k<1083:wake(g,k,giant+UP*1.49,V(-.584,1.,0.),'c5c6d9',1.11)
+    rise=ease(1059,1080,k)
+    contact=joint['face']+V(-.897,-.601,.178)
+    blue=blend(SOURCE,contact,rise)
+    blue=blend(blue,UPPER,kick)+V(-.98*sin(pi*rise),.435*sin(pi*kick),.0)
+    fist=window(k,1071,1080,1084,1096)
+    act=player(g,k,1,blue,yaw=1.571-1.573*kick,tilt=-.194*sin(pi*rise),
+               stride=.63*sin(pi*rise),punch=fist,guard=.313*(1.-fist),hand=1,smile=.131+.48*kick)
+    if 1060<=k<1080:wake(g,k,blue,V(.64,1.,0.),B,.653)
+    if 1075<k<1086:
+        g.spark(act['fist'],.232,B,.754)
+    impact(g,k,1080,act['fist'],B,1.513)
+    if k<1095:ball(g,k,_red(k),.139,H,1,False)
+    ball(g,k,BLUE,.401,B,-1,False)
+    if k<1057:
+        u=ease(1047,1057,k)
+        return aim(joint['face']-.53*UP,V(-.51-.716*u,1.85-2.32*u,3.541+1.516*u),45.3,.22-.324*u,.51)
+    if k<1074:
+        u=ease(1057,1074,k)
+        return aim(V(.681,4.598+.513*u,-.214),V(.193-1.384*u,-3.724+.785*u,8.314-1.822*u),48.,.076-.186*u,.22)
+    if k<1094:
+        u=ease(1074,1080,k)
+        focus=blend(act['fist'],joint['face'],.392)
+        return aim(focus+V(.056,-.274,.0),V(.836-.877*u,2.412-.915*u,4.523-1.816*u+5.29*kick),
+                   43.9,-.17+.311*u-.26*kick,.29)
+    u=ease(1094,1107,k)
+    challenger=player(g,k,0,V(5.841,4.563+1.14*sin(pi*u),-1.758),
+                      yaw=-1.24,guard=.657,cast=.452,roll=.17,stride=1.)
+    ball(g,k,_red(k),.137,H,1,False)
+    return aim(blend(joint['face'],challenger['face'],.522),V(-2.34+1.86*u,2.61,5.687+1.29*u),42.,.113,.51)
+
+def _pair(k):
+    sweep=ease(1135,1158,k)
+    rise=ease(1148,1161,k)
+    close=ease(1156,1162,k)
+    theta=3.24*sweep+.213*sweep*rise
+    reach=(1.284-.479*rise)*(1.-close)
+    delta=V(reach*cos(theta),.107*sin(theta*2),.597*sin(theta)*reach)
+    # Both paths clear the eyes as they cross the plane of the face.
+    center=UPPER+UP*(.342+1.638*rise+1.228*sin(pi*sweep)**2)
+    return center-delta,center+delta
 
 
-def fusion(g,f):
-    t=f/30.
+def _merge(g,k):
     g.setting='sky'
-    base=V(0.,13.,0.)
-    wide=ease(2965,2986,f)
-    charge=ease(2949,2962,f)
-    hit=ease(3001,3005,f)
-    cast(g,f,1,base,yaw=-.216-.066*charge,tilt=-.148-.14*wide,smile=.29+.55*charge,
-         anger=.81,look=.873-.215*wide,stretch=.953+.089*wide-.213*hit,flap=.85*wide,hands=.296-.31*wide)
-    if f<2975:
-        eye=base+V(.118-.063*charge,-.082,.895)
-        g.spark(eye,.212+.036*sin(1.02*f),B,1.36)
-        g.spark(eye,.074,W,1.065,3,.09,6.22)
-        n.light(g,eye,.898,True)
-    if 2975<=f<3002.5:
-        for sign,col in ((-1.,R),(1.,B)):
-            delta,h=orbit(f)
-            p=base+h+sign*delta
-            mote(g,t,p,.167+.076*ease(2998,3002,f),col)
-            prev=p
-            for i in range(1,8):
-                d,h=orbit(f-.114*i)
-                q=base+h+sign*d
-                line(g,q,prev,(8-i)*.0136,col,108,'log')
-                prev=q
-    if f>=3001.55:
-        age=f-3001.55
-        o=base+V(0.,1.749,.35)
-        wave=ease(.16,6.9,age)
-        n.light(g,o,2.9)
-        if age>1.2:g.setting='black'
-        g.flash=.599*ease(1.,6.8,age)-.173*ease(10.,21.,age)
-        g.spark(o,3.12+wave*6.,'be45ff',2.19)
-        g.spark(o,1.15,VIOLET,2.83,3,0.,21.)
-        g.geom('orb',o,.194+wave*6.19,'f0dfff',133)
-        for j in range(28):
-            theta=j*2.39996+.041*age
-            d=V(cos(theta),sin(theta),.067*cos(j))
-            q=o+d*(.12+wave*(5.72+.47*sin(4.5*j)))
-            g.geom('orb',q,(.169+wave*.69),'ab13ff',108)
-            g.spark(q,1.51,'e018ff',1.42)
-        # Fine debris stays in front of the luminous shell at the whiteout.
-        for i in range(63):
-            th=i*2.4+.017*age
-            d=V(cos(th),sin(th),0.)
-            centre=o+V(-1.74*wave,-1.88*wave,6.58*wave)
-            dist=(.27+.763*(i*.732%1.))*(.79+.093*age)
-            p=centre+d*dist
-            if i%3:
-                line(g,p,p+d*(.33+.418*sin(7*i)**2),.008+.014*(i%4==0),'742caa',133)
-            else:
-                g.geom('stone',p,V(.034,.076,.046)*(.4+sin(i)**2),'2c113b',133,Z(th)@X(age*.395+i))
-        ring(g,centre,.21+age*.254,'da67ff',Z(t)@X(.219),108)
-    return n.aim(base+V(0.,.135+.38*wide,0),V(-.69-1.77*wide,-.51-.82*wide,2.89+6.52*wide+.52*hit),35.5)
+    spread=ease(1111,1136,k)
+    face=_actor(g,k,UPPER,spread=spread)
+    pull=ease(1122,1138,k)
+    tilt=ease(1141,1162,k)
+    b,h=_pair(k)
+    b=blend(BLUE,b,ease(1107,1129,k))
+    h=blend(_red(1107),h,ease(1107,1129,k))
+    ball(g,k,b,.336-.051*tilt,B,-1,False)
+    ball(g,k,h,.131+.022*tilt,H,1,False)
+    if k<1128:
+        eye=face+V(.147,.008,.007)
+        g.spark(eye,.04,B,.71,1)
+        g.spark(eye,.012,'4ffbff',.67,3,0.,11.)
+    if 1136<k<1162:
+        for j in range(7):
+            u=k-j*.391
+            if u<1135:continue
+            old=_pair(u-.391)
+            new=_pair(u)
+            for i,c in enumerate((B,H)):
+                line(g,new[i],old[i],.031*(1-j/8),c,108,'log')
+    if k>1158:
+        n.bolt(g,k/30.,b,h,'ea89ff',.014,.102,2)
+    g.overhead=b
+    drift=ease(1107,1118,k)
+    height=.646+.324*tilt+.211*sin(pi*ease(1135,1158,k))**2
+    target=blend(face+UP*(.352*(1.-drift)+.025),UPPER+UP*height,pull)
+    return aim(target,V(.19*(1-drift),-.176-.866*pull,1.777-.421*drift+2.791*pull+.434*tilt),
+               36.6,-.074*(1.-drift),.271+1.1*(1.-drift))
 
 
-def draw(g,f):
-    if f<2713:return exchange(g,f)
-    if f<2829:return launch(g,f)
-    if f<2906:return pursuit(g,f)
-    return fusion(g,f)
+def _falling_city(g,k,age):
+    # Buildings break into independent slabs starting at the exposed storey.
+    g.geom('block',V(0,-.14,0),V(29,.14,31),'292939',132)
+    for side in (-1,1):
+        for i in range(10):
+            z=6.231-4.248*i
+            x=BURST[0]+side*(6.043+1.462*cos(i*2.6)+.463*i)
+            base=V(x,0,z)
+            u=s.unit(base-BURST)
+            floors=6+(i*59+(side+1)*3)%10
+            dt=age-(.033*abs(z)+.023*abs(x-BURST[0]))
+            for floor in range(floors):
+                y=.56+floor*1.122
+                frac=max(.0,dt-.048*abs(y-6.5))
+                p=base+UP*y
+                sideforce=frac*frac*(2.58+4.47*abs(sin(i*9.71+floor)))
+                p+=V(side,.44*sin(floor*8.5),u[2]*1.69)*sideforce
+                p[1]-=min(y-.19,frac*frac*4.62)
+                angle=-side*frac*(.68+.61*cos(i*3.1+floor*.6))
+                rig=s.Rig(g,p,Z(angle)@Y(.144*i+.471*frac)@X(.29*frac))
+                rig.add(O,(1.75,.465,1.847),'484954' if i%2 else '373748',131,m='block')
+                rig.add((0,.496,0),(1.861,.075,1.9),'524960',1,m='block')
+                for d in (-1,1):
+                    rig.add((1.728*d,.0,1.834),(.112,.55,.112),'77728b',1,m='block')
+                if .036<frac<.698:
+                    for j in range(3):
+                        d=V(-side,1.01*j-1,1.32*sin(floor+j))
+                        q=p+d*(1.839+.3*j+3.79*frac)
+                        g.geom('stone',q,V(.12,.281,.149),'4c4261',1,Z(floor+1.1*j+frac*7.))
+                        g.spark(q,.179,'f86bff',.393,3,angle,1.761)
+    for i in range(28):
+        x=i*1.87-24
+        h=2.81+3.68*(.52+.47*cos(i*5.74))
+        g.geom('block',V(x,h,-14-abs(sin(i))*4),V(.948,h,1.41),'51456a',131)
+
+
+def _eruption(g,k):
+    g.setting='sky'
+    age=(k-1162)/30.
+    u=ease(1163,1199,k)
+    core=.341+5.94*(1-exp(-age*1.71))
+    if k<1169:
+        _actor(g,k,UPPER,spread=1.)
+        for group in g.parts.values():
+            for i,v in enumerate(group):
+                group[i]=(*v[:12],.062,.002,.104,133)
+    if k>=1167:_falling_city(g,k,age)
+    if k<1167:
+        g.geom('block',BURST-F*2,V(25,18,.12),'fff4ff',133)
+        g.spark(BURST,.161,P,1.4,3,.0,34.)
+    ball(g,k,BURST,core,P,flow=0)
+    g.spark(BURST,core*2.74,'e75eff',.736)
+    if k>=1165:
+        # A hot expanding front overtakes the first implosion and peels the
+        # facades apart. Leave an irregular violet corona visible at the edge.
+        g.geom('orb',BURST+F*(core*.307),core*.782,'ffd2ff',133,Z(age*1.42))
+        for j in range(23):
+            theta=2.4*j+age*.41
+            d=V(cos(theta),sin(theta),.0)
+            p=BURST+core*(d*(.67+.18*sin(4.87*j+age*3.11))+F*.342)
+            g.geom('stone',p,core*V(.276,.37+.173*sin(j),.315),
+                   'fd56ff' if j%3 else 'fcddff',106,Z(theta-pi/2))
+            g.spark(p+F*core*.511,core*.62,'ffafff',.83)
+        radius=core+.3+5.15*age
+        for j in range(3):
+            rot=X(1.466+.088*j)@Z(.04*j+age)
+            n.ring(g,BURST-UP*(j*.39),radius*(1.-.051*j),
+                   'fff3ff' if not j else 'db5bff',rot,108)
+    # The radial fireball grows through the surrounding buildings. Its rim and
+    # the shock on the ground propagate separately, with a brief white flash.
+    for i in range(66):
+        a=i*2.4
+        d=V(cos(a),sin(a),.46*sin(i*9.36))
+        q=BURST+d*core*(.867+.122*sin(2.45*i+age*7.44))
+        g.geom('orb',q,core*(.083+.089*abs(cos(i*6.83))),P if i%3 else 'ffa0fb',106,X(a+age))
+        g.spark(q,core*.433,'e051ff',.61)
+        if i%6==0 and k>=1165:
+            n.bolt(g,k/30.,q,q+d*(.608+2.613*u),'f1b5ff',.032+.032*u,.39+u,i)
+    for i in range(86):
+        a=i*2.4
+        d=V(cos(a),.568*sin(i*8.4),sin(a))
+        r=core+(.19+age*8.61)*(.151+(i*.582)%1)
+        q=BURST+d*r-UP*(3.24*age*age)
+        line(g,q,q+d*(.081+1.96*age),.017+age*.024,P if i%3 else W,108,'log')
+        if i%2:
+            g.geom('stone',q,V(.14,.18,.362)*min(1,age*2.74),'191222',1,Z(a+age*9))
+        g.spark(q,.085+age*.34,'eeacff',.63,1)
+    if k>=1168:
+        for i in range(68):
+            a=i*2.4
+            q=BURST+V(cos(a),0.,sin(a))*(age*9.71+.842*sin(i*4.3))
+            q[1]=.35+age*.571
+            g.spark(q,age*1.61,'ae89c7' if i%3 else '624075',.67,6,a)
+    g.flash=.237*bell(k,1162,2.1)+.711*bell(k,1167,1.637)
+    if k<1167:
+        return aim(UPPER+UP*(.997+.139*age),V(0.,-1.,4.767+.281*age),36.6,.0,.27)
+    target=BURST-UP*(.157+1.61*u)
+    return aim(target,V(-1.812+4.172*u,3.318+4.278*u,6.173+15.55*u),51.3,-.089+.141*u,.263)
+
+
+def draw(g,k):
+    if k<1029:return _release(g,k)
+    if k<1047:return _watch(g,k)
+    if k<1107:return _flight(g,k)
+    if k<1162:return _merge(g,k)
+    return _eruption(g,k)

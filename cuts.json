@@ -1,156 +1,88 @@
 [
   {
-    "title": "發射、衝刺與撞地",
-    "source30": [
-      1080,
-      1250
-    ],
+    "title": "五條發射虛式紫",
     "output60": [
       0,
-      340
+      50
     ],
     "module": "opening"
   },
   {
-    "title": "樓頂翻轉、格擋與崩樓",
-    "source30": [
-      1264,
-      1394
-    ],
+    "title": "沿途樓群連鎖崩塌",
     "output60": [
-      340,
-      600
+      50,
+      218
     ],
     "module": "opening"
   },
   {
-    "title": "雙方結印與神龕",
-    "source30": [
-      1512,
-      1605
-    ],
+    "title": "宿儺察覺來襲，架起雙臂",
     "output60": [
-      600,
-      786
+      218,
+      292
     ],
-    "module": "voidfight"
+    "module": "opening"
   },
   {
-    "title": "紅色空間中的交叉斬擊",
-    "source30": [
-      1704,
-      1776
-    ],
+    "title": "接住紫，犁地後滑，防線斷裂",
     "output60": [
-      786,
-      930
+      292,
+      454
     ],
-    "module": "voidfight"
+    "module": "opening"
   },
   {
-    "title": "衝破斬網、近身反制",
-    "source30": [
-      1820,
-      1895
-    ],
+    "title": "煙塵散去，確認傷勢與再生",
     "output60": [
-      930,
-      1080
+      454,
+      572
     ],
-    "module": "voidfight"
+    "module": "opening"
   },
   {
-    "title": "蒼與街道追擊",
-    "source30": [
-      2075,
-      2139
-    ],
+    "title": "同時結印，領域展開，神龕張口",
     "output60": [
-      1080,
-      1208
+      572,
+      766
     ],
-    "module": "rematch"
+    "module": "contact"
   },
   {
-    "title": "赫折返、重擊與法輪",
-    "source30": [
-      2151,
-      2267
-    ],
+    "title": "領域斬線和閃避",
     "output60": [
-      1208,
-      1440
+      766,
+      890
     ],
-    "module": "rematch"
+    "module": "contact"
   },
   {
-    "title": "魔虛羅出場和斬擊",
-    "source30": [
-      2267,
-      2380
-    ],
+    "title": "衝拳、格擋、反擊、落地",
     "output60": [
-      1440,
-      1666
+      890,
+      1058
     ],
-    "module": "guardian"
+    "module": "contact"
   },
   {
-    "title": "追過高架、仰拍反擊",
-    "source30": [
-      2412,
-      2539
-    ],
+    "title": "蒼吸引、赫折返、黑閃",
     "output60": [
-      1666,
-      1920
+      1058,
+      1270
     ],
-    "module": "guardian"
+    "module": "contact"
   },
   {
-    "title": "空中夾擊",
-    "source30": [
-      2644,
-      2713
-    ],
+    "title": "法輪、三對一、顎吐突襲與魔虛羅追斬",
     "output60": [
-      1920,
-      2058
+      1270,
+      1944
     ],
-    "module": "zenith"
+    "module": "assault"
   },
   {
-    "title": "赫升空",
-    "source30": [
-      2776,
-      2829
-    ],
+    "title": "爭奪空中的兩顆球，合併引爆",
     "output60": [
-      2058,
-      2164
-    ],
-    "module": "zenith"
-  },
-  {
-    "title": "兩座大樓間的爭奪",
-    "source30": [
-      2862,
-      2906
-    ],
-    "output60": [
-      2164,
-      2252
-    ],
-    "module": "zenith"
-  },
-  {
-    "title": "雙色交會、爆炸",
-    "source30": [
-      2949,
-      3023
-    ],
-    "output60": [
-      2252,
+      1944,
       2400
     ],
     "module": "zenith"

@@ -7,720 +7,648 @@
   "duration_s": 40.0,
   "seed": 831620,
   "clipped_samples": 0,
-  "peak_4x_dbfs": -6.0,
-  "gain_db": -3.051,
+  "peak_4x_dbfs": -6.791,
+  "gain_db": -3.851,
   "levels": {
-    "rms_dbfs": -22.5,
+    "rms_dbfs": -22.501,
     "peak_lr_dbfs": [
-      -6.0,
-      -6.048
+      -6.801,
+      -6.791
     ]
   },
-  "cue_count": 88,
+  "cue_count": 79,
   "cues": [
     {
-      "event": "violet_pressure",
-      "source30": 1080,
+      "event": "violet_charge",
+      "tick30": 0,
       "frame60": 0,
       "sample": 0,
       "sec": 0.0,
-      "rms_100ms_dbfs": -36.064
+      "rms_100ms_dbfs": -49.991
     },
     {
       "event": "discharge",
-      "source30": 1092,
-      "frame60": 24,
-      "sample": 19200,
-      "sec": 0.4,
-      "rms_100ms_dbfs": -14.741
+      "tick30": 25,
+      "frame60": 50,
+      "sample": 40000,
+      "sec": 0.8333333333333334,
+      "rms_100ms_dbfs": -14.666
     },
     {
-      "event": "impact",
-      "source30": 1119,
-      "frame60": 78,
-      "sample": 62400,
-      "sec": 1.3,
-      "rms_100ms_dbfs": -18.624
+      "event": "facade_01",
+      "tick30": 25.0,
+      "frame60": 50,
+      "sample": 40000,
+      "sec": 0.8333333333333334,
+      "rms_100ms_dbfs": -14.666
     },
     {
-      "event": "discharge",
-      "source30": 1142,
-      "frame60": 124,
-      "sample": 99200,
-      "sec": 2.066666666666667,
-      "rms_100ms_dbfs": -18.876
+      "event": "pressure",
+      "tick30": 26,
+      "frame60": 52,
+      "sample": 41600,
+      "sec": 0.8666666666666667,
+      "rms_100ms_dbfs": -15.584
     },
     {
-      "event": "impact",
-      "source30": 1155.5,
-      "frame60": 151,
-      "sample": 120800,
-      "sec": 2.5166666666666666,
-      "rms_100ms_dbfs": -18.755
+      "event": "facade_02",
+      "tick30": 28.0,
+      "frame60": 56,
+      "sample": 44800,
+      "sec": 0.9333333333333333,
+      "rms_100ms_dbfs": -17.169
     },
     {
-      "event": "air_pass",
-      "source30": 1166,
-      "frame60": 172,
-      "sample": 137600,
-      "sec": 2.8666666666666667,
-      "rms_100ms_dbfs": -30.209
+      "event": "facade_03",
+      "tick30": 33.5,
+      "frame60": 67,
+      "sample": 53600,
+      "sec": 1.1166666666666667,
+      "rms_100ms_dbfs": -18.9
     },
     {
-      "event": "recoil",
-      "source30": 1184,
-      "frame60": 208,
-      "sample": 166400,
-      "sec": 3.466666666666667,
-      "rms_100ms_dbfs": -24.369
+      "event": "facade_04",
+      "tick30": 36.5,
+      "frame60": 73,
+      "sample": 58400,
+      "sec": 1.2166666666666666,
+      "rms_100ms_dbfs": -18.936
     },
     {
-      "event": "collapse",
-      "source30": 1198,
-      "frame60": 236,
-      "sample": 188800,
-      "sec": 3.933333333333333,
-      "rms_100ms_dbfs": -17.98
+      "event": "facade_05",
+      "tick30": 41.5,
+      "frame60": 83,
+      "sample": 66400,
+      "sec": 1.3833333333333333,
+      "rms_100ms_dbfs": -20.72
     },
     {
-      "event": "air_pass",
-      "source30": 1202,
-      "frame60": 244,
-      "sample": 195200,
-      "sec": 4.066666666666666,
-      "rms_100ms_dbfs": -21.233
-    },
-    {
-      "event": "collapse",
-      "source30": 1222,
-      "frame60": 284,
-      "sample": 227200,
-      "sec": 4.733333333333333,
-      "rms_100ms_dbfs": -12.845
+      "event": "facade_06",
+      "tick30": 44.0,
+      "frame60": 88,
+      "sample": 70400,
+      "sec": 1.4666666666666666,
+      "rms_100ms_dbfs": -20.066
     },
     {
       "event": "air_pass",
-      "source30": 1264,
-      "frame60": 340,
-      "sample": 272000,
-      "sec": 5.666666666666667,
-      "rms_100ms_dbfs": -32.572
+      "tick30": 45,
+      "frame60": 90,
+      "sample": 72000,
+      "sec": 1.5,
+      "rms_100ms_dbfs": -21.063
     },
     {
-      "event": "charged_hit",
-      "source30": 1298,
-      "frame60": 408,
-      "sample": 326400,
-      "sec": 6.8,
-      "rms_100ms_dbfs": -15.794
+      "event": "facade_07",
+      "tick30": 50.5,
+      "frame60": 101,
+      "sample": 80800,
+      "sec": 1.6833333333333333,
+      "rms_100ms_dbfs": -19.131
+    },
+    {
+      "event": "facade_08",
+      "tick30": 53.0,
+      "frame60": 106,
+      "sample": 84800,
+      "sec": 1.7666666666666666,
+      "rms_100ms_dbfs": -19.835
+    },
+    {
+      "event": "facade_09",
+      "tick30": 59.5,
+      "frame60": 119,
+      "sample": 95200,
+      "sec": 1.9833333333333334,
+      "rms_100ms_dbfs": -20.235
+    },
+    {
+      "event": "facade_10",
+      "tick30": 61.5,
+      "frame60": 123,
+      "sample": 98400,
+      "sec": 2.05,
+      "rms_100ms_dbfs": -19.643
+    },
+    {
+      "event": "facade_11",
+      "tick30": 67.0,
+      "frame60": 134,
+      "sample": 107200,
+      "sec": 2.2333333333333334,
+      "rms_100ms_dbfs": -18.335
+    },
+    {
+      "event": "facade_12",
+      "tick30": 69.5,
+      "frame60": 139,
+      "sample": 111200,
+      "sec": 2.316666666666667,
+      "rms_100ms_dbfs": -19.929
+    },
+    {
+      "event": "facade_13",
+      "tick30": 75.0,
+      "frame60": 150,
+      "sample": 120000,
+      "sec": 2.5,
+      "rms_100ms_dbfs": -18.788
+    },
+    {
+      "event": "facade_14",
+      "tick30": 78.5,
+      "frame60": 157,
+      "sample": 125600,
+      "sec": 2.6166666666666667,
+      "rms_100ms_dbfs": -21.02
     },
     {
       "event": "air_pass",
-      "source30": 1306,
+      "tick30": 87,
+      "frame60": 174,
+      "sample": 139200,
+      "sec": 2.9,
+      "rms_100ms_dbfs": -20.432
+    },
+    {
+      "event": "eyes",
+      "tick30": 109,
+      "frame60": 218,
+      "sample": 174400,
+      "sec": 3.6333333333333333,
+      "rms_100ms_dbfs": -32.454
+    },
+    {
+      "event": "brace",
+      "tick30": 127,
+      "frame60": 254,
+      "sample": 203200,
+      "sec": 4.233333333333333,
+      "rms_100ms_dbfs": -24.022
+    },
+    {
+      "event": "shield_contact",
+      "tick30": 146,
+      "frame60": 292,
+      "sample": 233600,
+      "sec": 4.866666666666666,
+      "rms_100ms_dbfs": -13.899
+    },
+    {
+      "event": "pressure",
+      "tick30": 147,
+      "frame60": 294,
+      "sample": 235200,
+      "sec": 4.9,
+      "rms_100ms_dbfs": -14.746
+    },
+    {
+      "event": "pavement_skid",
+      "tick30": 151,
+      "frame60": 302,
+      "sample": 241600,
+      "sec": 5.033333333333333,
+      "rms_100ms_dbfs": -15.786
+    },
+    {
+      "event": "stress_fracture",
+      "tick30": 162,
+      "frame60": 324,
+      "sample": 259200,
+      "sec": 5.4,
+      "rms_100ms_dbfs": -20.197
+    },
+    {
+      "event": "stress_fracture",
+      "tick30": 181,
+      "frame60": 362,
+      "sample": 289600,
+      "sec": 6.033333333333333,
+      "rms_100ms_dbfs": -20.805
+    },
+    {
+      "event": "stress_fracture",
+      "tick30": 202,
+      "frame60": 404,
+      "sample": 323200,
+      "sec": 6.733333333333333,
+      "rms_100ms_dbfs": -20.78
+    },
+    {
+      "event": "stress_fracture",
+      "tick30": 212,
       "frame60": 424,
       "sample": 339200,
       "sec": 7.066666666666666,
-      "rms_100ms_dbfs": -30.254
-    },
-    {
-      "event": "impact",
-      "source30": 1336,
-      "frame60": 484,
-      "sample": 387200,
-      "sec": 8.066666666666666,
-      "rms_100ms_dbfs": -19.79
-    },
-    {
-      "event": "blade",
-      "source30": 1359,
-      "frame60": 530,
-      "sample": 424000,
-      "sec": 8.833333333333334,
-      "rms_100ms_dbfs": -21.932
+      "rms_100ms_dbfs": -26.169
     },
     {
       "event": "collapse",
-      "source30": 1365,
-      "frame60": 542,
-      "sample": 433600,
-      "sec": 9.033333333333333,
-      "rms_100ms_dbfs": -13.49
-    },
-    {
-      "event": "domain_pressure",
-      "source30": 1512,
-      "frame60": 600,
-      "sample": 480000,
-      "sec": 10.0,
-      "rms_100ms_dbfs": -45.34
-    },
-    {
-      "event": "jaw",
-      "source30": 1548,
-      "frame60": 672,
-      "sample": 537600,
-      "sec": 11.2,
-      "rms_100ms_dbfs": -34.085
-    },
-    {
-      "event": "shrine_rising",
-      "source30": 1571,
-      "frame60": 718,
-      "sample": 574400,
-      "sec": 11.966666666666667,
-      "rms_100ms_dbfs": -40.844
-    },
-    {
-      "event": "collapse",
-      "source30": 1582,
-      "frame60": 740,
-      "sample": 592000,
-      "sec": 12.333333333333334,
-      "rms_100ms_dbfs": -14.55
-    },
-    {
-      "event": "blade",
-      "source30": 1704,
-      "frame60": 786,
-      "sample": 628800,
-      "sec": 13.1,
-      "rms_100ms_dbfs": -23.78
-    },
-    {
-      "event": "blade",
-      "source30": 1711,
-      "frame60": 800,
-      "sample": 640000,
-      "sec": 13.333333333333334,
-      "rms_100ms_dbfs": -23.602
-    },
-    {
-      "event": "blade",
-      "source30": 1716,
-      "frame60": 810,
-      "sample": 648000,
-      "sec": 13.5,
-      "rms_100ms_dbfs": -25.373
-    },
-    {
-      "event": "blade",
-      "source30": 1722,
-      "frame60": 822,
-      "sample": 657600,
-      "sec": 13.7,
-      "rms_100ms_dbfs": -21.751
-    },
-    {
-      "event": "blade",
-      "source30": 1726,
-      "frame60": 830,
-      "sample": 664000,
-      "sec": 13.833333333333334,
-      "rms_100ms_dbfs": -23.814
-    },
-    {
-      "event": "blade",
-      "source30": 1734,
-      "frame60": 846,
-      "sample": 676800,
-      "sec": 14.1,
-      "rms_100ms_dbfs": -22.915
-    },
-    {
-      "event": "blade",
-      "source30": 1737,
-      "frame60": 852,
-      "sample": 681600,
-      "sec": 14.2,
-      "rms_100ms_dbfs": -22.57
-    },
-    {
-      "event": "blade",
-      "source30": 1743,
-      "frame60": 864,
-      "sample": 691200,
-      "sec": 14.4,
-      "rms_100ms_dbfs": -23.756
-    },
-    {
-      "event": "blade",
-      "source30": 1751,
-      "frame60": 880,
-      "sample": 704000,
-      "sec": 14.666666666666666,
-      "rms_100ms_dbfs": -22.679
-    },
-    {
-      "event": "blade",
-      "source30": 1754,
-      "frame60": 886,
-      "sample": 708800,
-      "sec": 14.766666666666667,
-      "rms_100ms_dbfs": -22.572
-    },
-    {
-      "event": "blade",
-      "source30": 1761,
-      "frame60": 900,
-      "sample": 720000,
-      "sec": 15.0,
-      "rms_100ms_dbfs": -23.756
-    },
-    {
-      "event": "blade",
-      "source30": 1765,
-      "frame60": 908,
-      "sample": 726400,
-      "sec": 15.133333333333333,
-      "rms_100ms_dbfs": -22.644
-    },
-    {
-      "event": "blade",
-      "source30": 1772,
-      "frame60": 922,
-      "sample": 737600,
-      "sec": 15.366666666666667,
-      "rms_100ms_dbfs": -22.267
+      "tick30": 217,
+      "frame60": 434,
+      "sample": 347200,
+      "sec": 7.233333333333333,
+      "rms_100ms_dbfs": -13.175
     },
     {
       "event": "air_pass",
-      "source30": 1820,
-      "frame60": 930,
-      "sample": 744000,
-      "sec": 15.5,
-      "rms_100ms_dbfs": -30.103
+      "tick30": 221,
+      "frame60": 442,
+      "sample": 353600,
+      "sec": 7.366666666666666,
+      "rms_100ms_dbfs": -15.136
     },
     {
-      "event": "ice",
-      "source30": 1828,
-      "frame60": 946,
-      "sample": 756800,
-      "sec": 15.766666666666667,
-      "rms_100ms_dbfs": -29.726
+      "event": "fall",
+      "tick30": 239,
+      "frame60": 478,
+      "sample": 382400,
+      "sec": 7.966666666666667,
+      "rms_100ms_dbfs": -19.415
     },
     {
-      "event": "cold_pull",
-      "source30": 1847,
-      "frame60": 984,
-      "sample": 787200,
-      "sec": 16.4,
-      "rms_100ms_dbfs": -33.323
+      "event": "arm_reforming",
+      "tick30": 257,
+      "frame60": 514,
+      "sample": 411200,
+      "sec": 8.566666666666666,
+      "rms_100ms_dbfs": -34.556
     },
     {
-      "event": "charged_hit",
-      "source30": 1861,
-      "frame60": 1012,
-      "sample": 809600,
-      "sec": 16.866666666666667,
-      "rms_100ms_dbfs": -15.842
+      "event": "regrow_snap",
+      "tick30": 278,
+      "frame60": 556,
+      "sample": 444800,
+      "sec": 9.266666666666667,
+      "rms_100ms_dbfs": -25.938
+    },
+    {
+      "event": "seals",
+      "tick30": 286,
+      "frame60": 572,
+      "sample": 457600,
+      "sec": 9.533333333333333,
+      "rms_100ms_dbfs": -45.25
+    },
+    {
+      "event": "simultaneous_domains",
+      "tick30": 326,
+      "frame60": 652,
+      "sample": 521600,
+      "sec": 10.866666666666667,
+      "rms_100ms_dbfs": -16.037
+    },
+    {
+      "event": "shrine_jaws",
+      "tick30": 351,
+      "frame60": 702,
+      "sample": 561600,
+      "sec": 11.7,
+      "rms_100ms_dbfs": -32.374
+    },
+    {
+      "event": "jaw_lock",
+      "tick30": 367,
+      "frame60": 734,
+      "sample": 587200,
+      "sec": 12.233333333333333,
+      "rms_100ms_dbfs": -18.535
+    },
+    {
+      "event": "blade",
+      "tick30": 388,
+      "frame60": 776,
+      "sample": 620800,
+      "sec": 12.933333333333334,
+      "rms_100ms_dbfs": -23.299
+    },
+    {
+      "event": "blade",
+      "tick30": 402,
+      "frame60": 804,
+      "sample": 643200,
+      "sec": 13.4,
+      "rms_100ms_dbfs": -23.204
+    },
+    {
+      "event": "blade",
+      "tick30": 409,
+      "frame60": 818,
+      "sample": 654400,
+      "sec": 13.633333333333333,
+      "rms_100ms_dbfs": -22.435
+    },
+    {
+      "event": "blade",
+      "tick30": 418,
+      "frame60": 836,
+      "sample": 668800,
+      "sec": 13.933333333333334,
+      "rms_100ms_dbfs": -22.719
     },
     {
       "event": "air_pass",
-      "source30": 1876,
-      "frame60": 1042,
-      "sample": 833600,
-      "sec": 17.366666666666667,
-      "rms_100ms_dbfs": -31.232
+      "tick30": 427,
+      "frame60": 854,
+      "sample": 683200,
+      "sec": 14.233333333333333,
+      "rms_100ms_dbfs": -33.103
     },
     {
-      "event": "blue_eye",
-      "source30": 2075,
-      "frame60": 1080,
-      "sample": 864000,
-      "sec": 18.0,
-      "rms_100ms_dbfs": -28.662
-    },
-    {
-      "event": "impact",
-      "source30": 2086,
-      "frame60": 1102,
-      "sample": 881600,
-      "sec": 18.366666666666667,
-      "rms_100ms_dbfs": -18.955
+      "event": "pressure",
+      "tick30": 437,
+      "frame60": 874,
+      "sample": 699200,
+      "sec": 14.566666666666666,
+      "rms_100ms_dbfs": -25.492
     },
     {
       "event": "impact",
-      "source30": 2092,
-      "frame60": 1114,
-      "sample": 891200,
-      "sec": 18.566666666666666,
-      "rms_100ms_dbfs": -19.46
+      "tick30": 459,
+      "frame60": 918,
+      "sample": 734400,
+      "sec": 15.3,
+      "rms_100ms_dbfs": -19.969
     },
     {
       "event": "impact",
-      "source30": 2098,
-      "frame60": 1126,
-      "sample": 900800,
-      "sec": 18.766666666666666,
-      "rms_100ms_dbfs": -19.333
+      "tick30": 480,
+      "frame60": 960,
+      "sample": 768000,
+      "sec": 16.0,
+      "rms_100ms_dbfs": -19.627
+    },
+    {
+      "event": "impact",
+      "tick30": 501,
+      "frame60": 1002,
+      "sample": 801600,
+      "sec": 16.7,
+      "rms_100ms_dbfs": -18.007
+    },
+    {
+      "event": "heel_stop",
+      "tick30": 519,
+      "frame60": 1038,
+      "sample": 830400,
+      "sec": 17.3,
+      "rms_100ms_dbfs": -22.127
+    },
+    {
+      "event": "pavement_skid",
+      "tick30": 519,
+      "frame60": 1038,
+      "sample": 830400,
+      "sec": 17.3,
+      "rms_100ms_dbfs": -22.127
+    },
+    {
+      "event": "attraction",
+      "tick30": 532,
+      "frame60": 1064,
+      "sample": 851200,
+      "sec": 17.733333333333334,
+      "rms_100ms_dbfs": -34.427
     },
     {
       "event": "discharge",
-      "source30": 2106,
-      "frame60": 1142,
-      "sample": 913600,
-      "sec": 19.033333333333335,
-      "rms_100ms_dbfs": -15.61
+      "tick30": 562,
+      "frame60": 1124,
+      "sample": 899200,
+      "sec": 18.733333333333334,
+      "rms_100ms_dbfs": -16.6
     },
     {
-      "event": "collapse",
-      "source30": 2128,
-      "frame60": 1186,
-      "sample": 948800,
-      "sec": 19.766666666666666,
-      "rms_100ms_dbfs": -13.193
-    },
-    {
-      "event": "red_pressure",
-      "source30": 2151,
-      "frame60": 1208,
-      "sample": 966400,
-      "sec": 20.133333333333333,
-      "rms_100ms_dbfs": -21.691
-    },
-    {
-      "event": "discharge",
-      "source30": 2168,
-      "frame60": 1242,
-      "sample": 993600,
-      "sec": 20.7,
-      "rms_100ms_dbfs": -15.88
-    },
-    {
-      "event": "ricochet",
-      "source30": 2184,
-      "frame60": 1274,
-      "sample": 1019200,
-      "sec": 21.233333333333334,
-      "rms_100ms_dbfs": -19.619
-    },
-    {
-      "event": "air_pass",
-      "source30": 2190,
-      "frame60": 1286,
-      "sample": 1028800,
-      "sec": 21.433333333333334,
-      "rms_100ms_dbfs": -30.546
+      "event": "red_ricochet",
+      "tick30": 584,
+      "frame60": 1168,
+      "sample": 934400,
+      "sec": 19.466666666666665,
+      "rms_100ms_dbfs": -22.294
     },
     {
       "event": "impact",
-      "source30": 2212,
-      "frame60": 1330,
-      "sample": 1064000,
-      "sec": 22.166666666666668,
-      "rms_100ms_dbfs": -19.486
+      "tick30": 600,
+      "frame60": 1200,
+      "sample": 960000,
+      "sec": 20.0,
+      "rms_100ms_dbfs": -19.5
     },
     {
       "event": "charged_hit",
-      "source30": 2224,
-      "frame60": 1354,
-      "sample": 1083200,
-      "sec": 22.566666666666666,
-      "rms_100ms_dbfs": -14.539
-    },
-    {
-      "event": "air_pass",
-      "source30": 2245,
-      "frame60": 1396,
-      "sample": 1116800,
-      "sec": 23.266666666666666,
-      "rms_100ms_dbfs": -29.207
+      "tick30": 616,
+      "frame60": 1232,
+      "sample": 985600,
+      "sec": 20.533333333333335,
+      "rms_100ms_dbfs": -15.918
     },
     {
       "event": "wheel",
-      "source30": 2261,
-      "frame60": 1428,
-      "sample": 1142400,
-      "sec": 23.8,
-      "rms_100ms_dbfs": -28.256
+      "tick30": 635,
+      "frame60": 1270,
+      "sample": 1016000,
+      "sec": 21.166666666666668,
+      "rms_100ms_dbfs": -28.568
     },
     {
-      "event": "air_pass",
-      "source30": 2277,
-      "frame60": 1460,
-      "sample": 1168000,
-      "sec": 24.333333333333332,
-      "rms_100ms_dbfs": -27.275
+      "event": "giant_rise",
+      "tick30": 665,
+      "frame60": 1330,
+      "sample": 1064000,
+      "sec": 22.166666666666668,
+      "rms_100ms_dbfs": -31.533
     },
     {
-      "event": "blade",
-      "source30": 2286,
-      "frame60": 1478,
-      "sample": 1182400,
-      "sec": 24.633333333333333,
-      "rms_100ms_dbfs": -20.188
-    },
-    {
-      "event": "impact",
-      "source30": 2289,
-      "frame60": 1484,
-      "sample": 1187200,
-      "sec": 24.733333333333334,
-      "rms_100ms_dbfs": -19.258
-    },
-    {
-      "event": "guardian",
-      "source30": 2299,
-      "frame60": 1504,
-      "sample": 1203200,
-      "sec": 25.066666666666666,
-      "rms_100ms_dbfs": -30.797
-    },
-    {
-      "event": "iris",
-      "source30": 2311,
-      "frame60": 1528,
-      "sample": 1222400,
-      "sec": 25.466666666666665,
-      "rms_100ms_dbfs": -30.476
-    },
-    {
-      "event": "guard",
-      "source30": 2323,
-      "frame60": 1552,
-      "sample": 1241600,
-      "sec": 25.866666666666667,
-      "rms_100ms_dbfs": -30.671
-    },
-    {
-      "event": "discharge",
-      "source30": 2333,
-      "frame60": 1572,
-      "sample": 1257600,
-      "sec": 26.2,
-      "rms_100ms_dbfs": -18.615
-    },
-    {
-      "event": "air_pass",
-      "source30": 2342,
-      "frame60": 1590,
-      "sample": 1272000,
-      "sec": 26.5,
-      "rms_100ms_dbfs": -29.729
-    },
-    {
-      "event": "discharge",
-      "source30": 2366,
-      "frame60": 1638,
-      "sample": 1310400,
-      "sec": 27.3,
-      "rms_100ms_dbfs": -14.84
-    },
-    {
-      "event": "charged_hit",
-      "source30": 2368,
-      "frame60": 1642,
-      "sample": 1313600,
-      "sec": 27.366666666666667,
-      "rms_100ms_dbfs": -16.351
-    },
-    {
-      "event": "blade",
-      "source30": 2421,
-      "frame60": 1684,
-      "sample": 1347200,
-      "sec": 28.066666666666666,
-      "rms_100ms_dbfs": -23.09
-    },
-    {
-      "event": "air_pass",
-      "source30": 2425,
-      "frame60": 1692,
-      "sample": 1353600,
-      "sec": 28.2,
-      "rms_100ms_dbfs": -32.875
-    },
-    {
-      "event": "beast",
-      "source30": 2430,
-      "frame60": 1702,
-      "sample": 1361600,
-      "sec": 28.366666666666667,
-      "rms_100ms_dbfs": -21.833
-    },
-    {
-      "event": "blade",
-      "source30": 2446,
-      "frame60": 1734,
-      "sample": 1387200,
-      "sec": 28.9,
-      "rms_100ms_dbfs": -22.169
+      "event": "beast_rise",
+      "tick30": 703,
+      "frame60": 1406,
+      "sample": 1124800,
+      "sec": 23.433333333333334,
+      "rms_100ms_dbfs": -34.737
     },
     {
       "event": "collapse",
-      "source30": 2449,
-      "frame60": 1740,
-      "sample": 1392000,
-      "sec": 29.0,
-      "rms_100ms_dbfs": -15.684
+      "tick30": 746,
+      "frame60": 1492,
+      "sample": 1193600,
+      "sec": 24.866666666666667,
+      "rms_100ms_dbfs": -16.129
     },
     {
       "event": "air_pass",
-      "source30": 2459,
-      "frame60": 1760,
-      "sample": 1408000,
-      "sec": 29.333333333333332,
-      "rms_100ms_dbfs": -28.974
+      "tick30": 766,
+      "frame60": 1532,
+      "sample": 1225600,
+      "sec": 25.533333333333335,
+      "rms_100ms_dbfs": -35.016
+    },
+    {
+      "event": "beast_charge",
+      "tick30": 782,
+      "frame60": 1564,
+      "sample": 1251200,
+      "sec": 26.066666666666666,
+      "rms_100ms_dbfs": -27.575
     },
     {
       "event": "impact",
-      "source30": 2472,
-      "frame60": 1786,
-      "sample": 1428800,
-      "sec": 29.766666666666666,
-      "rms_100ms_dbfs": -18.567
+      "tick30": 800,
+      "frame60": 1600,
+      "sample": 1280000,
+      "sec": 26.666666666666668,
+      "rms_100ms_dbfs": -18.968
     },
     {
       "event": "air_pass",
-      "source30": 2477,
-      "frame60": 1796,
-      "sample": 1436800,
-      "sec": 29.933333333333334,
-      "rms_100ms_dbfs": -28.772
+      "tick30": 816,
+      "frame60": 1632,
+      "sample": 1305600,
+      "sec": 27.2,
+      "rms_100ms_dbfs": -35.303
     },
     {
-      "event": "pounce",
-      "source30": 2493,
-      "frame60": 1828,
-      "sample": 1462400,
-      "sec": 30.466666666666665,
-      "rms_100ms_dbfs": -23.569
-    },
-    {
-      "event": "impact",
-      "source30": 2497,
-      "frame60": 1836,
-      "sample": 1468800,
-      "sec": 30.6,
-      "rms_100ms_dbfs": -18.1
-    },
-    {
-      "event": "orb",
-      "source30": 2514,
-      "frame60": 1870,
-      "sample": 1496000,
-      "sec": 31.166666666666668,
-      "rms_100ms_dbfs": -34.998
-    },
-    {
-      "event": "charged_hit",
-      "source30": 2531,
-      "frame60": 1904,
-      "sample": 1523200,
-      "sec": 31.733333333333334,
-      "rms_100ms_dbfs": -16.565
-    },
-    {
-      "event": "air_pass",
-      "source30": 2644,
-      "frame60": 1920,
-      "sample": 1536000,
-      "sec": 32.0,
-      "rms_100ms_dbfs": -36.912
-    },
-    {
-      "event": "impact",
-      "source30": 2664,
-      "frame60": 1960,
-      "sample": 1568000,
-      "sec": 32.666666666666664,
-      "rms_100ms_dbfs": -18.89
-    },
-    {
-      "event": "impact",
-      "source30": 2672,
-      "frame60": 1976,
-      "sample": 1580800,
-      "sec": 32.93333333333333,
-      "rms_100ms_dbfs": -20.275
-    },
-    {
-      "event": "air_pass",
-      "source30": 2686,
-      "frame60": 2004,
-      "sample": 1603200,
-      "sec": 33.4,
-      "rms_100ms_dbfs": -28.986
-    },
-    {
-      "event": "charged_hit",
-      "source30": 2704,
-      "frame60": 2040,
-      "sample": 1632000,
-      "sec": 34.0,
-      "rms_100ms_dbfs": -15.408
-    },
-    {
-      "event": "orb_lift",
-      "source30": 2776,
-      "frame60": 2058,
-      "sample": 1646400,
-      "sec": 34.3,
-      "rms_100ms_dbfs": -33.429
-    },
-    {
-      "event": "discharge",
-      "source30": 2791,
-      "frame60": 2088,
-      "sample": 1670400,
-      "sec": 34.8,
-      "rms_100ms_dbfs": -16.817
-    },
-    {
-      "event": "air_pass",
-      "source30": 2813,
-      "frame60": 2132,
-      "sample": 1705600,
-      "sec": 35.53333333333333,
-      "rms_100ms_dbfs": -29.579
+      "event": "swing",
+      "tick30": 833,
+      "frame60": 1666,
+      "sample": 1332800,
+      "sec": 27.766666666666666,
+      "rms_100ms_dbfs": -35.494
     },
     {
       "event": "blade",
-      "source30": 2827,
+      "tick30": 847,
+      "frame60": 1694,
+      "sample": 1355200,
+      "sec": 28.233333333333334,
+      "rms_100ms_dbfs": -17.88
+    },
+    {
+      "event": "collapse",
+      "tick30": 851,
+      "frame60": 1702,
+      "sample": 1361600,
+      "sec": 28.366666666666667,
+      "rms_100ms_dbfs": -13.719
+    },
+    {
+      "event": "air_pass",
+      "tick30": 882,
+      "frame60": 1764,
+      "sample": 1411200,
+      "sec": 29.4,
+      "rms_100ms_dbfs": -30.046
+    },
+    {
+      "event": "pursuit",
+      "tick30": 891,
+      "frame60": 1782,
+      "sample": 1425600,
+      "sec": 29.7,
+      "rms_100ms_dbfs": -23.276
+    },
+    {
+      "event": "blue_gather",
+      "tick30": 906,
+      "frame60": 1812,
+      "sample": 1449600,
+      "sec": 30.2,
+      "rms_100ms_dbfs": -30.459
+    },
+    {
+      "event": "collapse",
+      "tick30": 932,
+      "frame60": 1864,
+      "sample": 1491200,
+      "sec": 31.066666666666666,
+      "rms_100ms_dbfs": -13.062
+    },
+    {
+      "event": "absorption",
+      "tick30": 934,
+      "frame60": 1868,
+      "sample": 1494400,
+      "sec": 31.133333333333333,
+      "rms_100ms_dbfs": -14.506
+    },
+    {
+      "event": "vacuum_close",
+      "tick30": 966,
+      "frame60": 1932,
+      "sample": 1545600,
+      "sec": 32.2,
+      "rms_100ms_dbfs": -27.177
+    },
+    {
+      "event": "red_charge",
+      "tick30": 972,
+      "frame60": 1944,
+      "sample": 1555200,
+      "sec": 32.4,
+      "rms_100ms_dbfs": -50.103
+    },
+    {
+      "event": "discharge",
+      "tick30": 1017,
+      "frame60": 2034,
+      "sample": 1627200,
+      "sec": 33.9,
+      "rms_100ms_dbfs": -16.955
+    },
+    {
+      "event": "leap",
+      "tick30": 1047,
+      "frame60": 2094,
+      "sample": 1675200,
+      "sec": 34.9,
+      "rms_100ms_dbfs": -18.727
+    },
+    {
+      "event": "air_pass",
+      "tick30": 1056,
+      "frame60": 2112,
+      "sample": 1689600,
+      "sec": 35.2,
+      "rms_100ms_dbfs": -25.71
+    },
+    {
+      "event": "charged_hit",
+      "tick30": 1080,
       "frame60": 2160,
       "sample": 1728000,
       "sec": 36.0,
-      "rms_100ms_dbfs": -23.828
+      "rms_100ms_dbfs": -17.13
     },
     {
-      "event": "air_pass",
-      "source30": 2862,
-      "frame60": 2164,
-      "sample": 1731200,
-      "sec": 36.06666666666667,
-      "rms_100ms_dbfs": -31.255
-    },
-    {
-      "event": "air_pass",
-      "source30": 2877,
-      "frame60": 2194,
-      "sample": 1755200,
-      "sec": 36.56666666666667,
-      "rms_100ms_dbfs": -32.387
-    },
-    {
-      "event": "fusion_pressure",
-      "source30": 2949,
-      "frame60": 2252,
-      "sample": 1801600,
-      "sec": 37.53333333333333,
-      "rms_100ms_dbfs": -32.762
+      "event": "pressure",
+      "tick30": 1091,
+      "frame60": 2182,
+      "sample": 1745600,
+      "sec": 36.36666666666667,
+      "rms_100ms_dbfs": -31.771
     },
     {
       "event": "orbit",
-      "source30": 2975,
-      "frame60": 2304,
-      "sample": 1843200,
-      "sec": 38.4,
-      "rms_100ms_dbfs": -28.186
+      "tick30": 1112,
+      "frame60": 2224,
+      "sample": 1779200,
+      "sec": 37.06666666666667,
+      "rms_100ms_dbfs": -34.53
+    },
+    {
+      "event": "compression",
+      "tick30": 1141,
+      "frame60": 2282,
+      "sample": 1825600,
+      "sec": 38.03333333333333,
+      "rms_100ms_dbfs": -21.891
     },
     {
       "event": "detonation",
-      "source30": 3001.55,
-      "frame60": 2357,
-      "sample": 1885680,
-      "sec": 39.285,
-      "rms_100ms_dbfs": -10.954
+      "tick30": 1162,
+      "frame60": 2324,
+      "sample": 1859200,
+      "sec": 38.733333333333334,
+      "rms_100ms_dbfs": -11.531
     }
   ]
 }

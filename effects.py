@@ -1,13 +1,12 @@
-"""Original effects stem. python -B effects.py uses edit.py frame numbers only.
+"""V19 effects stem. Rebuild with python -B effects.py.
 
 All sounds are procedural. No movie, music or recorded stems are inputs.
-Each cue maps directly to integer samples through the 30 Hz source cut list.
+Each local 30 Hz tick is 1,600 samples. Shot boundaries may move independently.
 """
 import json
 import wave
 from pathlib import Path
 import numpy as np
-from edit import EDL, START, locate
 
 ROOT=Path(__file__).resolve().parent
 SR=48000
@@ -15,11 +14,10 @@ N=SR*40
 TAU=2*np.pi
 SEED=831620
 
-def sample(frame):
-    for i,(start,end,_,_) in enumerate(EDL):
-        if start<=frame<end:
-            return round((START[i]+frame-start)*1600)
-    raise ValueError(frame)
+def sample(tick):
+    if not 0<=tick<1200:
+        raise ValueError(tick)
+    return round(tick*1600)
 
 def sec(duration):
     return np.arange(round(duration*SR))/SR
@@ -47,7 +45,7 @@ def render():
 
     def cue(frame,name):
         m=sample(frame)
-        cues.append(dict(event=name,source30=frame,frame60=round(m/800),
+        cues.append(dict(event=name,tick30=frame,frame60=round(m/800),
                          sample=m,sec=m/SR))
         return m/SR
 
@@ -212,133 +210,211 @@ def render():
         spray(at+.041,d*.548,.063,.843,38,.068*k,'glass')
         spray(at+.068,d*.609,-.071,.812,25,.098*k,'stone')
 
-    # Street air, gusts crossing the lens, muted during the dark interiors.
+    def pressure(f,d,k,side):
+        # A dense moving low-frequency core with a rough, inharmonic wake.
+        a=cue(f,'pressure')
+        t=sec(d)
+        u=t/t[-1]
+        lift=smooth(u/.08)*smooth((1-u)/.15)
+        p=phase(77+29*u+8*texture(t,59,.27))
+        y=.59*np.sin(p)+.29*np.sin(2.67*p)+texture(t,139,.43)
+        send(a,k*y*lift,side*(.55-.963*u))
+        rush(a,d,(-.71*side,.56*side),.69*k,384,1177,.66)
+
+    def grind(f,d,k):
+        a=cue(f,'pavement_skid')
+        # Continuous friction. Uneven resistance as the feet cut channels.
+        for side in (-1,1):
+            t=sec(d)
+            u=t/t[-1]
+            slip=.71+.17*texture(t,41,.646)+.14*np.sin(9.8*u+u*u*6.1)
+            y=.67*texture(t,278)+.42*texture(t,942)+.118*texture(t,2114)
+            send(a,k*y*slip*smooth(u/.064)*smooth((1-u)/.117),
+                 .236*side+.119*np.sin(u*8.1))
+            spray(a,.927*d,.282*side,.202,round(24*d),k*.84,'stone')
+        for frac in (.082,.297,.388,.634,.85):
+            off=a+d*frac
+            thump(off,.283,uniform(-.354,.341),k*2.16,257,72)
+            rush(off,.081,uniform(-.64,.66),k*.714,1210,389,.089)
+
+    # Narrow streets under the approach, airy gaps at rooftop level.
     for side in (-1,1):
-        for f,d in [(1092,4.9),(1210,4.1),(1321,2.04),(1820,2.56),
-                    (2075,5.88),(2277,3.14),(2412,4.25),(2644,4.1),(2862,2.78)]:
-            rush(sample(f)/SR,d,.82*side,.024,191,717,.438)
-            rush(sample(f)/SR,d,.47*side,.021,116,172,.71)
+        for f,d in ((0,3.72),(101,3.96),(211,2.659),(429,5.28),(579,4.56),
+                    (695,5.127),(822,4.68),(961,3.981),(1066,3.867)):
+            rush(sample(f)/SR,d,.817*side,.021,167,581,.491)
+            rush(sample(f)/SR,d,.59*side,.016,109,234,.73)
 
-    # Opening. Compression into a single pulse, skidding strikes and concrete.
-    draw_in(cue(1080,'violet_pressure'),.37,.11)
-    shot(1092,-1,1.22,.718)
-    blow(1119,.231,1.015)
-    shot(1142,1,.66,.45)
-    blow(1155.5,-.149,.919)
-    wind(1166,.573,-1)
-    gel(cue(1184,'recoil'),.23,.204,.91)
-    fracture(1198,.578,.441)
-    wind(1202,.619,1)
-    fracture(1222,1.,.876)
-    wind(1264,.741,-1)
-    blow(1298,.093,1.101,True)
-    spray(sample(1298)/SR,.534,.08,.711,49,.086,'glass')
-    wind(1306,.593,1,.089)
-    blow(1336,-.31,.886)
-    slice_air(1359,-1,1.117)
-    fracture(1365,.899,1.06)
+    # Gather the charge around one point and release two tightly coupled fronts.
+    a=cue(0,'violet_charge')
+    draw_in(a,.781,.086)
+    volts(a+.083,.619,.142,.496,21,.048)
+    sweep(a,.747,(.4,.107),.096,[159,254,511,1027],.79,.31)
+    shot(25,-1,1.246,.713)
+    thump(sample(25)/SR+.044,.739,.018,.58,159,46)
+    pressure(26,2.563,.098,-1)
 
-    # Enclosure: both walls move inward, jaws open, rumble beneath the shrine.
-    at=cue(1512,'domain_pressure')
-    draw_in(at,1.104,.088)
+    # Match both rows of seven towers in breach19. Structure-borne thuds
+    # follow the fracture front. The heavier roofs arrive well after the glass.
+    for i in range(7):
+        for side in (-1,1):
+            code=2*i+(side>0)
+            x=3.91*(i-3)+side*.616+.167*np.sin(code)
+            width=1.322+.148*np.sin(3.79*code)
+            arrival=(x-width-1.912+15.54)/12.98
+            tick=round((25+28*arrival)*2)/2
+            a=cue(tick,'facade_%02d'%(code+1))
+            pan=side*(.694-.198*i/6.)
+            rush(a,.124,pan,.117,1260,335,.076)
+            thump(a,.312,pan,.31,uniform(235,338),uniform(59,104))
+            spray(a,.28,pan,.217,18,.051,'glass')
+            b=a+.074+uniform(.565,.826)
+            if b<3.59:
+                thump(b,.418,pan,.302,173,59)
+                rush(b,.36,pan,.076,559,107,.213)
+                spray(b,.226,pan,.221,12,.054,'stone')
+    wind(45,.736,1,.105)
+    wind(87,.649,-1,.106)
+
+    # Close-up. Pull back the city to a faint ringing edge before the brace.
+    a=cue(109,'eyes')
+    sweep(a,.326,-.156,.079,[808,1414,1128,714],.109,.16)
+    rush(a,.599,(-.216,.315),.029,727,169,.239)
+    a=cue(127,'brace')
+    thump(a,.276,.072,.373,338,105)
+    gel(a,.183,.132,.854)
+    draw_in(a+.087,.458,.081)
+    a=cue(146,'shield_contact')
+    blast(a,1.004,.637)
     for side in (-1,1):
-        rush(at,1.312,(side*.925,0.),.091,81,311,.598)
-    at=cue(1548,'jaw')
-    creature(at,.608,.121,.169,96)
-    thump(at+.193,.421,.034,.398,179,51)
-    spray(at+.179,.297,.147,.478,29,.068,'stone')
-    at=cue(1571,'shrine_rising')
-    rush(at,1.163,(-.419,.217),.15,87,278,.472)
-    creature(at,.876,-.388,.099,73)
-    fracture(1582,.691,.799)
-    for i,f in enumerate((1704,1711,1716,1722,1726,1734,1737,1743,1751,1754,1761,1765,1772)):
-        side=(-1)**i
-        slice_air(f,side,uniform(.544,1.084))
-        thump(sample(f)/SR+.025,.179,side*.336,.26,uniform(234,429),94)
-    volts(sample(1722)/SR,.392,0,.61,16,.048)
-    wind(1820,.385,-1)
-    spray(cue(1828,'ice'),.517,-.148,.641,38,.073,'glass')
-    draw_in(cue(1847,'cold_pull'),.416,.101)
-    blow(1861,.017,1.111,True)
-    spray(sample(1861)/SR,.411,-.015,.761,39,.081,'glass')
-    wind(1876,.593,1)
+        shard(a+.011,.593,.344*side,.116,786+91*side)
+        rush(a+.028,.472,(0.,.869*side),.154,313,1419,.204)
+    pressure(147,2.268,.131,1)
+    grind(151,2.15,.112)
+    volts(a+.139,1.96,.015,.86,69,.056)
+    for f,pan in ((162,-.29),(181,.27),(202,-.126),(212,.378)):
+        a=cue(f,'stress_fracture')
+        shard(a,.369,pan,.094,uniform(753,1168))
+        rush(a,.17,pan,.117,1543,378,.157)
+        spray(a,.18,pan,.347,12,.061,'glass')
+    fracture(217,1.137,.702)
+    flash(sample(217)/SR,-.179,.786)
+    wind(221,.46,-1,.177)
+    a=cue(239,'fall')
+    thump(a,.407,.193,.499,212,68)
+    gel(a+.027,.167,.213,.818)
+    spray(a,.376,.219,.572,26,.084,'stone')
+    a=cue(257,'arm_reforming')
+    rush(a,.738,(-.613,.037),.076,159,941,.684)
+    spray(a,.613,.04,.417,42,.057,'water')
+    sweep(a+.109,.526,(.27,-.18),.113,[172,236,517,371,725],.739,.287)
+    gel(cue(278,'regrow_snap'),-.14,.201,1.09)
 
-    # Rematch. Close electric eye, double jab, outgoing and returning beams.
-    at=cue(2075,'blue_eye')
-    sweep(at,.205,.143,.111,[481,1167,1423,742],.177)
-    volts(at,.253,-.046,.221,11,.049)
-    blow(2086,.213,.881)
-    blow(2092,-.247,.782)
-    blow(2098,.081,.877)
-    shot(2106,-1,1.06,.624)
-    fracture(2128,.956,.694)
-    draw_in(cue(2151,'red_pressure'),.519,.082)
-    shot(2168,1,.989,.51)
-    at=cue(2184,'ricochet')
-    shard(at,.449,-.316,.127,987)
-    thump(at,.332,-.287,.511,391,94)
-    sweep(at,.264,(-.649,.216),.146,[543,1329,383,167],.169)
-    wind(2190,.558,-1)
-    blow(2212,-.128,.872)
-    blow(2224,.062,1.311,True)
-    rush(sample(2224)/SR,.593,(.04,.671),.137,153,77,.267)
-    wind(2245,.559,1,.201)
+    # Contrasting domains. A pair of seals, simultaneous expansion, hinged jaws.
+    a=cue(286,'seals')
+    for side in (-1,1):
+        rush(a,1.121,(side*.91,side*.176),.086,147 if side<0 else 718,473,.804)
+        sweep(a+.1,1.047,side*.416,.072,
+              [88,142,237,311] if side<0 else [414,273,144,87],.778,.463)
+    spray(a+.281,.747,-.561,.293,23,.055,'glass')
+    volts(a+.174,.877,.547,.329,28,.049)
+    a=cue(326,'simultaneous_domains')
+    for side in (-1,1):
+        thump(a,.726,.27*side,.496,212+86*side,76+21*side)
+        rush(a,.811,(side*.12,side*.946),.149,216,711+473*side,.176)
+    a=cue(351,'shrine_jaws')
+    creature(a,.73,.08,.189,76)
+    rush(a,.469,(-.187,.337),.097,296,82,.659)
+    spray(a,.417,-.102,.591,27,.082,'stone')
+    thump(cue(367,'jaw_lock'),.533,-.013,.612,311,59)
+    for i,f in enumerate((388,402,409,418)):
+        slice_air(f,(-1)**i,.965+.041*i)
+        volts(sample(f)/SR,.102,.268*(-1)**i,.353,8,.041)
+    wind(427,.54,-1,.16)
+    pressure(437,.572,.068,1)
+    blow(459,-.153,.885)
+    shard(sample(459)/SR,.281,-.139,.123,874)
+    blow(480,.251,.991)
+    blow(501,-.094,1.171)
+    thump(cue(519,'heel_stop'),.263,-.244,.39)
+    grind(519,.417,.09)
 
-    # Successive mechanical catches precede the dive. Stagger the wheel teeth.
-    at=cue(2261,'wheel')
-    for i,d in enumerate((0,.13,.212,.274,.32,.367,.446)):
-        thump(at+d,.155,.19*np.cos(i),.287,463,169)
-        shard(at+d+.009,.196,-.19*np.cos(i),.083,784+17*i)
-    thump(at+.457,.471,0,.372,227,54)
-    wind(2277,.379,1)
-    slice_air(2286,1,1.13)
-    blow(2289,-.349,.901)
-    creature(cue(2299,'guardian'),.407,.04,.144,77)
-    sweep(cue(2311,'iris'),.247,-.293,.08,[1172,664,1475],.24)
-    draw_in(cue(2323,'guard'),.286,.077)
-    shot(2333,-1,.677,.289)
-    wind(2342,.435,-1)
-    shot(2366,1,.884,.25)
-    blow(2368,-.295,.873,True)
-    slice_air(2421,-1,.973)
-    wind(2425,.511,1)
-    creature(cue(2430,'beast'),.442,(-.37,.61),.134,156)
-    slice_air(2446,-1,1.035)
-    fracture(2449,.738,.414)
-    wind(2459,.492,1,.165)
-    blow(2472,.151,.962)
-    wind(2477,.751,-1,.123)
-    creature(cue(2493,'pounce'),.497,(-.658,.139),.179,146)
-    blow(2497,-.078,.864)
-    draw_in(cue(2514,'orb'),.464,.11)
-    blow(2531,-.367,1.018,True)
+    # Pull and ricochet. Separate the dry contact and the delayed electric arc.
+    draw_in(cue(532,'attraction'),.913,.099)
+    spray(sample(532)/SR,.719,-.113,.678,29,.065,'water')
+    shot(562,-1,1.033,.692)
+    a=cue(584,'red_ricochet')
+    shard(a,.396,.62,.119,1081)
+    thump(a,.289,.686,.394,316,81)
+    sweep(a,.374,(.799,-.491),.148,[987,1497,562,179],.188,.388)
+    rush(a,.496,(.96,-.334),.147,1285,312,.418)
+    blow(600,-.226,.969)
+    blow(616,.136,1.197,True)
+    thump(sample(616)/SR+.05,.52,0.,.426,161,46)
+    a=cue(635,'wheel')
+    for i,d in enumerate((0,.149,.257,.337,.393,.434,.511)):
+        thump(a+d,.154,.139*np.cos(i),.279,452,158)
+        shard(a+d+.011,.187,-.174*np.cos(i),.093,807+17*i)
+    thump(a+.523,.416,0.,.398,214,51)
 
-    # Aerial pursuit and two converging poles. Leave a short vacuum before
-    # the explosion. The remaining diffusion falls away inside the final frame.
-    wind(2644,.618,1,.083)
-    blow(2664,-.246,.92)
-    blow(2672,.183,.808)
-    wind(2686,.377,-1)
-    blow(2704,.027,1.158,True)
-    draw_in(cue(2776,'orb_lift'),.478,.096)
-    shot(2791,-1,.891,.64)
-    wind(2813,.419,1)
-    slice_air(2827,1,.887)
-    wind(2862,.639,-1)
-    wind(2877,.802,1,.144)
-    draw_in(cue(2949,'fusion_pressure'),.78,.091)
-    at=cue(2975,'orbit')
-    t=sec(.817)
+    # Distinct throats, scale and presence for the two summons.
+    a=cue(665,'giant_rise')
+    creature(a,1.239,(-.787,-.171),.183,69)
+    rush(a,1.156,-.492,.124,74,256,.37)
+    spray(a,.886,-.524,.387,39,.078,'stone')
+    thump(a+.867,.61,-.428,.437,148,47)
+    a=cue(703,'beast_rise')
+    creature(a,1.174,(.751,.213),.191,141)
+    spray(a,.717,.462,.394,39,.073,'glass')
+    rush(a+.068,1.142,.613,.097,297,799,.316)
+    fracture(746,.704,.764)
+    wind(766,.832,1,.121)
+    creature(cue(782,'beast_charge'),.56,(.747,-.297),.173,164)
+    blow(800,-.245,1.031)
+    shard(sample(800)/SR,.356,-.171,.109,942)
+    wind(816,.716,-1,.126)
+    draw_in(cue(833,'swing'),.423,.077)
+    slice_air(847,1,1.27)
+    thump(sample(847)/SR,.496,-.173,.521,217,51)
+    fracture(851,.93,1.337)
+    wind(882,.65,-1,.154)
+    creature(cue(891,'pursuit'),.72,(.737,-.141),.158,154)
+    draw_in(cue(906,'blue_gather'),.797,.109)
+    volts(sample(906)/SR,.714,-.226,.442,27,.057)
+    fracture(932,1.083,.676)
+    a=cue(934,'absorption')
+    for side in (-1,1):
+        rush(a,1.023,(side*.976,.021),.143,1329,91,.339)
+        sweep(a,.871,(side*.717,.01),.119,[661,239,112,49],.228,.462)
+    spray(a,.669,.062,.701,46,.073,'glass')
+    thump(cue(966,'vacuum_close'),.221,.021,.322,477,118)
+
+    # Overhead chase. Pan the orbit continuously until it collapses at centre.
+    draw_in(cue(972,'red_charge'),1.384,.084)
+    volts(sample(977)/SR,1.133,-.246,.342,29,.042)
+    shot(1017,-1,.998,.776)
+    a=cue(1047,'leap')
+    thump(a,.527,.297,.603,219,59)
+    spray(a,.39,.35,.468,31,.081,'stone')
+    creature(a+.061,.677,(.467,.049),.148,89)
+    wind(1056,.572,1)
+    blow(1080,.182,1.092,True)
+    pressure(1091,.721,.079,-1)
+    a=cue(1112,'orbit')
+    t=sec(1.578)
     u=t/t[-1]
     for side in (-1,1):
-        pan=side*.879*np.cos(TAU*(u+u*u))*(1-u)
-        send(at,.134*texture(t,uniform(187,481))*arch(t,.731),pan)
-        volts(at,.721,.347*side,.367,22,.062)
-    draw_in(at+.147,.649,.097)
-    final=cue(3001.55,'detonation')
-    blast(final,1.38,.967)
-    spray(final+.061,.377,.048,.894,42,.066,'glass')
-    rush(final+.083,.628,(.224,-.387),.206,138,54,.406)
+        pan=side*.909*np.cos(TAU*(.571*u+2.849*u*u))*(1.-u**4)
+        send(a,(.122*texture(t,268+side*106)+.046*texture(t,934))*arch(t,.782),pan)
+        volts(a,1.384,side*.338,.43,29,.061)
+    draw_in(cue(1141,'compression'),.616,.116)
+    final=cue(1162,'detonation')
+    blast(final,1.348,1.41)
+    thump(final+.112,.926,.074,.443,143,44)
+    spray(final+.129,.643,.048,.894,53,.082,'glass')
+    rush(final+.161,1.094,(.224,-.387),.177,138,54,.406)
+    for side in (-1,1):
+        rush(final+.326,.818,(0,side*.91),.117,192,633,.149)
+        spray(final+.365,.638,side*.551,.376,27,.092,'stone')
 
     # Short reflections model a narrow street. Roll off each successive
     # reflection in the opposite channel. Size the tail before mastering.
@@ -347,7 +423,7 @@ def render():
         off=round(delay*SR)
         for i in (0,1):
             y[off:,i]+=amount*np.convolve(bus[:,1-i],np.ones(taps)/taps,'same')[:-off]
-    for frame in (1092,1222,1861,2224,2704,3001.55):
+    for frame in (25,146,217,326,616,847,932,1162):
         end=sample(frame)
         t=sec(.107)
         dip=smooth(t/.071)*smooth((.107-t)/.009)
@@ -400,7 +476,8 @@ def main():
     assert not np.array_equal(y[:,0],y[:,1])
     for c in cues:
         k=c['sample']
-        assert abs(locate(c['frame60'])[1]-c['source30'])<=.25
+        assert k==round(1600*c['tick30']) and k==800*c['frame60']
+        assert 0<=k<N
         c['rms_100ms_dbfs']=rms(y[k:k+4800])
         assert c['rms_100ms_dbfs']>-65
     report=dict(stem='effects only',sample_rate=SR,channels=2,bits=16,frames=N,
