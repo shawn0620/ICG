@@ -41,8 +41,9 @@ def accents():
     # Time, lead-in, release and depth. Use the deepest dip where cues overlap.
     dip = np.zeros(N)
     for t, lead, release, depth in (
-        (1.02,.12,.24,1.8), (1.42,.13,.26,1.8), (2.94,.19,.42,2.6),
-        (4.21,.13,.33,2.4), (5.46,.14,.37,2.3), (6.13,.14,.34,2.4),
+        (1.02,.12,.24,1.8), (1.42,.13,.26,1.8),
+        (2.32,.09,.24,2.1), (2.57,.15,.44,2.8), (3.33,.13,.33,2.4),
+        (3.84,.14,.32,2.5), (4.31,.102,.19,1.5), (4.88,.154,.414,3.1),
         (7.02,.104,.323,3.2), (8.95,.142,.41,3.), (9.70,.21,.36,2.1),
         (10.47,.14,.48,2.6), (12.18,.21,.42,3.2), (13.15,.19,.39,1.7),
         (15.56,.08,.25,3.6), (16.18,.12,.24,3.2), (17.32,.21,.44,3.2),
@@ -52,9 +53,13 @@ def accents():
         (26.194,.129,.38,2.4), (26.77,.17,.49,3.1), (27.77,.21,.51,3.1),
         (28.62,.19,.34,2.4), (29.3,.17,.34,1.7),
     ):
-        # Convert cues and dip edges alike. The score itself is never retimed.
-        a,b=film_time(t-lead),film_time(t+release)
-        t=film_time(t)
+        # The dragon sequence uses presentation seconds. Later cues follow
+        # the animation's scene clock. The score itself is never retimed.
+        if 2 <= t < 5.6:
+            a,b=t-lead,t+release
+        else:
+            a,b=film_time(t-lead),film_time(t+release)
+            t=film_time(t)
         lead,release=t-a,b-t
         i, j = round(a*RATE), round(b*RATE)
         x = np.arange(i, j)/RATE - t
@@ -172,7 +177,7 @@ def create_mix():
     stems['master'] = mixed
     peak = float(db(peak4(mixed)))
     assert peak < -2 and np.max(np.abs(mixed-output)) < 5e-5
-    markers = [0,1.02,1.42,2.08,3.13,4.12,4.25,4.66,5.33,5.76,6.22,6.38,
+    markers = [0,1.02,1.42,1.63,2.32,2.57,3.2,3.33,3.68,3.84,4.31,4.88,5.6,5.95,6.22,6.38,
                7.1,8.15,8.95,9.7,10.279,11.8,12.408,12.619,13.253,14.91,
                15.45,15.53,16.104,16.67,17.696,18.33,18.88,18.96,19.45,
                20.23,20.326,20.52,21.67,22.1,23.85,23.97,

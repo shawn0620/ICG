@@ -1,26 +1,56 @@
 [
   {
-    "at": 1.82,
-    "triangles": 560,
-    "pixels": 8643,
+    "at": 1.97,
+    "triangles": 822,
+    "pixels": 10608,
     "control": false
   },
   {
     "at": 2.47,
-    "triangles": 606,
-    "pixels": 11413,
+    "triangles": 1570,
+    "pixels": 25314,
+    "control": false
+  },
+  {
+    "at": 3.03,
+    "triangles": 1422,
+    "pixels": 24230,
     "control": false
   },
   {
     "at": 3.68,
-    "triangles": 606,
-    "pixels": 7713,
+    "triangles": 1550,
+    "pixels": 19133,
+    "control": false
+  },
+  {
+    "at": 3.88,
+    "triangles": 1386,
+    "pixels": 42534,
+    "control": false
+  },
+  {
+    "at": 4.35,
+    "triangles": 1324,
+    "pixels": 21386,
+    "control": false
+  },
+  {
+    "at": 4.811,
+    "triangles": 1184,
+    "pixels": 23717,
+    "control": false
+  },
+  {
+    "at": 4.988,
+    "triangles": 2762,
+    "pixels": 146631,
     "control": false
   },
   {
     "at": 5.33,
-    "triangles": 618,
-    "pixels": 20209,
+    "triangles": 3348,
+    "pixels": 155598,
     "control": false
   },
   {

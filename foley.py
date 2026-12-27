@@ -74,21 +74,21 @@ def synthesize():
                 y = np.interp(sample_at,t,y)
         add(at, y, pan, live)
 
-    def glide(at, d, pan, amp, path, peak=.3, buzz=0):
+    def glide(at, d, pan, amp, path, peak=.3, buzz=0, live=False):
         # Continuously bending pitch comes from a stretching membrane.
-        if d>.17:
+        if not live and d>.17:
             d=film_time(at+d)-film_time(at)
         t = clock(d)
         hz = np.interp(t, np.linspace(0,d,len(path)), path)
         p = phase(hz)
         y = np.sin(p)+buzz*(.52*np.sin(2.04*p)+.23*np.sin(3.08*p))
-        add(at, amp*y*shape(t,peak), pan)
+        add(at, amp*y*shape(t,peak), pan, live)
 
-    def knock(at, d, pan, amp, start, end):
+    def knock(at, d, pan, amp, start, end, live=False):
         t = clock(d)
         q = np.exp(-6*t/d)
         y = np.sin(phase(end+(start-end)*q)) + .09*grain(t, max(start,end)*1.2)
-        add(at, amp*y*q*ramp(t/.0016)*ramp((d-t)/.006), pan)
+        add(at, amp*y*q*ramp(t/.0016)*ramp((d-t)/.006), pan, live)
 
     def glass(at, d, pan, amp, f, live=False):
         # The short unpitched edge leads two inharmonic resonances.
@@ -97,21 +97,21 @@ def synthesize():
         y += (.54*np.sin(TAU*f*1.67*t)+.29*grain(t,2910))*np.exp(-9*t/d)
         add(at, amp*y*ramp(t/.003)*np.exp(-5*t/d)*ramp((d-t)/.012), pan, live)
 
-    def particles(at, d, pan, spread, count, amp, kind):
+    def particles(at, d, pan, spread, count, amp, kind, live=False):
         for _ in range(count):
             onset = at+d*rnd(0,1)**1.5
             p = np.clip(pan+rnd(-spread,spread),-.96,.96)
             k = amp*rnd(.32,1.)
             if kind=='water':
                 f = rnd(312,1490)
-                knock(onset,rnd(.045,.134),p,k,f,f*rnd(1.36,2.14))
+                knock(onset,rnd(.045,.134),p,k,f,f*rnd(1.36,2.14),live)
             elif kind=='fire':
-                whoosh(onset,rnd(.012,.064),p,k,rnd(824,3230),638,.13)
+                whoosh(onset,rnd(.012,.064),p,k,rnd(824,3230),638,.13,live=live)
             elif kind=='rock':
-                knock(onset,rnd(.042,.158),p,k,rnd(219,590),rnd(78,144))
-                whoosh(onset,.046,p,k*.42,rnd(679,1918),375,.12)
+                knock(onset,rnd(.042,.158),p,k,rnd(219,590),rnd(78,144),live)
+                whoosh(onset,.046,p,k*.42,rnd(679,1918),375,.12,live=live)
             else:
-                glass(onset,rnd(.123,.413),p,k,rnd(1269,3097))
+                glass(onset,rnd(.123,.413),p,k,rnd(1269,3097),live)
 
     def landing(at, pan, scale=1., body=1.):
         # Compression, overshoot and two diminishing wobbles of the gel.
@@ -167,28 +167,73 @@ def synthesize():
         landing(at,pan,1.,body)
     glass(1.954,.523,.14,.063,1797)
 
-    # A toothy, fire-crackling grin answered with a single cool watery chirrup.
-    whoosh(2.304,.442,(-.46,-.13),.082,418,153,.4)
-    glide(2.5,.282,-.23,.156,[291,406,693,598],.66,.72)
-    quip(2.786,.291,-.19,.26,1.,[342,558,511,306])
-    quip(3.103,.261,-.18,.232,1.,[313,489,393,287])
-    particles(2.627,.967,-.22,.23,22,.041,'fire')
-    glass(3.312,.268,-.07,.117,2273)
-    whoosh(3.637,.473,(.57,.17),.077,637,294,.39)
-    knock(3.933,.18,.21,.193,549,1164)
-    quip(4.122,.385,.166,.19,1.42,[391,479,444,421,385])
-    particles(4.297,.422,.23,.142,10,.071,'water')
-    glass(4.587,.408,.162,.084,2640)
+    # Give this sequence its own random stream. Advance the original stream
+    # by the 386738 draws of its first attack, preserving the downstream foley.
+    tail_rng = rng
+    tail_rng.bit_generator.advance(386738)
+    rng = np.random.default_rng(951384)
+    rnd = rng.uniform
 
-    # Fire decoy, flattened dodge and a dive into the rising water column.
-    glide(5.05,.413,-.48,.219,[328,181,152,476,651],.68,.39)
-    whoosh(5.052,.414,-.41,.127,129,782,.742)
-    knock(5.46,.332,-.472,.461,272,83)
-    whoosh(5.448,.721,(-.62,.81),.178,251,836,.232,15)
-    particles(5.504,.576,.03,.56,37,.048,'fire')
-    whoosh(5.912,.493,(-.23,.91),.132,1206,248,.384)
-    landing(6.13,.435,.805,1.28)
-    glide(6.13,.226,.471,.193,[711,206,132,342],.226,.37)
+    # Red lifts its head. A small elastic breath gives way to real flame.
+    glide(1.63,.324,-.328,.139,[211,335,427,359],.59,.39,live=True)
+    whoosh(1.656,.661,(-.72,-.19),.093,269,1091,.718,8,live=True)
+    particles(1.847,.602,-.255,.338,38,.05,'fire',live=True)
+    whoosh(1.916,.624,-.222,.112,88,217,.707,6,live=True)
+    knock(2.32,.381,-.194,.361,224,69,live=True)
+    whoosh(2.32,.249,-.235,.117,536,135,.126,live=True)
+
+    # A throat rumble opens into two rough vocal folds with different pitch
+    # curves. The brighter upper formant races ahead of the flame's low roar.
+    t = clock(1.026)
+    f = np.interp(t,[0,.132,.36,.59,.82,1.026],[113,167,128,202,155,89])
+    f *= 1+.051*np.sin(71*t)+.031*grain(t,79,.55)
+    p = phase(f)
+    flutter = .77+.23*np.sin(TAU*34*t+.83*np.sin(35*t))
+    throat = np.sin(p)+.52*np.sin(2.06*p)+.23*np.sin(3.39*p)
+    breath = .374*grain(t,493,.28)+.18*grain(t,963,.39)
+    roar = np.tanh((throat+breath)*1.38)*flutter
+    add(2.32,.181*roar*shape(t,.375),(-.34,.393),live=True)
+    glide(2.56,.631,(-.33,.46),.124,[304,513,399,247,192],.28,.79,live=True)
+    knock(2.57,.39,-.26,.572,242,58,live=True)
+    whoosh(2.57,.188,-.233,.161,1597,426,.091,live=True)
+    whoosh(2.573,.932,(-.451,.527),.157,152,472,.223,9,live=True)
+    particles(2.578,1.064,.03,.65,68,.062,'fire',live=True)
+
+    # Blue inflates. A rubbery pitch drop and two outward-moving streams
+    # leave the midline clear for the dragon passing through the ring.
+    knock(3.2,.174,.476,.213,421,923,live=True)
+    glide(3.224,.199,.419,.128,[631,795,541,346],.357,.13,live=True)
+    glide(3.33,.362,.224,.244,[574,411,183,114,207,148],.464,.66,live=True)
+    knock(3.673,.224,.102,.268,209,87,live=True)
+    for side in (-1,1):
+        whoosh(3.325,.401,(.23,side*.867),.109,467,1546,.653,live=True)
+        particles(3.371,.318,side*.48,.283,18,.073,'water',live=True)
+        whoosh(3.828,.384,(side*.38,side*.921),.089,1371,653,.169,live=True)
+        particles(3.844,.228,side*.67,.207,14,.055,'water',live=True)
+    whoosh(3.643,.417,(-.83,.89),.189,1242,168,.472,live=True)
+    knock(3.84,.239,.041,.234,408,94,live=True)
+    glide(3.691,.36,(-.58,.74),.093,[674,782,349,246],.462,.39,live=True)
+    particles(3.757,.562,.167,.667,34,.056,'fire',live=True)
+    whoosh(4.117,.373,(-.62,.718),.135,2041,394,.51,live=True)
+    whoosh(4.31,.523,(.41,-.142),.144,368,129,.619,live=True)
+    whoosh(4.427,.426,(-.734,.38),.097,681,2159,.767,live=True)
+
+    # Mountain impact. The main pressure wave clears first, then a quieter
+    # rockfall fades behind the next spell, ending before the column rises.
+    knock(4.88,.816,-.018,.869,168,43,live=True)
+    knock(4.889,.202,.058,.413,517,141,live=True)
+    whoosh(4.88,.143,.04,.186,1726,413,.069,live=True)
+    for side in (-1,1):
+        whoosh(4.89,.695,(0,side*.857),.181,216,80,.152,live=True)
+        whoosh(4.937,.387,(.041,side*.751),.092,915,289,.142,live=True)
+    particles(4.901,.462,0,.832,51,.128,'rock',live=True)
+    particles(4.94,.467,0,.684,36,.047,'fire',live=True)
+    particles(5.325,.446,-.057,.726,22,.049,'rock',live=True)
+    whoosh(5.17,.78,(-.052,.179),.055,121,69,.234,live=True)
+
+    rng = tail_rng
+    rnd = rng.uniform
+    # The two circles and the upward counterattack.
     whoosh(6.481,.495,(-.67,.41),.227,798,136,.549)
     glide(6.554,.384,(-.48,.36),.138,[711,494,178],.587,.28)
     whoosh(6.719,.261,.03,.137,127,62,.771)

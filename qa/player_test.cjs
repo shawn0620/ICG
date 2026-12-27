@@ -16,10 +16,14 @@ const assert=require('node:assert/strict');
    await page.goto(pathToFileURL(path.resolve('storyboard.html')).href);
    console.log(await page.evaluate(()=>[document.querySelector('video').canPlayType('video/mp4; codecs="avc1.64002a"'),document.querySelector('video').error?.message,document.querySelectorAll('img').length]));
    await page.waitForFunction(()=>document.querySelector('video').readyState>=2,null,{timeout:9000});
-   assert.equal(await page.locator('.cut').count(),18);
+   assert.equal(await page.locator('.cut').count(),21);
    assert(await page.evaluate(()=>Array.from(document.images).every(x=>x.naturalWidth>0)));
    await page.screenshot({path:'qa/player.png'});
    await page.getByLabel('播放速度').selectOption('.25');
+   await page.getByRole('button',{name:/穿過水環/}).click();
+   await page.waitForFunction(()=>!video.seeking&&video.currentTime>=3.66&&video.currentTime<4.18);
+   await page.getByRole('button',{name:/山峰炸裂/}).click();
+   await page.waitForFunction(()=>!video.seeking&&video.currentTime>=4.88&&video.currentTime<5.60);
    await page.getByRole('button',{name:/法陣鎖定/}).click();
    await page.waitForFunction(()=>!video.seeking&&video.currentTime>=5.6&&video.currentTime<6.25);
    await page.getByRole('button',{name:/水柱衝天/}).click();
@@ -46,7 +50,7 @@ const assert=require('node:assert/strict');
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.keyboard.press('Space');
    assert.deepEqual(errors,[]);
-   console.log('PASS. Local MP4, 18 cards, 0.25x playback, step +1 and -1, loop, restart and 390px layout.');
+   console.log('PASS. Local MP4, 21 cards, 0.25x playback, step +1 and -1, loop, restart and 390px layout.');
   } finally { await ctx.close() }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -15,12 +15,12 @@ selector='+'.join('eq(n\\,%d)'%i for i in indices)
 decoder=subprocess.Popen([ff.get_ffmpeg_exe(),'-nostdin','-loglevel','error','-xerror','-i',str(root/'SlimeDuel.mp4'),
                           '-map','0:v:0','-vf','select='+selector,'-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','pipe:1'],
                          stdout=subprocess.PIPE)
-board=Image.new('RGB',(1440,270*6))
+board=Image.new('RGB',(1440,270*((len(cuts)+2)//3)))
 for i,row in enumerate(cuts,1):
     block=decoder.stdout.read(1920*1080*3)
     assert len(block)==1920*1080*3,(i,len(block))
     frame=Image.frombytes('RGB',(1920,1080),block)
-    if i==15:
+    if row[2]=='穿過水環':
         frame.save(qa/'cover.jpg',quality=96,subsampling=0)
     card=frame.resize((480,270),Image.Resampling.LANCZOS)
     card.save(qa/('%02d.jpg'%i),quality=94,subsampling=0)

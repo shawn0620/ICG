@@ -1,5 +1,6 @@
 """Slime Duel. A self-contained OpenGL 3.3 film, Y up, characters look along local +Z."""
 import realm
+import caldera
 import numpy as np, moderngl as gl, imageio_ffmpeg as iof, subprocess, sys, os, argparse
 from math import pi, cos, sin, atan2, sqrt, exp, radians, floor
 from pathlib import Path
@@ -81,6 +82,17 @@ def spell_mesh(shape):
 
 
 def geometry(shape):
+    if shape in ('bore','spine'):
+        # Orthogonal periodic coordinates, decoded by the shared vertex shader.
+        n,m=(192,64) if shape=='bore' else (52,48)
+        u,v=np.meshgrid(np.arange(n+1)*2*pi/n,np.arange(m+1))
+        if shape=='bore':
+            p=np.stack([np.cos(u),np.sin(u),2*pi*v/m],-1)
+        else:
+            p=np.stack([v,np.cos(u),np.sin(u)],-1)
+        normals=np.zeros_like(p);normals[:,:,1]=1.
+        idx=(np.arange(m)[:,None]*(n+1)+np.arange(n)).reshape(-1,1)+np.array([0,n+1,1,1,n+1,n+2])
+        return np.dstack([p,normals]).astype('f'),idx.astype('i')
     if shape in ('maple','sickle'):return spell_mesh(shape)
     # Rings and surface patches are indexed. Slimes use a fuller, flatter base.
     if shape=='halo':
@@ -197,6 +209,8 @@ in vec4 tint;
 out vec3 P,N,C,q,localView;
 uniform vec3 eye;
 flat out int k;
+uniform float bore;
+uniform vec4 spine[49];
 uniform mat4 vp;
 uniform float t;
 
@@ -221,6 +235,33 @@ void main(){
         float f=pow(.5+.5*q.y,1.7);
         float w=sin(6.45*t+q.y*4.+float(k));
         P+=m*vec3(.046*w*f,.038*(1.-q.y*q.y)*sin(q.x*5.+t*6.)*f,.029*w*f);
+    }
+    if(k==47){
+        // A closed, variable inner-radius torus. The opening is also present
+        // in the depth and reflection passes. The local Z axis runs down the bore.
+        float ca=point.x,sa=point.y,u=point.z;
+        float inner=.002+.523*bore;
+        float radius=inner+(.5+.5*cos(u))*(1.-inner);
+        float z=sin(u);
+        float ripple=.018*sin(7.*atan(sa,ca)-7.*t)+.012*cos(11.*atan(sa,ca)+9.*t);
+        float width=1.-.079*sa+(.5+.5*cos(u))*ripple;
+        vec3 surface=vec3(ca*radius*width,sa*radius,z);
+        P=origin+m*surface;
+        vec3 normalRing=vec3(ca*cos(u)/width,sa*cos(u),sin(u)*.5*(1.-inner));
+        N=normalize(transpose(inverse(m))*normalRing);
+        q=vec3(surface.x*(1.+.598*bore),(surface.y-.735*bore)*(1.+1.391*bore),z);
+    }
+    if(k==71){
+        int i=int(point.x+.5);
+        vec4 node=spine[i];
+        vec3 tangent=normalize(spine[max(i-1,0)].xyz-spine[min(i+1,48)].xyz);
+        vec3 side=normalize(cross(tangent,vec3(0.,1.,0.)));
+        vec3 up=cross(side,tangent);
+        vec3 normalTube=point.y*up+point.z*side;
+        float r=node.w*(1.+.035*sin(2.68*float(i)-5.12*t));
+        P=node.xyz+r*normalTube;
+        N=normalTube;
+        q=vec3(point.x/48.,point.yz);
     }
     if(k==68){
         // A tapered, twisting discharge. The tail contracts without a flat cap.
@@ -563,6 +604,27 @@ void main(){
         h=mix(h,vec3(1.37,1.83,2.1),crest);
         h+=vec3(.384,.816,.972)*(seam+.538*edge);
     }
+    if(k==71){
+        // Staggered scallops on a continuously bent spine, with a gold underside.
+        vec2 tile=vec2(q.x*20.,atan(q.z,q.y)*1.909859);
+        tile.x+=.5*mod(floor(tile.y),2.);
+        vec2 scaleCell=fract(tile);
+        float ridge=fract(scaleCell.x+.32*pow(2.*scaleCell.y-1.,2.));
+        float glow=smoothstep(.79,1.,ridge);
+        float gold=smoothstep(.65,.88,-q.y);
+        h=mix(vec3(.523,.018,.037),vec3(1.19,.207,.025),.23+.46*ridge+.23*dif);
+        h=mix(h,vec3(1.276,.694,.123),gold*.93);
+        h+=vec3(.612,.371,.044)*glow+vec3(.53,.18,.012)*f*f;
+    }
+    if(k==72){
+        h=C*(.72+.37*dif+.15*abs(n.y))+vec3(.36,.118,.018)*pow(f,2.)+.28*pow(spec,14.);
+    }
+    if(k==73){
+        float tongue=fb(q.xy*vec2(2.5,1.29)+vec2(2.*q.z,t*4.6));
+        float core=smoothstep(.131,.922,.62-.38*q.y+.49*(tongue-.5));
+        h=mix(vec3(.992,.048,.012),C,core);
+        h+=vec3(.723,.452,.013)*smoothstep(.38,.72,core)+vec3(.39,.19,.015)*pow(f,1.68);
+    }
     if(k==69){
         // Fast, long blue channels under a second layer of aerated foam.
         vec2 radial=q.xz;
@@ -668,7 +730,11 @@ void main(){
         vec2 d1=(P-source0).xz,d2=(P-source1).xz;
         h*=1.-.44*exp(-dot(d1,d1)*3.6-1.53*max(0.,source0.y-P.y-.4))-.39*exp(-dot(d2,d2)*3.65-1.53*max(0.,source1.y-P.y-.4));
     }
-    if(k>=40&&k<=46)h=glassBody(n,v,sh);
+    if(k>=40&&k<=47)h=glassBody(n,v,sh);
+    if(k==47){
+        h+=vec3(.128,.347,.461)*pow(1.-abs(dot(n,v)),1.45);
+        h=mascot(h,q,1);
+    }
     vec3 mist=mix(vec3(.313,.308,.558),vec3(1.01,.683,.593),smoothstep(-.79,.01,-v.y)*.88+.05);
     float fog=1.-exp(-.00333*pow(max(d-5.,0.),2.));
     if(k==62)fog*=.21;
@@ -867,6 +933,8 @@ class Render:
         m['mood'].write(scene.mood)
         m['gaze'].write(scene.gaze)
         m['pockets'].write(gas_cells(t))
+        m['bore']=scene.bore
+        if scene.spine is not None:m['spine'].write(scene.spine)
         g.enable_only(gl.DEPTH_TEST)
         self.dummy.use(0);self.dummy.use(1)
         sun=V(-.482,1.,.24)
@@ -895,7 +963,7 @@ class Render:
             m['eye']=tuple(pos);m['passid']=j;m['vp'].write(vp.T.copy())
             def draw(batch,collection,soft):
                 for name,parts in collection.parts.items():
-                    if (name in ('jelly','drop'))!=soft:continue
+                    if (name in ('jelly','drop','bore'))!=soft:continue
                     if name=='water' and j!=2:continue
                     self.grid[batch+name][1].render(instances=len(parts))
             draw('bg',self.env,False)
@@ -941,6 +1009,8 @@ def grove():
 
 def newscene(t):
     g=Scene()
+    g.bore=0.
+    g.spine=None
     realm.drift(g,t,Rig,V,X,Y,Z,S)
     g.star=V(0,0,0);g.glow=.014;g.flashlight=0.;g.flash=0.
     g.flame=g.ice=V(0,-99,0)
@@ -1451,18 +1521,7 @@ def body(g,t,i,x,lift=0.,z=0.,yaw=0.,tilt=0.,roll=0.,stretch=1.,size=1.,mood=(0,
     return jelly(g,t,i,p,yaw,tilt,roll,stretch,size,mood,gaze,hands,flap)
 
 
-def fireball(g,t,p,s):
-    if s<.01:return
-    g.geom('orb',p,.295*s,'ffcc4c',7)
-    for j in range(28):
-        f=(j*.618+t*3.)%1.
-        a=j*2.399
-        r=(.162+.178*sin(j*2+t*9)**2)*(1.-f*.47)
-        q=p+V(-1.59*f,r*cos(a),r*sin(a))*s
-        w=s*(.156-.125*f)
-        g.geom('bud',q,V(w,w*2.19,w),'ff6114' if j%3 else 'ffcc39',7,Z(1.571+.11*sin(a)))
-        g.spark(q,.22*s,'ff481b',.45)
-    g.spark(p,.771*s,'ff6215',.97)
+
 
 
 def crash_debris(g,t):
@@ -1482,43 +1541,290 @@ def crash_debris(g,t):
     spray(g,CRASH,dt,1.055,False,True)
 
 
+# Flame familiar, modelled along +X. Arc length offsets are world units.
+STRIKE=4.88
+PASSAGE=3.84
+GATE=V(2.4,2.24,0.)
+ROCK_FACE=V(17.8,5.16,-.55)
+LENGTH=4.995
+
+def snout_x(s):
+    age=s-PASSAGE
+    # The face reaches the centre of the ring first, then accelerates uphill.
+    return 2.4+6.7*age+max(0.,age)**2*(15.4-6.7*1.04)/1.04**2
+
+def flight_point(x,s):
+    curve=smooth(2.82,17.8,x)
+    before=smooth(1.58,-2.98,x)
+    y=2.24+2.92*curve+before*(.392*sin(x*1.36-s*4.957)-.358)
+    # The tail follows the same bank through the pass as the head.
+    sweep=smooth(3.12,7.634,x)*smooth(17.52,11.314,x)
+    y+=.73*sweep*sin((x-3.84)*.664)
+    z=-.55*curve+.391*before*cos(x*1.45-s*3.613)+1.68*sweep*sin(.589*(x-3.67))
+    return V(x,y,z)
+
+def dragon_frame(x,s):
+    o=flight_point(x,s)
+    tangent=unit(flight_point(x+.062,s)-flight_point(x-.062,s))
+    wing=unit(np.cross(tangent,V(0.,1.,0.)))
+    return o,np.stack([tangent,np.cross(wing,tangent),wing],axis=1)
+
+def horn_path(root,points,radii,col,tag=72):
+    for i,(a,b) in enumerate(zip(points,points[1:])):
+        a,b=V(*a),V(*b)
+        diff=b-a
+        r=radii[i]
+        if i+2==len(points):
+            root.add((a+b)*.5,(r,.565*np.linalg.norm(diff),r),col,tag,fit(diff),'thorn')
+        else:
+            root.span(a,b,r,col,tag,'orb',1.72)
+            root.add(b,radii[i+1]*1.09,col,tag,m='orb')
+
+def dragon_head(g,t,s,pos,frame,size):
+    roll=.136*sin(7.7*s)
+    skull=Rig(g,pos,frame@X(roll)@S(size))
+    scarlet,coal,gold,cream='e32917','611429','ffac25','fff1a0'
+    skull.add((-.043,.064,0.),(.531,.364,.363),scarlet,72,m='head')
+    skull.add((.33,.053,0.),(.434,.208,.267),'ff5820',72,Z(-.079))
+    skull.add((.665,.031,0.),(.19,.121,.263),'ff9322',72)
+    gape=.091+.29*window(s,2.286,2.568,3.14,3.65)+.13*sin(s*6.)**2
+    jaw=skull.joint((.026,-.126,0),Z(-gape))
+    jaw.add((.312,0.,0.),(.445,.105,.236),'ffac3a',72)
+    jaw.add((.371,.071,0),(.349,.059,.203),'741833',1)
+    jaw.add((.395,.107,0.),(.298,.039,.169),'fd3c17',73)
+    for side in (-1,1):
+        z=side
+        # Swept forked crown, two whiskers and a beard on each cheek.
+        horn_path(skull,[(-.194,.275,.163*z),(-.392,.663,.251*z),(-.741,.811,.354*z),(-1.063,1.012,.387*z)],[.116,.09,.071,.006],'ffde8b')
+        horn_path(skull,[(-.423,.651,.251*z),(-.431,.88,.309*z),(-.524,1.048,.321*z)],[.063,.046,.007],cream)
+        skull.add((-.26,.341,.209*z),(.182,.093,.142),'a91720',72,Z(.465))
+        skull.add((-.475,.28,.32*z),(.303,.109,.115),'ff5c12',72,Z(-.418),'bud')
+        skull.add((-.006,-.063,.295*z),(.337,.178,.105),'da2119',72,Z(.31))
+        skull.add((.158,.118,.316*z),(.187,.107,.056),'490d22',1,Z(-.43))
+        skull.add((.178,.117,.345*z),(.138,.073,.046),'ffed38',7,Z(-.43))
+        skull.add((.222,.108,.382*z),(.026,.057,.014),'61091b',1,Z(-.15))
+        skull.add((.239,.139,.393*z),.014,'fffee8',7)
+        skull.add((.112,.235,.327*z),(.271,.069,.082),'ffb520',72,Z(-.401))
+        skull.add((.649,.103,.184*z),(.09,.034,.042),coal,1,Z(-.265))
+        for i in range(5):
+            x=.213+i*.095
+            l=.086 if i in (1,4) else .051
+            skull.add((x,-.104-.34*l,z*(.235-.021*i)),(.042,l,.039),cream,7,Z(pi-.144),'thorn')
+            if i%2:
+                jaw.add((x,.112,.197*z),(.033,.063,.038),cream,7,Z(.165),'thorn')
+        for j in range(4):
+            a=j/3.
+            root=V(-.335,-.214+.57*a,z*(.267+.053*sin(pi*a)))
+            d=V(-.629-.201*sin(j+s*12.),-.26+.49*a,.253*z)
+            skull.add(root+.43*d,(.098+.053*a,.645*np.linalg.norm(d),.11),gold if j%2 else 'ff4413',73,fit(d),'bud')
+        pts=[]
+        for i in range(17):
+            u=i/16
+            pts.append(skull.world((.625-1.64*u,-.01-.209*sin(2.04*pi*u)+.12*sin(10*s+6*u)*u,z*(.227+.552*sin(2.046*u)))))
+        streak(g,t,pts,.023*size,'ffeb74','fff7af')
+    skull.add((.095,.376,.0),(.19,.084,.118),gold,72,Z(-.19),'shard')
+    for j in range(5):
+        v=V(-.54-.138*cos(j),.817-.061*j,.15*(j-2))
+        skull.add(V(-.296,.149,.074*(j-2))+v*.367,(.171,.459,.147),'ff8a14',73,fit(v),'bud')
+    if gape>.195:
+        g.spark(skull.world((.48,-.167,0)),.451*size,'ff8134',.877,0)
+
+def fire_dragon(g,t,s):
+    if s<=2.184 or s>=5.151:return
+    head=snout_x(s)
+    strength=window(s,2.184,2.595,4.809,4.978)
+    size=(.894+.206*smooth(3.952,4.726,s))*strength
+    x=head-.85*size
+    pos,frame=dragon_frame(x,s)
+    if size>.008:dragon_head(g,t,s,pos,frame,size)
+    spine=[]
+    body_strength=window(s,2.25,2.72,4.91,5.146)
+    length=LENGTH*(.106+.894*smooth(2.45,3.181,s))
+    for k in range(49):
+        u=k/48.
+        at=x-.19*size-u*length
+        p,rot=dragon_frame(at,s)
+        w=.321*(1.-u**1.709)**.768*body_strength
+        spine.append((*p,max(.0001,w)))
+        if k%2==0 and w>.015:
+            back=Rig(g,p,rot@S(w))
+            fin=V(-1.19,.866+.32*cos(3.41*k+8.946*s),.061*sin(k))
+            back.add((0,1.076,0),(.325,.873,.24),'ffb00a',73,fit(fin),'drop')
+            for side in (-1,1):
+                back.add((0.,.11,.943*side),(.42,.209,.113),'ff921a',72,Z(-.312),'shard')
+                if k%4==0:
+                    back.add((-.421,.504,.914*side),(.36,1.146,.34),'ff7b15',73,fit(V(-1.,.37,.294*side)),'bud')
+            if k in (6,24):
+                for side in (-1,1):
+                    knee=V(-.441,-1.19,1.16*side)
+                    foot=V(.177,-1.746,1.02*side)
+                    back.span((0.,-.25,.38*side),knee,.34,'ee2d22',72,'orb',1.4)
+                    back.span(knee,foot,.272,'ff6824',72,'orb',1.43)
+                    for toe in range(-1,2):
+                        back.add(foot+V(.156,-.021,.176*toe),(.352,.091,.084),'fff093',72,Z(-.292))
+    if body_strength<.006:return
+    g.spine=np.asarray(spine,dtype='f')
+    g.geom('spine',O,1.,FIRE,71)
+    # Wakes tear off behind the crest. Taper before entering the opening.
+    for j in range(4):
+        pts=[]
+        for k in range(21):
+            v=k/20
+            b=np.array(spine[round(v*48)])
+            a=j*2.41+v*5.57+1.71*sin(7.*v-7.*s)
+            r=b[3]*(1.35+.53*sin(j+2*pi*v)**2)
+            pts.append(V(b[0],b[1]+r*cos(a),b[2]+r*sin(a)))
+        streak(g,t,pts,(.046 if j%2 else .026)*body_strength,'ff4d09' if j%2 else 'ffa91e','fff17d')
+    # Strands of flame lift away from the scales, thinning near the gap.
+    for j in range(53):
+        u=(j*.618034+s*.874)%1.
+        node=spine[round(46.*u)]
+        near=smooth(1.14,2.866,abs(node[0]-GATE[0]))
+        phase=j*2.39996+2.3*u+.32*sin(s*11.+j)
+        up=.5+.5*cos(phase)
+        feather=(.33+.55*near)*body_strength*(.91-.56*u)
+        p=V(*node[:3])+V(0.,node[3]*cos(phase),node[3]*sin(phase))
+        v=V(-.753-.443*sin(j*3.81)**2,.248+.485*up+.126*sin(u*17.9+s*7.),.321*sin(phase))*feather
+        w=(.053+.073*up)*feather
+        g.geom('drop',p+.37*v,V(w,.57*np.linalg.norm(v),.919*w),'ff7410',73,fit(v))
+        g.spark(p+.785*v,.13*feather,'ff5a07',.758)
+    for j in range(147):
+        v=(.61803*j+s*.88)%1
+        b=np.array(spine[min(48,round(48*v))])
+        a=j*2.39996+3.31*v
+        d=(.242+.376*(.5+.5*sin(j*13.))+.387*v)*body_strength
+        q=V(b[0],b[1]+d*cos(a)+.219*v,b[2]+d*sin(a))
+        g.spark(q,(.033+.037*cos(j)**2)*body_strength,('ff8b14','ff5517','ffea6a')[j%3],.987*(1.-v*.69),3,.188*sin(j),2.9)
+    for i in range(5):
+        n=spine[8+i*8]
+        g.spark(V(*n[:3]),1.19*body_strength,'ff5921',.169)
+
+def gate_pose(s):
+    grow=window(s,3.191,3.696,4.767,5.503)
+    bore=window(s,3.326,3.699,4.777,5.318)
+    rebound=.132*sin((s-3.675)*22.)*exp(-5.*max(0.,s-3.675))*window(s,3.59,3.68,4.11,4.53)
+    axes=V(.935+1.894*grow-rebound,.795+1.529*grow+rebound,.86-.236*grow)
+    pos=V(2.4,axes[1]-.066,0)
+    return pos,axes,bore
+
+def blue_ring(g,t,s):
+    pos,axes,bore=gate_pose(s)
+    g.bore=bore
+    g.ice=pos
+    g.actors.append(pos)
+    g.mood[1]=V(blink(s,3.337),.74,.131,.013)
+    g.gaze[1]=V(.106,-.174,.706,0.)
+    local=Rig(g,pos,Y(-pi/2))
+    g.geom('bore',pos,axes,'138fff',47,local.r)
+    # Keep the face on the top of the changing annulus. The opening is empty.
+    sx,sy,sz=axes
+    head=local.joint((0,sy*(.764+.151*bore),.018),S(1.+.309*bore))
+    for side in (-1,1):
+        tip=.458+.091*sin(9.*s+side)+.191*bore
+        ear=head.joint((side*(.381+.303*bore),-.014,-.053),Z(-side*tip)@X(-.39))
+        ear.add((0,.278,0),(.149,.408,.131),'cfedff',1,m='bud')
+        ear.add((0,.308,.068),(.101,.319,.091),'65cfff',8,m='bud')
+        ear.add((0,.299,.143),(.047,.214,.046),'a296f4',7,m='bud')
+        ear.add((0,.097,.006),(.172,.04,.163),'ffe192',3,m='gem')
+        wing=local.joint((side*.962*sx,.072*sy,-.048),S(1.+.647*bore))
+        for j in range(3):
+            wing.add((side*.06,.146-j*.156,0),(.104,.257,.106),'9ceaff',8,Z(-side*(1.26+.35*j)),'bud')
+        local.add((side*.913*sx,-.216*sy,sz*.762),V(.184,.253,.16)*(1.+.427*bore),'82f6ff',44,Z(-side*.732),'drop')
+    for i in range(-5,6):
+        a=.14*i
+        local.add((.69*sin(a)*(1.+1.03*bore),sy*(.557+.345*bore-.076*abs(a)),sz*(.842-.177*cos(a)*bore)),.036*(1.+bore*.54),'fdffff',3,m='bead')
+    tiara=local.joint((0.,sy*(.561+.365*bore),sz*(.816-.17*bore)),S(1.+.524*bore))
+    tiara.add(O,(.122,.156,.078),'ffed9b',3,m='shard')
+    tiara.add((0.,.006,.057),(.089,.126,.057),'54dfff',8,m='shard')
+    spray(g,V(2.4,0.,0.),s-3.257,1.156,seed=6)
+    if bore>.03:
+        for i in range(93):
+            a=2.39996*i+1.725*s
+            r=.56+.44*(i*.419%1)
+            u=r+.057*sin(7.*s+4*a)
+            d=(.626+.453*abs(sin(8.*i)))*bore
+            v=.031+.037*sin(i*6.1)**2
+            p=local.world((cos(a)*sx*u,sin(a)*sy*u,sz*d))
+            if i%2:g.geom('orb',p,v,'7fe6ff',44)
+            if i%3:g.spark(p,v*1.257,MOON,.818*bore,1,a)
+
+def wyrm_shot(g,t,s):
+    # Keep the lake in the same coordinate system throughout the tracking shot.
+    if s>2.23:caldera.draw(g,s,V,X,Y,Z,fit)
+    if s<3.207:
+        wind=window(s,1.643,2.158,2.253,2.461)
+        leap=window(s,2.18,2.399,2.542,2.873)
+        x=-2.24-7.186*smooth(1.625,2.355,s)
+        r=body(g,t,0,x,.316*leap,0.,.657+.661*leap,.079-.273*wind,-.153+.272*wind,
+               1.-.327*wind+.165*leap,1.,(blink(s,1.73),.816,.393+.38*leap,.927),
+               (.157,.02,.959,0.),.311+.619*leap,leap)
+        summoning=window(s,1.833,2.349,2.637,3.036)
+        seal(g,t,V(x+1.225,1.448,0),1.218*summoning,True,Y(1.47))
+        g.ripple(V(x,.017,.0),max(0.,s-1.689),.62)
+        for j in range(57):
+            a=2.4*j+s*3.
+            u=(.48*j+s*.891)%1.
+            d=summoning*(.278+u)
+            g.spark(r.p+V(1.078,d*sin(a)+.38,d*cos(a)),.119*summoning,GOLD,.891*(1.-u),1,a)
+    if s>=2.43 and s<4.774:
+        blue_ring(g,t,s)
+    fire_dragon(g,t,s)
+    g.eclipse=.191*window(s,1.92,2.47,3.91,4.731)
+    if s<2.346:
+        f=smooth(1.632,2.346,s)
+        at=r.p+V(.081+.682*f,.138+.163*f,.0)
+        return at+V(1.71-.756*f,.336-.638*f,4.18+.897*f),at,32.7+2.723*f,.033-.117*f
+    if s<3.196:
+        f=smooth(2.406,3.215,s)
+        a=flight_point(snout_x(s),s)
+        at=a+V(-.367-1.18*f,.032,0)
+        eye=at+V(.638+1.41*f,.106+.086*f,5.129+.421*f)
+        return eye,at,37.7+4.013*f,-.139+.194*f
+    if s<4.178:
+        # Start three-quarters to see the emerging aperture. Track along the
+        # side of the dragon, then yaw onto the axis through the opening.
+        show=smooth(3.191,3.634,s)
+        orbit=smooth(3.52,4.315,s)
+        lift=smooth(3.743,4.26,s)
+        at=V(2.4-.38*show+.373*orbit,1.024+1.547*show-.153*lift,.224*show*(1.-orbit))
+        eye=V(-1.89-2.286*show+.961*orbit,1.162+1.889*show-.699*orbit,1.382+3.79*show-5.172*orbit)
+        return eye,at,41.64+5.77*show+7.58*orbit,-.033+.044*show-.014*orbit
+    if s<STRIKE:
+        # Chase the tail through the same hole and follow the wyrm up the slope.
+        u=(s-4.178)/(STRIKE-4.178)
+        follow=smooth(4.35,4.88,s)
+        start=V(-3.29,2.405,.405)
+        eye=blend(start,V(8.,4.12,1.55),.353*u+.647*u*u)
+        eye[2]=.405*(1.-smooth(4.178,4.438,s))+1.55*smooth(4.624,4.88,s)
+        eye[1]=2.405-.164*smooth(4.178,4.41,s)+1.879*smooth(4.619,4.88,s)
+        at=blend(V(5.02,2.38,-.064),ROCK_FACE,follow)
+        at[2]+=.51*sin(pi*u)*cos(8.*u)
+        return eye,at,54.28-8.819*u,-.011-.087*sin(pi*u)
+    dt=s-STRIKE
+    shake=window(dt,-.002,.024,.14,.712)
+    back=smooth(0.,.695,dt)
+    at=ROCK_FACE+V(.024,.411*back+.119*sin(108*dt)*shake,.122*cos(113*dt)*shake)
+    eye=V(8.-3.472*back,4.12+1.46*back,1.55+1.671*back)
+    g.flash=.443*window(dt,-.006,.021,.043,.169)
+    return eye,at,45.461+4.21*back,.039*sin(71.*dt)*shake
+
+
 def intro(g,t):
     a=smooth(.252,1.02,t)
     b=smooth(.687,1.42,t)
-    poses=[]
     for i,step in enumerate((a,b)):
         side=1-2*i
         land=1.02+.4*i
-        tense=window(t,4.716,5.02,5.19,5.54) if not i else 0.
         y=.77*4*step*(1-step)+3.49*(1-step)
-        snarl=window(t,2.26,2.83,3.42,3.73)
-        glance=window(t,3.7,4.03,4.46,4.81)
-        s=1.+bounce(t,land)+.042*sin(5.2*t+i*1.49)-.151*tense
+        stretch=1.+bounce(t,land)+.042*sin(5.2*t+i*1.49)
         x=side*(-2.24-.84*(1.-step))
-        yaw=side*(.688+.073*sin(2.63*t+i)) if not i else -.76+.212*glance
-        mood=(blink(t,1.11,2.43),.38+.53*snarl,.26+.42*snarl,.95) if i==0 else (blink(t,1.49,4.26),.35+.49*glance,.05,.58+.31*glance)
-        aim=(side*.162,.012,1.-.086*glance,0)
-        q=body(g,t,i,x,y,.046*sin(4*t+i),yaw,.017+.094*tense,.084*sin(4*t+i),s,1.,mood,aim,.31+.48*snarl,.53*glance)
-        poses.append(q.p)
+        yaw=.688+.073*sin(2.63*t+i) if not i else -.76
+        mood=(blink(t,1.11),.38,.26,.95) if not i else (blink(t,1.49),.35,.05,.58)
+        body(g,t,i,x,y,.046*sin(4*t+i),yaw,.017,.084*sin(4*t+i),stretch,1.,mood,(side*.162,.012,1.,0),.31,0.)
         spray(g,V(x,.01,0),t-land,.79,i==0,False,i,True)
-        if t>2.32 and i==0:
-            for j in range(23):
-                f=(t*1.2+.35*j)%1.
-                g.spark(q.p+V(-.64+.19*cos(j),1.03*f+.212,.414*sin(j)),.064,FIRE,1.15*(1-f),1)
-        if i and t>3.58:
-            for j in range(3):
-                r=.73+j*2.1+t*1.85
-                pos=q.p+V(1.21*cos(r),.32+.44*sin(r),.387*sin(r))
-                g.geom('shard',pos,V(.051,.14,.061)*glance+.006,'a6fcff',8,Y(r)@Z(.19*r))
-    if t<2.35:
-        f=smooth(-.32,2.81,t)
-        at=V(0,1.46-.49*f,0);eye=at+V(-2.47+3.46*f,3.85-2.82*f,11.8-2.41*f)
-        return eye,at,33.,-.053*(1-f)
-    if t<3.67:
-        at=poses[0]+V(.06,.11,0);eye=at+V(1.02,.184-.449*snarl,4.12-.48*snarl)
-        return eye,at,31.5,.043
-    at=poses[1]+V(-.06,.22,0);eye=at+V(-1.16-.23*glance,.225,4.17-.271*glance)
-    return eye,at,31.1,-.038
+    f=smooth(-.32,2.81,t)
+    at=V(0,1.46-.49*f,0);eye=at+V(-2.47+3.46*f,3.85-2.82*f,11.8-2.41*f)
+    return eye,at,33.,-.053*(1-f)
 
 
 def red_path(t):
@@ -1717,12 +2023,7 @@ def skirmish(g,t):
     if t<8.2:
         blue=body(g,t,1,caster_x(t),.28*crack,0.,-1.01+.437*duck,-.106*crack,-.076+.204*crack,
                   1.-.616*duck+.148*crack,1.,(max(blink(t,5.166),.97*duck),.72,.081+.38*crack,.4),(-.143,.041,.92,.0),.264+.659*crack,duck)
-    if t<6.59:
-        f=(t-5.46)/.67
-        charge=window(t,4.922,5.33,6.17,6.56)
-        seal(g,t,V(-1.36,1.02,.34),.861*window(t,4.95,5.38,5.61,6.),True,Y(.85))
-        fireball(g,t,V(-1.34+max(0.,f)*3.61,1.13+.231*sin(f*pi),.181),charge)
-        g.flashlight=charge*.76
+
     if 6.16<t<8.063:
         fountain(g,t)
     if 7.14<t<9.73:
@@ -1735,14 +2036,7 @@ def skirmish(g,t):
             q[2]+=.384*sin(2.39*j)
             g.spark(q,.114,CYAN if j%3 else MOON,.805*(1-f),3,1.547-1.51*smooth(6.506,7.286,flight),5.718)
     if t>8.947:crash_debris(g,t)
-    if t<5.735:
-        at=V(-.47,1.1,.0);eye=at+V(-2.13+1.26*wind,.51,7.76)
-        return eye,at,35.,-.056*wind
-    if t<6.396:
-        dodge=smooth(6.146,6.396,t)
-        at=V(1.378+.521*dodge,.77+.18*duck,0)
-        eye=at+V(-.6,.053+.24*duck+.487*dodge,5.12+.859*dodge)
-        return eye,at,33.,.13*duck
+
     if flight<6.242:
         # See the small source ring, the link and the whole target sigil at once.
         pull=smooth(5.596,5.914,flight)
@@ -2254,7 +2548,9 @@ def finale(g,t):
 
 def animate(t):
     g=newscene(t)
-    if t<4.92:eye,at,lens,bank=intro(g,t)
+    s=screen_time(t)
+    if s<1.63:eye,at,lens,bank=intro(g,t)
+    elif s<5.596:eye,at,lens,bank=wyrm_shot(g,t,s)
     elif t<9.73:
         platform(g,t)
         eye,at,lens,bank=skirmish(g,t)

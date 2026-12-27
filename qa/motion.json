@@ -1,4 +1,8 @@
 {
+  "aperture_frames": 32,
+  "minimum_clearance_fraction": 0.05512242864850314,
+  "pass_s": 3.84,
+  "strike_s": 4.88,
   "poses": 60,
   "samples_s": [
     0.0,
@@ -62,7 +66,7 @@
     28.83,
     29.85
   ],
-  "largest_particle_batch": 1346,
+  "largest_particle_batch": 1730,
   "red_flight_s": 2.685,
   "blade_flight_s": 1.35,
   "red_apex": 9.792386054992676,

@@ -4,7 +4,8 @@ import json
 import numpy as np
 from slime import (animate, falling, HIT, gas_cells, drifting_maple, LEAF_TOUCH, LEAF_POND,
                    SHOT, ORIGIN, nozzle, pressure_pose, blade_path, breath_state, cam, V,
-                   story_time, screen_time, CONTACT, red_path)
+                   story_time, screen_time, CONTACT, red_path, gate_pose, GATE, ROCK_FACE,
+                   flight_point, snout_x, STRIKE, PASSAGE, newscene, fire_dragon, geometry)
 
 times = [0, .5, 1.02, 1.42, 1.92, 2.83, 4.05, 4.93, 5.32, 5.52, 6.12, 6.94,
          7.03, 7.11, 7.94, 8.5, 8.95, 9.41, 10.28, 11.48, 11.96, 12.33,
@@ -35,7 +36,48 @@ def check():
                 volume_errors.append(abs(det / (.912**2*.953*.792*size**3) - 1.))
         scenes[t]=g
     assert max(volume_errors)<1e-5
-    assert scenes[6.12].ice[1] < .41
+    opening=animate(story_time(PASSAGE))[0]
+    assert 'bore' in opening.parts and opening.bore>.99
+    assert 'bore' not in scenes[6.12].parts
+    # Check the visible dragon meshes in the slab occupied by the water ring.
+    # The narrowest part of the aperture is at the mid-plane. The two ends
+    # flare out, so testing with the narrow cross section is conservative.
+    vertices={}
+    margin=1.
+    passes=0
+    for fr in range(214,273):
+        sec=fr/60.
+        centre,axes,bore=gate_pose(sec)
+        g=newscene(story_time(sec))
+        g.parts.clear()
+        fire_dragon(g,story_time(sec),sec)
+        assert g.spine is not None and np.all(np.isfinite(g.spine))
+        if abs(centre[0]-g.spine[:,0]).min()<axes[2]:
+            passes+=1
+        for name,pieces in g.parts.items():
+            if name=='spine':
+                bodies=g.spine[np.abs(g.spine[:,0]-centre[0])<axes[2]+.38]
+                if len(bodies):
+                    assert (np.linalg.norm(bodies[:,1:3]-centre[1:],axis=1)+1.04*bodies[:,3]).max()<axes[1]*.5*bore
+                continue
+            if name not in vertices:vertices[name]=geometry(name)[0].reshape(-1,6)[:,:3]
+            batch=np.asarray(pieces)
+            mats=batch[:,:9].reshape(-1,3,3)
+            valid=abs(batch[:,9]-centre[0])<axes[2]+2.1*np.linalg.norm(mats[:,:,0],axis=1)
+            if not valid.any():continue
+            cloud=(vertices[name]@mats[valid]+batch[valid,None,9:12]).reshape(-1,3)
+            off=cloud[abs(cloud[:,0]-centre[0])<=axes[2]]-centre
+            if not len(off):continue
+            ratio=np.linalg.norm(off[:,1:]/axes[1::-1],axis=1).max()
+            margin=min(margin,float((.002+.523*bore)*.921-ratio))
+            assert margin>0.,(fr,name,margin)
+    assert passes>=23,passes
+    assert np.linalg.norm(flight_point(snout_x(PASSAGE),PASSAGE)-GATE)<.0001
+    assert np.linalg.norm(flight_point(snout_x(STRIKE),STRIKE)-ROCK_FACE)<.0001
+    assert gate_pose(3.89)[1][0]/gate_pose(3.19)[1][0]>2.94
+    after=animate(story_time(5.25))[0]
+    assert len(after.parts.get('stone',[]))>40 and len(after.sparks)>250
+    assert not after.parts.get('spine')
     distance = float(scenes[7.03].flame[0]-scenes[8.95].flame[0])
     assert distance > 19.7 and scenes[7.94].flame[1]>8.7
     rune=animate(story_time(6.01))[0]
@@ -168,7 +210,8 @@ def check():
     assert len(scenes[24.87].parts['drop'])>30
     assert all(any(b[15]==42 for b in scenes[t].parts['jelly'])==(t>=26.77) for t in times[49:])
     assert np.all(scenes[29.85].mood[:,0]>.98) and np.all(scenes[29.85].mood[:,3]>.95)
-    answer=dict(poses=len(times),samples_s=[round(screen_time(t),5) for t in times],largest_particle_batch=maximum,
+    answer=dict(aperture_frames=passes,minimum_clearance_fraction=margin,pass_s=PASSAGE,
+                strike_s=STRIKE,poses=len(times),samples_s=[round(screen_time(t),5) for t in times],largest_particle_batch=maximum,
                 red_flight_s=round(span_red,3),blade_flight_s=round(span_blade,3),
                 red_apex=float(arc[apex,1]),seal_rings=len(rune.parts["halo"]),geyser_heights=jet_heights,
                 spacing_frames=len(gaps),minimum_projected_gap_fraction=min(gaps),

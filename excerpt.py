@@ -1,4 +1,4 @@
-"""Export the eruption and the longer flight to the meteor. Frame ranges are half open."""
+"""Export three frame-accurate action excerpts from the final film. Frame ranges are half open."""
 from pathlib import Path
 import json, re, subprocess
 import imageio_ffmpeg, numpy as np
@@ -47,5 +47,6 @@ def export(name,START,END,record):
     print(summary)
 
 if __name__=='__main__':
-    export('Geyser.mp4',296,584,'geyser.json')
+    export('Dragon.mp4',98,336,'dragon.json')
+    export('Geyser.mp4',336,584,'geyser.json')
     export('Waterblade.mp4',797,1327,'excerpt.json')
