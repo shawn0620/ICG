@@ -17,11 +17,12 @@ def main():
     events={'red':1.02,'blue':1.42,'dragon_head':2.32,'dragon_launch':2.57,
             'water_ring':3.33,'through_ring':3.84,'tail':4.31,'mountain':4.88,
             'smoke_to_circles':5.596,'water_column':6.22,
-            'first_island':7.10,'second_island':8.15,'land':8.95,
-            'clouds':11.7997,'meteor_tilt':13.267,'shock':14.91,'leaf_touch':17.696,'eye_flash':18.33,
-            'waterblade':18.88,'blade_flight':19.45,
-            'blade_entry':1206/60,'stone_fracture':20.65,
-            'split':1262/60,'debris_to_face':21.6,'graze':1315/60,'vortex':1342/60,
+            'ascent':6.699,'roll':7.942,'air_brake':8.15,'counter':8.541,
+            'clouds':10.8497,'meteor_tilt':12.317,'shock':13.96,'leaf_touch':16.746,'eye_flash':17.38,
+            'waterblade':17.93,'blade_flight':18.50,
+            'blade_entry':1152/60,'stone_fracture':19.397,
+            'split':1172/60,'debris_to_face':1213/60,'graze':1264/60,'cloud_rift':21.32,
+            'battle_laugh':21.94,'vortex':1349/60,
             'clash':23.97,'burst':24.39,
             'baby':26.77,'laugh':29.30}
     checks=[]

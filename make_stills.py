@@ -20,7 +20,7 @@ for i,row in enumerate(cuts,1):
     block=decoder.stdout.read(1920*1080*3)
     assert len(block)==1920*1080*3,(i,len(block))
     frame=Image.frombytes('RGB',(1920,1080),block)
-    if row[2]=='穿過水環':
+    if row[2]=='雙龍捲':
         frame.save(qa/'cover.jpg',quality=96,subsampling=0)
     card=frame.resize((480,270),Image.Resampling.LANCZOS)
     card.save(qa/('%02d.jpg'%i),quality=94,subsampling=0)

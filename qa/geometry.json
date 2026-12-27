@@ -61,116 +61,122 @@
   },
   {
     "at": 6.49,
-    "triangles": 2584,
-    "pixels": 16680,
+    "triangles": 5082,
+    "pixels": 33277,
     "control": false
   },
   {
     "at": 7.29,
-    "triangles": 830,
-    "pixels": 9849,
+    "triangles": 1000,
+    "pixels": 7259,
     "control": false
   },
   {
-    "at": 9.05,
-    "triangles": 842,
-    "pixels": 4517,
+    "at": 8.1,
+    "triangles": 1304,
+    "pixels": 12583,
+    "control": false
+  },
+  {
+    "at": 10.17,
+    "triangles": 1112,
+    "pixels": 38329,
     "control": false
   },
   {
     "at": 11.12,
     "triangles": 1112,
-    "pixels": 40713,
+    "pixels": 51720,
     "control": false
   },
   {
-    "at": 12.07,
-    "triangles": 1112,
-    "pixels": 51429,
-    "control": false
-  },
-  {
-    "at": 14.01,
+    "at": 13.06,
     "triangles": 632,
-    "pixels": 41008,
+    "pixels": 41007,
     "control": false
   },
   {
-    "at": 15.2,
+    "at": 14.25,
     "triangles": 552,
     "pixels": 2739,
     "control": false
   },
   {
-    "at": 16.07,
+    "at": 15.12,
     "triangles": 558,
     "pixels": 7788,
     "control": false
   },
   {
-    "at": 17.93,
+    "at": 16.98,
     "triangles": 534,
     "pixels": 0,
     "control": true
   },
   {
-    "at": 18.52,
+    "at": 17.57,
     "triangles": 930,
     "pixels": 73418,
     "control": false
   },
   {
-    "at": 19.18,
+    "at": 18.23,
     "triangles": 2562,
     "pixels": 41189,
     "control": false
   },
   {
-    "at": 19.76,
-    "triangles": 1808,
-    "pixels": 66861,
+    "at": 18.81,
+    "triangles": 1834,
+    "pixels": 64394,
     "control": false
   },
   {
-    "at": 20.17,
-    "triangles": 1156,
-    "pixels": 55850,
+    "at": 19.22,
+    "triangles": 1394,
+    "pixels": 47475,
     "control": false
   },
   {
-    "at": 20.4,
-    "triangles": 1104,
-    "pixels": 49592,
+    "at": 19.32,
+    "triangles": 1096,
+    "pixels": 46967,
     "control": false
   },
   {
-    "at": 20.64,
-    "triangles": 1064,
-    "pixels": 55002,
+    "at": 19.41,
+    "triangles": 1056,
+    "pixels": 55839,
     "control": false
   },
   {
-    "at": 20.88,
+    "at": 19.48,
     "triangles": 1004,
-    "pixels": 55409,
+    "pixels": 54644,
     "control": false
   },
   {
-    "at": 21.24,
+    "at": 19.8,
     "triangles": 2166,
-    "pixels": 89194,
+    "pixels": 90607,
     "control": false
   },
   {
-    "at": 21.88,
-    "triangles": 748,
-    "pixels": 33217,
+    "at": 21.36,
+    "triangles": 816,
+    "pixels": 6607,
+    "control": false
+  },
+  {
+    "at": 22.29,
+    "triangles": 1504,
+    "pixels": 5289,
     "control": false
   },
   {
     "at": 23.67,
-    "triangles": 1926,
-    "pixels": 38185,
+    "triangles": 3152,
+    "pixels": 76746,
     "control": false
   },
   {

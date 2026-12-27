@@ -1,4 +1,4 @@
-"""Export four action excerpts and a second grade of the same 3.6-second shot."""
+"""Export five frame-aligned excerpts from the finished film."""
 from pathlib import Path
 import json, re, subprocess
 import imageio_ffmpeg, numpy as np
@@ -46,47 +46,9 @@ def export(name,START,END,record):
     (ROOT/'qa'/record).write_text(json.dumps(summary,indent=2)+'\n')
     print(summary)
 
-def export_two_beat():
-    # Both cuts share the exact AAC stream. Re-render only the camera moves
-    # and the two looks between the frame handles of the contact shot.
-    from slime import Render
-    render=Render(1920,two_beat=True)
-    target=ROOT/'TwoBeat.mp4'
-    ref=ROOT/'Impact.mp4'
-    graph=('[0:v]trim=start_frame=1116:end_frame=1202,setpts=PTS-STARTPTS[start];'
-           '[1:v]vflip,format=yuv420p,setpts=PTS-STARTPTS[alt];'
-           '[0:v]trim=start_frame=1267:end_frame=1332,setpts=PTS-STARTPTS[end];'
-           '[start][alt][end]concat=n=3:v=1:a=0[out]')
-    enc=subprocess.Popen([FF,'-v','error','-xerror','-y','-i',str(SRC),
-        '-f','rawvideo','-pixel_format','rgb24','-video_size','1920x1080',
-        '-framerate','60','-i','pipe:0','-i',str(ref),'-filter_complex',graph,
-        '-map','[out]','-map','2:a:0','-r','60','-c:v','libx264','-crf','14',
-        '-threads','4','-preset','veryfast','-pix_fmt','yuv420p',
-        '-c:a','copy','-movflags','+faststart',str(target)],stdin=subprocess.PIPE)
-    with enc.stdin:
-        for i in range(1202,1267):
-            enc.stdin.write(render.frame(i/FPS)[0])
-    assert enc.wait()==0
-    ref_frames=sample(ref,0,216).astype('i2')
-    alt_frames=sample(target,0,216)
-    delta=np.abs(alt_frames-ref_frames).mean(axis=1)
-    assert max(delta[:86].max(),delta[151:].max())<4.
-    assert delta[95:103].mean()>15 and delta[120:130].mean()>25
-    def sound(movie):
-        return ff('-i',movie,'-vn','-f','f32le','-')
-    assert sound(ref)==sound(target)
-    stats=ff('-i',target,'-map','0:v:0','-an','-c:v','copy','-f','framecrc','-').decode()
-    num,den=map(int,re.search(r'#tb 0: (\d+)/(\d+)',stats).groups())
-    pts=sorted(int(l.split(',')[2]) for l in stats.splitlines() if l and l[0]!='#')
-    assert len(pts)==216 and all(t*num*FPS==j*den for j,t in enumerate(pts))
-    result=dict(start_frame=1116,end_exclusive=1332,frames=len(pts),fps=FPS,
-                seconds=3.6,identical_decoded_audio=True,looks=['ice','ember'],ok=True)
-    (ROOT/'qa'/'two-beat.json').write_text(json.dumps(result,indent=2)+'\n')
-    print(result)
-
 if __name__=='__main__':
     export('Dragon.mp4',98,336,'dragon.json')
-    export('Geyser.mp4',336,584,'geyser.json')
-    export('Waterblade.mp4',797,1342,'excerpt.json')
-    export('Impact.mp4',1116,1332,'impact.json')
-    export_two_beat()
+    export('Geyser.mp4',336,550,'geyser.json')
+    export('Waterblade.mp4',740,1349,'excerpt.json')
+    export('Impact.mp4',1056,1488,'impact.json')
+    export('Rift.mp4',1213,1488,'rift.json')

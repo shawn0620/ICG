@@ -16,7 +16,7 @@ const assert=require('node:assert/strict');
    await page.goto(pathToFileURL(path.resolve('storyboard.html')).href);
    console.log(await page.evaluate(()=>[document.querySelector('video').canPlayType('video/mp4; codecs="avc1.64002a"'),document.querySelector('video').error?.message,document.querySelectorAll('img').length]));
    await page.waitForFunction(()=>document.querySelector('video').readyState>=2,null,{timeout:9000});
-   assert.equal(await page.locator('.cut').count(),21);
+   assert.equal(await page.locator('.cut').count(),24);
    assert(await page.evaluate(()=>Array.from(document.images).every(x=>x.naturalWidth>0)));
    await page.screenshot({path:'qa/player.png'});
    await page.getByLabel('播放速度').selectOption('.25');
@@ -29,11 +29,15 @@ const assert=require('node:assert/strict');
    await page.getByRole('button',{name:/水柱衝天/}).click();
    await page.waitForFunction(()=>!video.seeking&&video.currentTime>=6.25&&video.currentTime<7.25);
    await page.getByRole('button',{name:/水刃碎星/}).click();
-   await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime>=19.45&&video.currentTime<20.23);
-   await page.waitForFunction(()=>!video.seeking&&video.currentTime>=20.34&&video.currentTime<20.56);
-   assert(await page.evaluate(()=>document.querySelector('#detail').textContent.includes('鏡頭分四拍推近')));
+   await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime>=18.50&&video.currentTime<19.2);
+   await page.waitForFunction(()=>!video.seeking&&video.currentTime>=19.22&&video.currentTime<19.53);
+   assert(await page.evaluate(()=>document.querySelector('#detail').textContent.includes('短短 20 格')));
+   for(const [label,start,end] of [['眼中的水刃',1213,1260],['一刃分雲',1260,1316],['再來一招',1316,1349],['雙龍捲',1349,1439]]){
+     await page.getByRole('button',{name:new RegExp(label)}).click();
+     await page.waitForFunction(([a,b])=>!video.seeking&&video.currentTime*60>=a-.01&&video.currentTime*60<b,[start,end]);
+   }
    await page.getByRole('button',{name:/吐出水刃/}).click();
-   await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime>18.18&&video.playbackRate===.25);
+   await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime>17.25&&video.currentTime<18.50&&video.playbackRate===.25);
    await page.keyboard.press('Space');
    assert(await page.evaluate(()=>video.paused));
    const f=await page.evaluate(()=>frame);
@@ -43,8 +47,8 @@ const assert=require('node:assert/strict');
    await page.waitForFunction(n=>!video.seeking&&frame===n&&Math.floor(video.currentTime*60)===n,f,{timeout:4000});
    await page.getByLabel('播放速度').selectOption('1');
    await btn('循環本段').click();
-   await page.waitForFunction(()=>!video.seeking&&video.currentTime>19.05);
-   await page.waitForFunction(()=>!video.seeking&&video.currentTime<18.52&&video.currentTime>=18.11,null,{timeout:5000});
+   await page.waitForFunction(()=>!video.seeking&&video.currentTime>18.12);
+   await page.waitForFunction(()=>!video.seeking&&video.currentTime<17.61&&video.currentTime>=17.16,null,{timeout:5000});
    await btn('從頭播放').click();
    await page.waitForFunction(()=>!video.seeking&&video.currentTime<1);
    assert.equal(await btn('循環本段').getAttribute('aria-pressed'),'false');
@@ -54,7 +58,7 @@ const assert=require('node:assert/strict');
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.keyboard.press('Space');
    assert.deepEqual(errors,[]);
-   console.log('PASS. Local MP4, 21 cards, 0.25x playback, step +1 and -1, loop, restart and 390px layout.');
+   console.log('PASS. Local MP4, 24 cards, 0.25x playback, step +1 and -1, loop, restart and 390px layout.');
   } finally { await ctx.close() }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

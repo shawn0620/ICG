@@ -11,12 +11,17 @@ TAU = 2*np.pi
 
 # Match the animation's scene clock to presentation time without stretching
 # the completed mix. Short transients and animal voices keep their own pitch.
-CUT_FRAME = 1206
-BREAK_FRAME = 1262
-SCENE = (0,1.5,2.35,3.67,4.92,7.18,8.95,9.73,13.917,19.61,19.913,
-         20.23,20.516,21.353,21.67,22.114,23.97,30)
-FILM = (0,1.5,2.08,3.13,4.12,6.38,8.95,9.73,13.267,18.96,19.45,
-        CUT_FRAME/60,BREAK_FRAME/60,21.6,1315/60,1342/60,23.97,30)
+CUT_FRAME = 1152
+BREAK_FRAME = 1172
+# Insert every edit into screen_time's original curve before composing it
+# with the new camera clock. No timings are read from a previous movie.
+KEYS = (0,1.5,2.35,3.67,4.92,7.18,8.95,9.73,13.917,19.61,19.913,20.23,30)
+SCREEN = (0,1.5,2.08,3.13,4.12,6.38,8.95,9.73,13.267,18.96,19.45,20.23,30)
+EDIT = (0,6.25,9.73,19.45,20.23,20.516,21.353,22.114,23.97,30)
+PLAY = (0,6.25,8.78,18.50,CUT_FRAME/60,BREAK_FRAME/60,1213/60,1349/60,23.97,30)
+_knots = np.union1d(SCREEN,EDIT)
+SCENE = np.interp(_knots,SCREEN,KEYS)
+FILM = np.interp(_knots,EDIT,PLAY)
 
 
 def film_time(t):
@@ -46,22 +51,22 @@ def synthesize():
     rnd = rng.uniform
     out = np.zeros((N, 2))
     # Render the jet with its original pan and pressure envelope through the
-    # recoil. Only compress the part after the camera catches up at 19.45 s.
+    # recoil. Only compress the part after the camera catches up at 18.50 s.
     jet = False
     jet_scene = (13.917,19.61,19.913,20.23,30)
-    jet_screen = (13.267,18.96,19.45,20.23,30)
+    jet_screen = (12.317,18.01,18.50,19.28,29.05)
 
     def add(at, sound, pan, live=False):
         i = round((at if live else film_time(at))*SR)
         if isinstance(pan, tuple):
             pan = np.linspace(*pan, len(sound))
         theta = (1+pan)*np.pi/4
-        pivot = round(19.45*SR)-i
+        pivot = round(18.50*SR)-i
         if jet and 0<=pivot<len(sound):
             # Hold the start of each pan fixed while shortening its tail.
             index = np.arange(len(sound))
-            target = np.arange(pivot+round((len(sound)-pivot)*.65/.78))
-            source = target+np.maximum(0,target-pivot)*(.78/.65-1)
+            target = np.arange(pivot+round((len(sound)-pivot)*.70/.78))
+            source = target+np.maximum(0,target-pivot)*(.78/.70-1)
             sound = np.interp(source,index,sound)
             if np.ndim(theta):
                 theta = np.interp(source,index,theta)
@@ -278,7 +283,15 @@ def synthesize():
     whoosh(6.26,.28,.028,.121,367,1924,.598,live=True)
     t = clock(.28)
     add(6.26,.107*shape(t,.53)*np.sin(phase(158+647*(t/.28)**1.42)),0,live=True)
-    # Wider, quieter rain falls away before the first island pass.
+    # Pressure expands from the centre into the upper spray. Several
+    # overlapping wakes spread outwards as the camera accelerates skyward.
+    knock(6.222,.55,0,.419,139,46,live=True)
+    whoosh(6.223,.346,.04,.19,237,879,.109,live=True)
+    for side in (-1,1):
+        whoosh(6.241,.441,(0,side*.962),.127,127,285,.25,live=True)
+        whoosh(6.312,.706,(side*.12,side*.83),.083,441,2146,.313,live=True)
+    whoosh(6.478,.853,(-.29,.25),.101,369,1442,.474,live=True)
+    # The foamy spray turns to falling droplets below red.
     for side in (-1,1):
         whoosh(6.55,.72,(side*.19,side*.82),.036,2109,714,.164,live=True)
     for _ in range(47):
@@ -289,28 +302,20 @@ def synthesize():
         add(6.55+.615*rnd(0,1)**1.65,rnd(.019,.058)*drip,rnd(-.87,.87),live=True)
     rng.bit_generator.state = state
 
-    # The column sends red past two islands before the 8.95 s impact.
-    whoosh(7.156,1.79,(.43,-.81),.123,319,122,.563)
-    for centre,pan in ((7.10,.87),(8.15,-.89)):
-        whoosh(centre-.17,.431,(pan,-pan),.153,597,116,.393,live=True)
-        whoosh(centre-.14,.283,(pan*.84,-pan*.75),.08,1613,527,.498,live=True)
-    whoosh(6.419,.431,(.14,-.72),.092,212,830,.313,live=True)
-    whoosh(8.372,.283,(.18,-.5),.057,119,292,.593,live=True)
+    # Save the meteor's noise stream while replacing the airborne action.
+    rng.bit_generator.advance(593887)
     state = rng.bit_generator.state
-    for centre,pan in ((7.10,.87),(8.15,-.89)):
-        whoosh(centre-.076,.159,(pan,-pan),.08,2278,726,.47,live=True)
-        whoosh(centre+.049,.513,(-pan,-pan*.39),.074,136,294,.221,7,live=True)
-    whoosh(6.512,2.291,(-.09,.25),.052,699,1381,.479,12,live=True)
+    # Free ascent, two sides of one aerial roll, then a soft braking jet.
+    whoosh(6.342,1.954,(.34,-.67),.143,447,106,.406,live=True)
+    whoosh(6.699,1.124,(-.69,.247),.094,171,1075,.613,live=True)
+    whoosh(7.487,.659,(.668,-.778),.135,1008,289,.528,live=True)
+    whoosh(7.942,.547,(-.604,.335),.106,257,997,.378,live=True)
+    glide(7.917,.342,(-.406,-.181),.147,[461,297,216,373,525],.611,.24,live=True)
+    whoosh(8.15,.606,(-.141,-.325),.168,168,692,.364,live=True)
+    particles(8.196,.574,-.244,.328,26,.046,'fire',live=True)
+    glide(8.541,.306,-.283,.138,[197,271,403,337],.632,.45,live=True)
+    whoosh(8.687,.729,(-.427,.131),.133,371,156,.534,live=True)
     rng.bit_generator.state = state
-    whoosh(8.502,.475,(.269,-.301),.152,691,118,.823)
-    knock(8.95,.814,-.186,.721,166,48)
-    landing(8.957,-.197,1.021)
-    whoosh(8.95,.519,-.26,.187,321,151,.091)
-    particles(8.952,.567,-.114,.718,49,.119,'rock')
-    glide(9.382,.314,-.249,.177,[202,148,231,479],.742,.44)
-    knock(9.7,.264,-.231,.366,119,432)
-    whoosh(9.693,.681,(-.27,.26),.159,208,1131,.223)
-    particles(9.709,.226,-.276,.374,11,.073,'rock')
 
     # The meteor forms overhead. Cloud break, close pass, then growing tremors.
     quip(10.354,.482,-.26,.22,1.,[373,452,529,645,527])
@@ -423,17 +428,17 @@ def synthesize():
         whoosh(19.69,.309,(.22,side*.841),.127,218,1043,.168)
         particles(19.705,.232,side*.374,.264,13,.058,'water')
     knock(19.69,.294,.223,.343,159,62)
-    # 18.88 s launch, 19.45 s end of recoil. The camera then follows the blade.
+    # 17.93 s launch, 18.50 s end of recoil. The camera then follows the blade.
     whoosh(19.84,.32,(.947,-.965),.213,1261,312,.48)
     whoosh(19.886,.222,(.843,-.901),.144,3117,1173,.441)
     glide(19.891,.218,(.84,-.846),.112,[1448,1331,722,438],.418,.184)
     # The extended flight has its own high-frequency spray to keep the leading
     # edge crisp as the camera pulls alongside. These are presentation times.
-    whoosh(19.08,.427,(.42,.91),.081,562,1831,.261,14,live=True)
-    whoosh(19.41,.809,(.63,-.78),.107,2341,876,.477,17,live=True)
+    whoosh(18.13,.427,(.42,.91),.081,562,1831,.261,14,live=True)
+    whoosh(18.46,.809,(.63,-.78),.107,2341,876,.477,17,live=True)
     jet = False
-    whoosh(19.811,.288,(-.24,-.85),.129,308,111,.752,live=True)
-    whoosh(19.911,.184,(.197,-.76),.078,817,2610,.804,live=True)
+    whoosh(18.889,.311,(-.24,-.85),.129,308,111,.752,live=True)
+    whoosh(18.996,.198,(.197,-.76),.078,817,2610,.804,live=True)
     rng.bit_generator.state = state
     # The water blade keeps cutting through a single continuous fracture.
     pause(20.17,20.22,20.512,20.534,.19)
@@ -459,7 +464,7 @@ def synthesize():
         add(at,window*(air*(1-.48*load)+rubble*load),(.67*side,.28*side),live=True)
     rng.bit_generator.state = state
 
-    # 20.516 scene seconds maps exactly to presentation frame 1262.
+    # 20.516 scene seconds maps exactly to presentation frame 1172.
     knock(20.516,.946,0,.919,154,44)
     knock(20.537,.361,.081,.398,447,127)
     for side in (-1,1):
@@ -467,11 +472,37 @@ def synthesize():
         whoosh(20.53,.361,(0,side*.76),.129,1057,358,.131)
     particles(20.535,.948,.014,.879,76,.134,'rock')
     particles(20.56,.746,0,.797,29,.067,'light')
-    whoosh(21.413,.52,(.934,-.928),.158,1411,274,.491)
-    glide(21.579,.198,(.751,-.817),.107,[2131,1855,811],.43)
-    t = clock(.238)
-    add(21.67,.084*shape(t,.081)*grain(t,2247,.42),(-.316,-.782))
-    quip(21.797,.24,-.427,.18,1.,[431,653,509,312])
+    # Keep the later vortex and the ending independent of this close-up.
+    rng.bit_generator.advance(48881)
+    state = rng.bit_generator.state
+    # The reflection fills the eye. A narrow blade rushes past red's cheek
+    # and parts the clouds farther away, leaving a wide hollow in the wind.
+    whoosh(1213/60,.812,(.472,-.163),.088,212,1321,.856,live=True)
+    whoosh(20.414,.628,(.063,-.104),.089,110,468,.843,live=True)
+    whoosh(20.904,.331,(.934,-.928),.174,1411,274,.491,live=True)
+    glide(20.975,.198,(.751,-.817),.105,[2131,1855,811],.43,live=True)
+    t = clock(.184)
+    add(1264/60,.097*shape(t,.074)*grain(t,2247,.42),(-.316,-.782),live=True)
+    for side in (-1,1):
+        whoosh(21.32,.513,(0.,side*.96),.136,282,1017,.141,live=True)
+        whoosh(21.347,.404,(side*.29,side*.817),.062,1921,617,.186,live=True)
+
+    # Red takes a quick breath and breaks into a headlong, uneven laugh.
+    # Short airy onsets lead a rubbery voiced throat and a falling last exhale.
+    whoosh(21.764,.171,-.312,.068,652,1439,.678,live=True)
+    for at,d,base,strength,pan in (
+            (21.94,.148,416,.34,-.23), (22.066,.126,458,.31,-.25),
+            (22.168,.109,423,.287,-.217), (22.26,.204,384,.345,-.185)):
+        t = clock(d)
+        u = t/d
+        hz = base*np.interp(u,[0,.198,.38,.716,1],[.82,1.31,1.17,.831,.647])
+        p = phase(hz*(1+.034*np.sin(136*t)+.015*grain(t,84)))
+        vowel = np.sin(p)+.364*np.sin(2*p+.36)+.136*np.sin(3*p+.67)+.182*np.sin(.5*p)
+        breath = grain(t,1137,.477)*shape(t,.116)
+        voice = vowel*shape(t,.372)*(.899+.101*np.sin(174*t))
+        add(at,strength*(voice+.257*breath),pan,live=True)
+    whoosh(22.335,.214,-.197,.037,896,323,.251,live=True)
+    rng.bit_generator.state = state
 
     # Counter-rotating water and fire columns meet and burst into a tidal wave.
     whoosh(22.081,1.883,(.68,.079),.171,314,692,.633,6)

@@ -1,6 +1,8 @@
 """Slime Duel. A self-contained OpenGL 3.3 film, Y up, characters look along local +Z."""
 import realm
 import caldera
+import updraft
+import vortex
 import numpy as np, moderngl as gl, imageio_ffmpeg as iof, subprocess, sys, os, argparse
 from math import pi, cos, sin, atan2, sqrt, exp, radians, floor
 from pathlib import Path
@@ -22,12 +24,13 @@ def screen_time(key):
 
 # Physical playback time -> time on the original camera tracks. The blade's
 # acceleration and the particle simulation share that same source clock.
-PULSE_START = 1206
-PULSE_STEP = 14
+PULSE_START = 1152
+PULSE_STEP = 5
 IMPACTS = tuple(PULSE_START + PULSE_STEP*i for i in range(5))
-RETIME = np.array([(0,0),(19.45,19.45),(20.23,IMPACTS[0]/60),
-                   (20.516,IMPACTS[-1]/60),(21.353,21.6),(21.67,1315/60),
-                   (22.114,1342/60),(23.97,23.97),(30,30)],dtype='f8')
+RETIME = np.array([(0,0),(6.25,6.25),(9.73,8.78),(19.45,18.50),
+                   (20.23,IMPACTS[0]/60),(20.516,IMPACTS[-1]/60),
+                   (21.353,1213/60),(22.114,1349/60),
+                   (23.97,23.97),(30,30)],dtype='f8')
 
 def track_time(seconds):
     return float(np.interp(seconds,RETIME[:,1],RETIME[:,0]))
@@ -97,6 +100,7 @@ def spell_mesh(shape):
 
 
 def geometry(shape):
+    if shape in vortex.GEOMETRY:return vortex.geometry(shape)
     if shape in ('bore','spine'):
         # Orthogonal periodic coordinates, decoded by the shared vertex shader.
         n,m=(192,64) if shape=='bore' else (52,48)
@@ -301,7 +305,7 @@ flat in int k;
 uniform mat4 lightspace;
 uniform vec3 eye,sun,magic,red,ice,source0,source1;
 uniform vec4 waves[4];
-uniform float t,shock,flare,blue;
+uniform float t,shock,flare,blue,playhead;
 uniform int passid;
 uniform vec2 resolution;
 uniform sampler2D shadowTex,mirrorTex;
@@ -334,6 +338,45 @@ float ellipse(vec2 dp,vec2 radius){
 }
 float hairline(float d,float w){return 1.-smoothstep(w,w+.009,abs(d));}
 float fb(vec2 p){return noise(p)*.58+noise(p*2.06+1.31)*.27+noise(p*4.2)*.15;}
+// Two independently advected cloud banks behind the aerial duel. Intersect the
+// camera ray with world-space layers so the cut stays registered during a dolly.
+vec3 dividedSky(vec3 ray){
+    vec2 tangent=vec2(.9,.43589), normal=vec2(-.43589,.9);
+    float sec=playhead;
+    vec3 sky=mix(vec3(.045,.068,.27),vec3(.17,.47,.78),(1.-smoothstep(-.4,.5,ray.y)));
+    float dt=sec-21.293;
+    vec2 uv=ray.xy*146.;
+    vec2 cell=floor(uv);
+    sky+=vec3(.74,.86,1.)*step(.962,hash(cell))*exp(-72.*dot(fract(uv)-.5,fract(uv)-.5));
+    for(int layer=2;layer>=0;--layer){
+        float L=float(layer), z=-7.5-3.2*L;
+        vec2 world=eye.xy+ray.xy*((eye.z-z)/max(.15,-ray.z))-vec2(-16.582,10.162);
+        float s=dot(world,tangent), h=dot(world,normal)+.16*z;
+        float age=dt-.013*abs(s)-.035*L;
+        float open=smoothstep(-.016,.37,age);
+        float wake=exp(-abs(age)*18.);
+        float gap=(1.42+.26*L+.22*cos(.57*s))*open+max(age,0.)*.52;
+        float w=abs(h)-gap;
+        vec2 drift=vec2(.51*s-1.3*dt+L*13.6,
+                        .61*w+8.*sign(h)+4.63*L+.43*sec);
+        vec2 curl=vec2(fb(drift*.57),fb(drift*.84+13.7));
+        float body=fb(drift+curl*1.48);
+        float detail=fb(3.27*drift+.58*curl);
+        float cloud=body*.83+detail*.17;
+        float contour=w+open*(cloud-.47)*1.17;
+        float cover=mix(1.,smoothstep(-.09,.15,contour),smoothstep(.0,.055,age));
+        float billow=smoothstep(.28,.75,cloud+.08*sin(h-.4*s));
+        vec3 tint=mix(vec3(.285,.212,.46),vec3(1.,.635,.465),billow);
+        tint+=vec3(.26,.22,.21)*smoothstep(.61,.817,cloud);
+        float rim=exp(-2.53*abs(contour))*open;
+        tint=mix(tint,vec3(.8,.93,1.),rim*.82);
+        tint+=vec3(.37,.53,.71)*(rim*.54+wake*.55);
+        sky=mix(sky,tint,cover*(layer==2?1.:.49+.48*billow));
+        sky+=vec3(.21,.51,.78)*open*exp(-10.*abs(contour));
+        sky+=vec3(.36,.91,1.3)*exp(-abs(h)*5.6)*wake;
+    }
+    return sky;
+}
 vec3 atmosphere(vec3 ray){
     vec2 uv=ray.xz/(.47+abs(ray.y));
     vec3 horizon=mix(vec3(1.,.65,.59),vec3(.985,.789,.61),smoothstep(-.79,.66,ray.x));
@@ -353,6 +396,10 @@ vec3 atmosphere(vec3 ray){
     vec3 sunDir=normalize(vec3(-.47,.314,-1.));
     float r=distance(ray,sunDir);
     base+=vec3(1.2,.82,.52)*(.28*exp(-6.*r)+.85*(1.-smoothstep(.066,.069,r))+.29*hairline(r-.098,.0002));
+    if(playhead>20.20 && playhead<22.52 && ray.z<-.2){
+        float veil=smoothstep(20.20,20.38,playhead)*(1.-smoothstep(22.36,22.52,playhead));
+        base=mix(base,dividedSky(ray),veil);
+    }
     return base;
 }
 vec3 mascot(vec3 h,vec3 p,int who){
@@ -400,6 +447,31 @@ vec3 mascot(vec3 h,vec3 p,int who){
         lens+=white*.84*disc(e-vec2(.314*side,-.436),.121);
         vec2 gleam=abs(e-vec2(-.24*side,-.526));
         lens+=vec3(.95,.98,1.)*(1.-smoothstep(.116,.17,gleam.x+.52*gleam.y));
+        if(who==0 && playhead>20.22 && playhead<21.12){
+            // The same crescent reflected on the two convex irises. Keep its
+            // handedness coherent across the midline of the face.
+            float f=smoothstep(20.284,21.015,playhead);
+            float size=.118+.51*f+.894*f*f*f;
+            vec2 q=vec2(e.x*side,e.y);
+            q*=1.+.18*dot(e,e);
+            q-=vec2(.117*side*(1.-f),-.31+.41*f);
+            vec2 uv=mat2(.9,-.43589,.43589,.9)*q/size;
+            float u=uv.x, v=uv.y+.49*u*u;
+            float inside=1.-smoothstep(.947,1.036,abs(u));
+            float w=.135*max(0.,1.-u*u)+.012;
+            float arc=inside*(1.-smoothstep(.0,w+.038,abs(v)));
+            float crest=inside*(1.-smoothstep(.0,.038+.32*w,abs(v-.053)));
+            float shine=smoothstep(20.25,20.39,playhead)*(1.-smoothstep(20.991,21.087,playhead));
+            vec3 reflection=vec3(.03,1.,1.8)*arc+vec3(1.7,1.4,1.)*crest;
+            reflection+=vec3(.024,.34,.58)*(exp(-abs(v)*3.6)*inside+.24*f);
+            for(int i=1;i<=3;i++){
+                float k=float(i);
+                float drip=uv.y+.49*u*u+.16*k;
+                reflection+=vec3(.11,.56,.83)*exp(-abs(drip)*43.)*
+                      smoothstep(.33,.74,abs(u))*inside*(1.-.21*k);
+            }
+            lens+=reflection*shine;
+        }
         col=mix(col,ink,ellipse(xy-vec2(0.,.008),sc+vec2(.009,.012))*mix(1.,lid,m.y));
         col=mix(col,lens,alive);
         col+=g.w*vec3(.037,.26,.46)*exp(-.34*dot(e,e));
@@ -412,6 +484,13 @@ vec3 mascot(vec3 h,vec3 p,int who){
     float brow=xy.y-.274-.045*(1.-m.y)-.036*blink-m.y*.389*xy.x+xy.x*xy.x*1.88;
     brow=mix(brow,xy.y-.196+.068*blink-.465*xy.x+1.69*xy.x*xy.x,focus);
     col=mix(col,ink,hairline(brow,.013+.006*focus)*(1.-smoothstep(.083,.134,abs(xy.x)))*(.17+.77*abs(m.y)));
+    if(who==0 && playhead>21.064 && playhead<22.52){
+        vec2 nick=uv-vec2(.48,-.235);
+        float line=abs(nick.y-.46*nick.x);
+        float slash=(1.-smoothstep(.081,.16,abs(nick.x)))*smoothstep(21.064,21.113,playhead);
+        col=mix(col,vec3(.67,.08,.119),slash*(1.-smoothstep(.006,.024,line)));
+        col+=vec3(.24,.37,.46)*slash*(1.-smoothstep(.008,.018,abs(nick.y-.46*nick.x+.022)));
+    }
     vec2 mouth=uv+vec2(0.,.18);
     float width=.055+.108*smile+.047*held;
     float curved=mouth.y-.07*smile*pow(min(1.1,a.x/width),2.);
@@ -986,6 +1065,15 @@ void main(){
             if(twoBeat)hue=beat<2.?vec3(.26,.84,1.):vec3(1.,.67,.28);
             plate+=hue*(.52*rim*(1.-age)+.31*exp(-6.1*age-10.*abs(slice)));
         }
+        // A short dark exposure at contact. Branches follow the opening,
+        // with bright edges moving across the stone before the warm release.
+        float stain=smoothstep(-.125,.08,beat)*(1.-smoothstep(.32,1.32,beat));
+        float crawl=abs(fract(2.069*a+.063*sin(d*47.+3.*a)+.042*sin(d*84.-t*5.))-.5)*d;
+        float fork=exp(-235.*crawl)*smoothstep(.01,.16,rad+.23-d);
+        vec3 carbon=vec3(.032,.014,.079)+vec3(.38,.053,.067)*ink;
+        carbon+=vec3(.92,.17,.058)*(edge*1.03+fork);
+        carbon+=vec3(.87,.86,1.03)*(core*reach+.73*ice);
+        plate=mix(plate,carbon,.91*stain);
         float returnColor=smoothstep(3.808,4.16,beat);
         float strength=smoothstep(-.21,.052,beat)*(1.-returnColor);
         r=mix(r,min(plate,vec3(1.)),strength);
@@ -1019,6 +1107,11 @@ void main(){
     outp=vec4(r,1.);
 }
 """
+
+
+# Evaluate both funnels in the same vertex and material passes as the cast.
+VERT=VERT.replace('    if(k==68){',vortex.VERTEX+'\n    if(k==68){',1)
+FRAG=FRAG.replace('    if(k==69){',vortex.SURFACE+'\n    if(k==69){',1)
 
 
 class Render:
@@ -1090,8 +1183,8 @@ class Render:
             for j in range(0,4,step):
                 age=(beat-j)/step
                 kick=window(age,-.086,.076,.107,.88)
-                lens-=kick*(1.05+.285*j)
-                bank+=kick*(.009,-.013,.016,-.019)[j]
+                lens-=kick*(.64+.125*j)
+                bank+=kick*(.006,-.007,.008,-.009)[j]
         if phase:
             # Pan both real cameras through their outer handles. The departing
             # subject clears the centre just as the next subject enters it.
@@ -1104,6 +1197,7 @@ class Render:
         g=self.ctx;m=self.mix
         self.dummy.use(3)
         m['eclipsed']=scene.eclipse
+        m['playhead']=output_time(seconds)
         m['mood'].write(scene.mood)
         m['gaze'].write(scene.gaze)
         m['pockets'].write(gas_cells(t))
@@ -1274,7 +1368,7 @@ def pollen(g,t,at):
         if j%4==0:g.spark(pos,.33,'ffac2a',amp*.37)
 
 FIRE='ff481b';GOLD='ffbc3e';CYAN='18d7ff';MOON='a2faff';PINK='f95dff'
-R0=V(-2.24,0.,0.);B0=V(2.24,0.,0.);CRASH=V(-19.6,.012,.0)
+R0=V(-2.24,0.,0.);B0=V(2.24,0.,0.)
 BLUE=V(-1.,0.,0.);MID=V(-5.,.0,0.);HIT=V(-8.92,8.29,.0)
 def arc(g,p,r,c,power,rot=I,count=52,w=.048):
     for j in range(count):
@@ -1705,21 +1799,7 @@ def body(g,t,i,x,lift=0.,z=0.,yaw=0.,tilt=0.,roll=0.,stretch=1.,size=1.,mood=(0,
 
 
 
-def crash_debris(g,t):
-    dt=t-8.95
-    if dt<0 or dt>2.82:return
-    for i in range(26):
-        a=i*2.4
-        k=(.55+.47*cos(7.51*i))
-        v=V(cos(a)*(1.1+2.6*k),1.3+4.08*(1.-.6*k),sin(a)*(1.2+2.6*k))
-        p=CRASH+V(.957*cos(a),0,.967*sin(a))+v*dt-V(0,4.95*dt*dt,0)
-        size=.116+.163*k
-        if p[1]>-.06:g.geom('stone',p,V(.9,.83,1.33)*size,'74618c' if i%2 else 'b78283',6,Y(t+i)@X(dt*5))
-        q=CRASH+V(cos(a)*(1.13+.21*k),.042,sin(a)*(1.13+.22*k))
-        g.geom('stone',q,V(.27,.145,.32),'624c67',6,Y(a))
-        line(g,q,q+V(.473*cos(a),0,.412*sin(a)),.014,GOLD)
-        g.spark(q,.32,GOLD,.81)
-    spray(g,CRASH,dt,1.055,False,True)
+
 
 
 # Flame familiar, modelled along +X. Arc length offsets are world units.
@@ -2017,40 +2097,7 @@ def intro(g,t,continuation=False):
     return eye,at,33.,-.053*(1-f)
 
 
-def red_path(t):
-    if t>=7.065:
-        u=min(1.,max(0.,(screen_time(t)-6.265)/2.685))
-        # Mostly vertical at take-off. Drag slows the later horizontal flight.
-        drift=(u-.11*(1.-exp(-u/.11)))/(.89+.11*exp(-1./.11))
-        height=(1.-u)*(1.015+32.2*u+2.3*(1.-exp(-18.*u)))
-        return V(.203+(CRASH[0]-.203)*drift*(1.5-.5*drift),height,-.73*sin(u*pi))
-    a=smooth(5.84,6.97,t)
-    return V(-2.24+2.443*a,.98*4*a*(1-a)+1.015*a,-.57*sin(pi*a))
-
-
-def passing_isles(g,t):
-    # Landmarks close to the flight plane pass faster than the distant gallery.
-    # The wake plucks leaves off each ledge just after the character clears it.
-    for i,(x,h,z,scale,when) in enumerate(((-6.29,6.45,.71,.98,7.676),(-15.73,4.29,.38,.82,8.385))):
-        o=V(x,h,z)
-        g.geom('stone',o-V(0,1.03*scale,0),V(1.54,1.12,1.16)*scale,'675477',6,Y(.4+i))
-        g.geom('stone',o-V(0,.24*scale,0),V(1.53,.315,1.18)*scale,'387273',6,Y(.4+i))
-        for j in range(14):
-            a=j*2.4
-            k=.58+.42*sin(j*4.36)**2
-            q=o+V(1.18*cos(a),-.16,.819*sin(a))*scale
-            g.geom('stone',q-V(0,.714*k,0)*scale,V(.39,.84*k,.36)*scale,'856781' if j%2 else '615574',6,Y(a)@Z(.15*cos(a)))
-            g.geom('stone',q,V(.426,.215,.398)*scale,'7eaa77' if j%3 else '417469',6,Y(a))
-            for n in range(3):
-                b=a+2.1*n
-                age=max(0.,t-when-.116*(.5+.5*cos(b))-.057*cos(a))
-                p=q+V(.18*cos(b),.183,.18*sin(b))*scale
-                if n and age>0.:
-                    p+=V(-1.889-.54*sin(b),2.135+1.47*cos(a*3+n),.64*sin(b))*age-V(0,5.38*age**2,0)
-                if p[1]>.0:
-                    g.geom('leaf',p,V(.082,.191,.106)*scale,'ffb9d7' if j%3==0 else 'abbf69',5,Z(b+age*9)@Y(a+age*11))
-            if not j%3:
-                g.spark(q+V(0,.16,0),.117,GOLD,.93,1)
+red_path=updraft.red_path
 
 POOL=V(.203,.096,0.)
 def caster_x(t):
@@ -2195,64 +2242,7 @@ def fountain(g,t):
                 g.geom('drop',q,V(.76,1.936,.76)*w,CYAN,44,fit(v-V(0,14.62*age,0)))
                 g.spark(q,w*1.236,MOON,.817,1,a)
 
-def skirmish(g,t):
-    p=red_path(t)
-    wind=window(t,4.89,5.12,5.2,5.52)
-    recovery=window(t,5.29,5.45,5.57,5.99)
-    duck=window(t,5.784,6.066,6.28,6.626)
-    leap=window(t,5.82,6.34,6.61,6.94)
-    crack=window(t,6.903,7.04,7.106,7.32)
-    flight=screen_time(t)
-    fall=smooth(6.289,8.95,flight)
-    hit=window(t,7.02,7.062,7.13,7.44)
-    if t<9.73:
-        size=1.-.274*wind+.18*recovery+.13*leap-.327*hit+.227*window(flight,6.327,6.444,6.562,6.882)+bounce(t,8.95)
-        red=body(g,t,0,p[0],p[1],p[2],.78-.417*fall,.234*leap-.183*hit,-.091+.119*leap+2*pi*fall,
-                 size,1.,(max(blink(t,5.13,8.94),.99*hit),.78-.52*fall,.61+.218*hit,.94-.87*fall),
-                 (.129,.093-.204*window(flight,5.914,6.168,6.615,7.227),1.-.451*hit-.26*fall,0.),.43+.53*recovery,hit)
-    if t<8.2:
-        blue=body(g,t,1,caster_x(t),.28*crack,0.,-1.01+.437*duck,-.106*crack,-.076+.204*crack,
-                  1.-.616*duck+.148*crack,1.,(max(blink(t,5.166),.97*duck),.72,.081+.38*crack,.4),(-.143,.041,.92,.0),.264+.659*crack,duck)
-
-    if 6.16<t<8.063:
-        fountain(g,t)
-    if 7.14<t<9.73:
-        passing_isles(g,t)
-    if 7.1<t<8.99:
-        for j in range(54):
-            f=j/54
-            q=red_path(t-.321*f)
-            q[1]+=.821+(.22+.67*f)*cos(2.39*j)
-            q[2]+=.384*sin(2.39*j)
-            g.spark(q,.114,CYAN if j%3 else MOON,.805*(1-f),3,1.547-1.51*smooth(6.506,7.286,flight),5.718)
-    if t>8.947:crash_debris(g,t)
-
-    if flight<6.242:
-        # See the small source ring, the link and the whole target sigil at once.
-        pull=smooth(5.596,5.914,flight)
-        tilt=smooth(5.992,6.242,flight)
-        at=V(1.352+.398*pull,1.548-.824*pull+.496*tilt,0.)
-        eye=at+V(-.531+.546*pull,6.39+2.271*pull-4.138*tilt,6.793-1.271*pull+3.06*tilt)
-        return eye,at,40.46,-.019+.026*pull
-    impact=window(t,8.949,8.986,9.017,9.45)
-    lock=V(CRASH[0]+.47,1.12+.067*cos(t*132)*impact,.092)
-    landing=lock+V(2.48,2.73,5.76-.73*smooth(8.68,9.7,t))
-    if t<8.932:
-        lift=smooth(6.242,6.714,flight)
-        catch=smooth(6.576,7.312,flight)
-        pan=smooth(6.335,8.775,flight)
-        wide=window(flight,6.89,7.407,8.19,8.767)
-        follow=red.p+V(.12-1.12*wide,-.123-.864*wide,0.)
-        rise=V(1.651+red.p[0]*.536,1.22+.574*max(0.,red.p[1]-1.516),0.)
-        shake=window(flight,6.219,6.242,6.269,6.453)
-        at=blend(rise,follow,catch)+V(.093*cos(119.*flight),.118*sin(109.*flight),0.)*shake
-        off=blend(V(.015-1.17*lift,4.522-5.305*lift,8.582+6.589*lift),
-                  V(-2.28+4.08*pan,-1.581+4.315*pan+1.97*wide,6.733+5.18*wide+2.7*pan),catch)
-        land=smooth(8.684,8.932,t)
-        lens=blend(40.46+3.47*lift,35.4+4.26*wide,catch)
-        bank=blend(.007-.094*lift,-.133+.24*pan,catch)
-        return blend(at+off,landing,land),blend(at,lock,land),blend(lens,35.,land),bank*(1.-land)
-    return landing,lock,35.,.08*sin(t*77)*impact
+skirmish=updraft.skirmish
 
 def falling(t):
     if t<13.64:
@@ -2263,19 +2253,7 @@ def falling(t):
     return blend(falling(13.63999),HIT,1.33*u-.33*u*u)
 
 
-def platform(g,t):
-    if t<7.14 or t>16.13:return
-    fade=smooth(8.94,9.16,t)
-    g.geom('stone',CRASH-V(0,.463,0),V(2.69,.516,2.33),'705681',6,Y(.39))
-    for j in range(22):
-        a=j*2.39996
-        q=CRASH+V(cos(a)*1.87,-.198+.017*cos(j*4),sin(a)*1.67)
-        scale=.29+.176*(.5+.5*cos(j*4.28))
-        g.geom('stone',q,V(.55,scale,.55),'5b536a',6,Y(.47*j))
-        if j%2:
-            g.geom('stone',q+V(0,.086,0),V(.55,scale*.875,.53),'407666',6,Y(.47*j))
-            for i in range(4):
-                g.geom('leaf',q+V(.17*cos(i*6),scale+.14,.18*sin(i*2)),V(.108,.237,.131),'88c398',5,Z(.31*j+.54*i)@Y(j))
+
 
 
 def gas_cells(t):
@@ -2364,11 +2342,11 @@ def fragments(g,t):
 
 
 def invocation(g,t):
-    platform(g,t)
-    leap=smooth(9.726,10.815,t)
-    rz=V(CRASH[0]+1.92*leap+1.098*smooth(10.941,12.879,t),1.052+9.11*leap+.135*sin(4.9*t),-.023)
-    rise=smooth(9.73,9.976,t)
-    rz=blend(CRASH+V(0,.722,0),rz,rise)
+    # She arrests the flight with the same sigil that feeds the meteor.
+    leap=smooth(9.73,10.91,t)
+    rise=smooth(9.73,10.47,t)
+    rz=V(-19.6+1.92*leap+1.098*smooth(10.941,12.879,t),
+         10.2+.43*sin(pi*leap)+.135*sin(4.9*t)*leap,-.023*leap)
     call=window(t,10.277,11.34,12.53,13.17)
     bluepos=V(-1.,.734,0.)
     if t<13.917:
@@ -2376,12 +2354,12 @@ def invocation(g,t):
             for j in range(42):
                 f=(t*1.7+.618*j)%1
                 p=rz+V(.49*sin(j*2.4),-3.25*f,.414*cos(j*2.4))
-                g.spark(p,.105,GOLD,1.31*(1.-f),3,1.56,6.26)
+                g.spark(p,.105,GOLD,1.31*(1.-f)*window(t,9.73,9.9,10.38,10.81),3,1.56,6.26)
         if t<13.917:
             jelly(g,t,0,rz,.363+.809*rise-.655*call,.277*rise-.473*call,.09*rise*cos(t*6),1.+.19*sin(pi*leap),1.,
-                  (blink(t,10.786),.26+.62*rise,.61+.061*rise+.222*call,.07+.93*rise),
-                  (.14,.093-.203*rise+.26*call,.74+.19*rise,0.),.43+.09*rise+.66*call,call)
-        sig=window(t,10.16,11.77,12.5,13.67)
+                  (blink(t,10.786),.21+.67*rise,.117+.493*smooth(9.73,10.03,t)+.061*rise+.222*call,.05+.95*rise),
+                  (.198-.058*rise,.093-.203*rise+.26*call,.74+.19*rise,0.),.43+.09*rise+.66*call,call)
+        sig=window(t,9.73,11.46,12.5,13.67)
         seal(g,t,rz+V(0,-.921,0),2.46*sig,True,X(1.571))
         seal(g,-t*.72,rz+V(-.63,.61,-1.27),2.87*sig,True,Y(.21),14)
         if t>10.25:
@@ -2515,65 +2493,91 @@ def invocation(g,t):
     return eye,at,42.3-2.3*press,.046-.128*press+.082*release+.049*sin(78*t)*quake
 
 def counter(g,t):
-    # The same crescent clears the rubble and grazes the side of the fire mage.
-    slip=smooth(21.504,21.797,t)
-    blinkhit=window(t,21.591,21.661,21.696,21.834)
-    grin=smooth(21.742,22.087,t)
-    pos=V(-16.582-.443*slip,10.162-.383*slip+.139*grin,-.7*slip)
-    jelly(g,t,0,pos,.566-.29*slip,-.03-.152*blinkhit,.566*slip-.531*grin,1.-.186*blinkhit,1.,
-          (blinkhit,.434+.537*grin,.463-.37*blinkhit+.279*grin,.08+.91*grin),
-          (.129,-.075,.552+.454*grin,0.),.25+.592*blinkhit,blinkhit)
-    d=unit(V(-.77,1.,0))
-    q=V(-16.302,10.21,.68)+d*(t-21.665)*17.78
-    water_blade(g,t,q,d,2.63)
+    # Seconds on the screen. The camera starts on axis with the red slime,
+    # rushes in to read both eyes, then pulls out along the departing blade.
+    sec=output_time(t)
+    origin=V(-16.582,10.162,0.)
+    tangent=V(.90,.43589,0.)
+    normal=V(-.43589,.90,0.)
+    alarm=smooth(20.496,20.937,sec)
+    evade=smooth(20.951,21.122,sec)
+    bend=window(sec,20.954,21.112,21.196,21.487)
+    slip=window(sec,20.943,21.156,21.72,22.491)
+    straighten=smooth(21.382,21.999,sec)
+    flinch=window(sec,21.022,21.063,21.109,21.231)
+    grin=smooth(21.587,21.953,sec)
+    laugh=window(sec,21.918,22.029,22.37,22.61)
+    ha=sin(2*pi*(sec-21.963)*5.56)
+    scale=1.+.078*alarm*(1.-evade)-.14*bend+.042*slip+.106*ha*laugh
+    pos=origin+V(-1.39*slip-.24*bend,.745*slip+.094*bend+.079*laugh*ha,
+                 -.27*evade+.142*grin)
+    yaw=-.04+.086*alarm+.928*bend+.502*slip*(1.-straighten)+.19*grin
+    pitch=-.021+.132*bend-.096*slip-.19*laugh+.067*laugh*ha
+    roll=-.813*bend-.223*slip+.14*straighten+.075*laugh*cos(sec*27.)
+    mood=(max(flinch,.957*laugh),.28+.46*alarm-.59*grin,
+          .096+.368*alarm-.351*flinch+.574*grin+laugh*(.251+.395*ha),
+          .24-.222*alarm+.922*grin)
+    gaze=(.067+.141*slip,-.112+.16*alarm,.965-.598*alarm+.412*straighten,0.)
+    actor=jelly(g,t,0,pos,yaw,pitch,roll,scale,1.,mood,gaze,.165+.791*bend+.633*grin,bend+.6*laugh)
+    # The tip passes within a fin's width, propagating into both cloud layers.
+    age=sec-21.067
+    if -.078<age<.52:
+        z=-33.*age
+        centre=origin+V(.088,-.064,z)-normal*(.16*z)
+        extent=1.96+4.32*smooth(.019,.342,age)
+        sweep=unit(normal*(.47-.331*smooth(.0,.19,age))+V(0.,0.,-1.))
+        basis=np.stack([tangent,sweep,np.cross(tangent,sweep)],axis=1)
+        g.geom('sickle',centre,extent,'15d8ff',67,basis)
+        for j in range(53):
+            u=j/26.-1.
+            tip=centre+extent*(u*tangent-.53*u*u*sweep)
+            g.spark(tip,extent*(.024+.061*(1.-u*u)),CYAN,.94)
+            if j%3:continue
+            length=.29+.78*(j*.638%1)
+            drift=-sweep*length
+            g.geom('drop',tip+drift*.49,V(.038,.55*length,.033),'a6ffff',44,fit(drift))
+            g.spark(tip,.092,MOON,.93,1,j+t)
+    if .198<age<1.052:
+        # Curling spindrift on both edges of the opening conveys its depth.
+        for i in range(120):
+            x=(i*.61803399%1-.5)*18.
+            q=age-.226-.013*abs(x)-.163*(i*.764%1)
+            if q<=0:continue
+            side=1. if i%2 else -1.
+            gap=(1.63+.4*cos(.59*x))*smooth(.0,.322,q)+q*.99
+            centre=origin+V(0.,0.,-7.5)+tangent*(x+q*.84*sin(i))+normal*(1.20+gap*side)
+            g.spark(centre,.072+.096*(i*.29%1),MOON if i%3 else CYAN,
+                    .93*smooth(.64,.124,q),1,sec*1.45+i)
     for j in range(43):
         a=j*2.4
-        age=t-21.636-.032*(j*.381%1.)
-        if age<=.0:continue
-        v=V(-2.+1.39*sin(a),2.37+2.18*cos(a),1.29+1.482*sin(j))
-        u=V(-16.342,10.146,.13)
-        g.launch(u,v,age,.04+.019*sin(j),GOLD if j%2 else CYAN,1.56*(1.-age),5)
-        if j%4==0:
-            g.geom('drop',u+v*age-V(0,3.7*age**2,0),V(.038,.078,.038)*(.92-age),'fd6163',44,fit(v))
-    g.flash=blinkhit*.175
-    at=pos+V(.252,.056,0.)
-    return at+V(.773,-.048,4.167-.159*grin),at,32.8,.097*blinkhit-.025*grin
+        flight=age-.041*(j*.381%1.)
+        if not 0.<flight<.46:continue
+        v=V(2.16*cos(a)+1.49,1.36*sin(a)-1.73,-4.2-4.26*(j*.16%1.))
+        u=origin+V(-.364,.091,.21)
+        g.launch(u,v,flight,.048+.017*sin(j),GOLD if j%2 else CYAN,1.38*(1.-flight*1.7),5)
+    # Flame spirals begin on the last laugh, carrying the cut into the duel.
+    feed=smooth(22.157,22.518,sec)
+    if feed>.002:
+        seal(g,t,pos+V(.05,-.76,-.48),1.87*feed,True,X(1.36))
+        for j in range(67):
+            u=(sec*1.61+j*.618)%1
+            a=j*2.4-u*2.26+sec
+            p=pos+V(cos(a)*(1.04+.51*u),-.81+u*1.944,sin(a)*.8-.526)
+            g.spark(p,.215*feed,GOLD if j%2 else FIRE,(1.-u)*feed*1.67,3,1.,2.87)
+    g.flash=.126*flinch
+    focus=smooth(20.24,20.839,sec)
+    widen=smooth(20.893,21.398,sec)
+    laughshot=smooth(21.718,22.008,sec)
+    at=origin+V(.017,.041+.253*widen,0)
+    at=blend(at,pos+V(.037,.025,.082),.893*laughshot)
+    at+=V(.063*cos(114.*age),.046*sin(104.*age),0)*flinch
+    dist=4.118-1.665*focus+5.11*widen-3.781*laughshot
+    eye=at+V(.071-.828*widen+1.292*laughshot,.114-.441*widen-.16*laughshot,dist)
+    return eye,at,32.8-8.81*focus+15.91*widen-6.78*laughshot,-.018+.066*bend+.051*flinch
 
 
-def cyclone(g,t,p,warm,force,reach):
-    # Each water / plasma helix bends away from the lake, then coils into the centre.
-    if force<.014:return
-    sign=1 if warm else -1
-    col,hot=(FIRE,'ffe555') if warm else (CYAN,MOON)
-    base=MID+V(-sign*2.982,0.098,-.482)
-    seal(g,t,base,1.693*force,warm,X(pi*.5))
-    seal(g,t,base+V(.0,1.34,-.682),1.491*force,warm,Y(sign*.458),12)
-    for j in range(3):
-        pts=[]
-        for k in range(32):
-            f=1.-k/31
-            u=f*reach
-            a=sign*(u*10.2-t*7.63)+j*2.0944
-            small=smooth(.48,1.,u)
-            wide=force*(1.231+.272*cos(f*8.6)-.934*small)
-            core=blend(base,p,smooth(.34,1.,u))
-            core[1]=.094+u*1.894+1.799*sin(pi*u)
-            pts.append(core+V(cos(a)*wide*(1.-small),.77*wide*small*cos(a),sin(a)*wide))
-        streak(g,t,pts,(.291 if j!=2 else .179)*force,col if j!=2 else hot,hot,not warm)
-        if not warm and j==0:bolt(g,t,pts[0],pts[12],MOON,.012,.196,3)
-        for k in range(15):
-            h=pts[2*k]
-            a=k*2.4+j
-            g.spark(h+V(.284*cos(a),.279*sin(a),.214*cos(a*6)),.124,hot,force,1,a+t)
-    # A hollow core leaves the crossing streams readable in three quarters view.
-    if reach>.47:
-        for j in range(7):
-            f=(t*1.43+j/7.)%1
-            u=(.3+.69*f)*reach
-            q=blend(base,p,smooth(.34,1.,u))
-            q[1]=.094+u*1.894+1.799*sin(pi*u)
-            radius=force*(1.32-.943*smooth(.43,1.,u))
-            ring(g,q,radius,col,X(1.52)@Y(1.46*sign*smooth(.346,.834,u)))
+
+cyclone=vortex.cyclone
 
 
 def poolburst(g,t,p):
@@ -2681,7 +2685,7 @@ def finale(g,t):
         flinch=window(t,23.888,24.029,24.145,24.408)
         stretch=(1.+.042*sin(6*t+1.41*j)+.141*melee-.228*flinch-.27*air+
                  bounce(t,arrive)-.221*tired+.087*gleeful+.047*final)
-        x=-5.+sign*(2.937-.837*reach+1.46*par-.435*ease-.365*closer-.103*hug)
+        x=-5.+sign*(2.937-.837*reach+1.46*par-.435*ease-.365*closer-.103*hug+1.25*melee)
         if not j:x-=8.045*(1.-descend)
         lift=(.671+.339*melee)*(1.-blastoff)+par*(1.879+.23*j)
         if j:
@@ -2732,10 +2736,7 @@ def finale(g,t):
                         g.launch(V(-5.,.401,.68),V(cos(a)*2.75,3.83+.562*sin(i*3),sin(a)*1.41),burst,.028+i%4*.012,
                                  GOLD if i%3 else PINK,1.42*smooth(.867,.242,burst),5)
     g.flash=.23*window(t,23.91,23.983,24.028,24.14)+.722*window(t,24.358,24.413,24.469,24.66)
-    if t<22.798:
-        k=smooth(22.114,22.817,t)
-        at=V(-8.17+2.33*k,3.04-1.442*k,0)
-        return at+V(-4.23+1.88*k,2.29-1.378*k,13.36-3.11*k),at,40.2,.093-.15*k
+
     shake=window(t,24.346,24.419,24.488,24.938)
     camera=smooth(24.31,24.998,t)
     settle=smooth(24.988,26.742,t)
@@ -2743,7 +2744,11 @@ def finale(g,t):
     truck=smooth(22.798,24.287,t)
     offset=V(-2.34+4.21*truck-2.247*settle+.376*closer,.909-.724*truck+1.95*camera-1.125*settle+.166*joy,
              10.496-2.583*truck+5.466*camera-5.711*settle-.974*closer)
-    return at+offset,at,36.8-5.42*settle-2.14*closer,.041*sin(87*t)*shake-.057*(1.-truck)
+    enter=1.-smooth(22.114,22.95,t)
+    at+=V(-3.9*enter,2.5*enter+.74*melee,0.)
+    offset+=V(-1.6*enter,1.23*enter,5.8*enter+4.56*melee)
+    bank=.041*sin(87*t)*shake-.057*(1.-truck)+.126*enter
+    return at+offset,at,36.8-5.42*settle-2.14*closer,bank
 
 
 def animate(t):
@@ -2752,7 +2757,6 @@ def animate(t):
     if s<1.63:eye,at,lens,bank=intro(g,t)
     elif s<5.596:eye,at,lens,bank=wyrm_shot(g,t,s)
     elif t<9.73:
-        platform(g,t)
         eye,at,lens,bank=skirmish(g,t)
     elif t<21.353:eye,at,lens,bank=invocation(g,t)
     else:eye,at,lens,bank=finale(g,t)
@@ -2762,7 +2766,7 @@ def animate(t):
 # Continuations use one real 3D camera. Across cuts the actor and light stay
 # on the original clock. The difference between the two camera rigs decays to
 # zero before the next beat, including the brief eye-open and breath poses.
-TRAVEL=((1.63,.208),(2.346,.141),(9.73,.207),(screen_time(10.51),.175),
+TRAVEL=((1.63,.208),(2.346,.141),(screen_time(10.51),.175),
         (screen_time(12.954),.22),(screen_time(16.22),.171),
         (screen_time(FOLLOW_LEAF),.221),(screen_time(19.376),.124))
 # Different lines of sight use a pair of live cameras instead. Direction
@@ -2770,8 +2774,8 @@ TRAVEL=((1.63,.208),(2.346,.141),(9.73,.207),(screen_time(10.51),.175),
 CUTS=((3.196,.106,.99,.08),(5.596,.137,.16,-.53),
       (screen_time(11.764),.146,-.08,-1.05),(screen_time(13.917),.115,.23,-.62),
       (screen_time(15.55),.126,-.73,-.38),(screen_time(18.763),.136,0.,0.),
-      (screen_time(19.913),.103,-.83,.55),(21.353,.121,-.53,.49),
-      (22.114,.138,.89,-.37))
+      (screen_time(19.913),.103,-.83,.55),(21.353,.045,-.35,.26),
+      (22.114,.091,.75,-.34))
 _RIG_DELTA={}
 def tracking(seconds,eye,at,lens,bank):
     for boundary,span in TRAVEL:
@@ -2805,7 +2809,7 @@ if __name__=='__main__':
                 print(t,n,changed,flush=True)
                 assert n>0 and changed>10
     else:
-        enc=subprocess.Popen([iof.get_ffmpeg_exe(),'-v','error','-y','-f','rawvideo','-pixel_format','rgb24','-video_size','%dx%d'%app.size,'-framerate',str(arg.fps),'-i','pipe:0','-vf','vflip','-c:v','libx264','-threads','4','-preset','veryfast','-pix_fmt','yuv420p','-crf','16','-movflags','+faststart',arg.out],stdin=subprocess.PIPE)
+        enc=subprocess.Popen([iof.get_ffmpeg_exe(),'-v','error','-y','-f','rawvideo','-pixel_format','rgb24','-video_size','%dx%d'%app.size,'-framerate',str(arg.fps),'-i','pipe:0','-vf','vflip','-c:v','libx264','-threads','4','-preset','veryfast','-pix_fmt','yuv420p','-crf','17','-movflags','+faststart',arg.out],stdin=subprocess.PIPE)
         for j in range(30*arg.fps):
             enc.stdin.write(app.frame(j/arg.fps)[0])
             if j%arg.fps==0:print(j,flush=True)

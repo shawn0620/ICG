@@ -6,7 +6,7 @@ from PIL import Image
 from slime import Render
 def main():
     r=Render(800)
-    tests=[1.97,2.47,3.03,3.68,3.88,4.35,4.811,4.988,5.33,6.01,6.49,7.29,9.05,11.12,12.07,14.01,15.2,16.07,17.93,18.52,19.18,19.76,20.17,20.4,20.64,20.88,21.24,21.88,23.67,24.62,27.44,28.54]
+    tests=[1.97,2.47,3.03,3.68,3.88,4.35,4.811,4.988,5.33,6.01,6.49,7.29,8.10,10.17,11.12,13.06,14.25,15.12,16.98,17.57,18.23,18.81,19.22,19.32,19.41,19.48,19.8,21.36,22.29,23.67,24.62,27.44,28.54]
     records=[]
     compare=Image.new("RGB",(1200,225*3))
     for t in tests:
@@ -18,15 +18,15 @@ def main():
         n=int(np.count_nonzero(d.max(2)>8))
         # The ripple close-up is a negative control. Pollen is outside the
         # crop or occluded, and the ripple itself belongs to the water pass.
-        control=t==17.93
+        control=t==16.98
         assert count>0 and count%2==0,(t,count)
         if control:
             assert n==0, ('stray effects in the held breath',t,n)
         else:
             assert n>10, ('no visible geometry effect',t,n)
         records.append(dict(at=t,triangles=count,pixels=n,control=control))
-        if t in (3.88,6.49,21.24):
-            row=(3.88,6.49,21.24).index(t)
+        if t in (6.49,21.36,23.67):
+            row=(6.49,21.36,23.67).index(t)
             for i,arr in enumerate([b,a,np.minimum(d*2,255).astype('uint8')]):
                 compare.paste(Image.fromarray(arr).resize((400,225),Image.Resampling.LANCZOS),(i*400,row*225))
     Path("qa/geometry.json").write_text(json.dumps(records,indent=2))

@@ -4,7 +4,7 @@ import json
 import numpy as np
 from slime import (animate, falling, HIT, gas_cells, drifting_maple, LEAF_TOUCH, LEAF_POND,
                    SHOT, ORIGIN, nozzle, pressure_pose, blade_path, breath_state, cam, V,
-                   story_time, screen_time, CONTACT, red_path, gate_pose, GATE, ROCK_FACE,
+                   story_time, screen_time, track_time, output_time, IMPACTS, CONTACT, red_path, gate_pose, GATE, ROCK_FACE,
                    flight_point, snout_x, STRIKE, PASSAGE, newscene, fire_dragon, geometry)
 
 times = [0, .5, 1.02, 1.42, 1.92, 2.83, 4.05, 4.93, 5.32, 5.52, 6.12, 6.94,
@@ -78,7 +78,7 @@ def check():
     after=animate(story_time(5.25))[0]
     assert len(after.parts.get('stone',[]))>40 and len(after.sparks)>250
     assert not after.parts.get('spine')
-    distance = float(scenes[7.03].flame[0]-scenes[8.95].flame[0])
+    distance = float(scenes[7.03].flame[0]-red_path(9.73)[0])
     assert distance > 19.7 and scenes[7.94].flame[1]>8.7
     rune=animate(story_time(6.01))[0]
     assert len(rune.parts.get('halo',[]))>=16 and 'geyser' not in rune.parts
@@ -87,7 +87,7 @@ def check():
     # overhead reveal and first ascent. Require open space between silhouettes.
     gaps=[]
     for fr in range(336,401):
-        frame,eye,at,lens,bank,*_=animate(story_time(fr/60))
+        frame,eye,at,lens,bank,*_=animate(story_time(track_time(fr/60)))
         camera=cam(eye,at,lens,bank)
         intervals=[]
         for actor in (40,41):
@@ -115,20 +115,23 @@ def check():
     assert 'geyser' not in animate(story_time(7.43))[0].parts
     impulse=red_path(story_time(6.487))-red_path(story_time(6.265))
     assert impulse[1]>3.25 and impulse[1]>4.*abs(impulse[0]),impulse
-    arc=np.array([red_path(story_time(i/60)) for i in range(376,538)])
+    arc=np.array([red_path(story_time(track_time(i/60))) for i in range(376,527)])
     apex=int(np.argmax(arc[:,1]))
-    assert arc[apex,1]>9.5 and np.all(np.diff(arc[:apex+1,1])>0) and np.all(np.diff(arc[apex:,1])<0)
+    assert arc[apex,1]>12.4 and arc[apex:,1].min()>=10.19 and np.all(np.diff(arc[:apex+1,1])>0) and np.all(np.diff(arc[apex:,1])<0)
     assert np.all(np.diff(arc[:,0])<0)
-    span_red=screen_time(8.95)-screen_time(7.065)
-    from slime import track_time, output_time, IMPACTS
+    span_red=output_time(screen_time(9.73))-6.22
+    before,after=animate(9.73-1e-5),animate(9.73)
+    assert np.linalg.norm(before[0].flame-after[0].flame)<.001
+    assert all(np.linalg.norm(a-b)<.001 for a,b in zip(before[1:5],after[1:5]))
+    assert after[0].flame[1]>10.
     contact=output_time(screen_time(CONTACT))
     span_blade=contact-output_time(screen_time(SHOT))
-    assert span_red>2.65 and abs(span_blade-1.22)<.002
-    assert IMPACTS==(1206,1220,1234,1248,1262)
-    assert abs(track_time(1262/60)-20.516)<1e-6
+    assert span_red>2.55 and abs(span_blade-1.27)<.002
+    assert IMPACTS==(1152,1157,1162,1167,1172)
+    assert abs(track_time(1172/60)-20.516)<1e-6
     assert max(abs(track_time(output_time(i/60))-i/60) for i in range(1801))<1e-7
     assert min(np.diff([track_time(i/60) for i in range(1801)]))>.004
-    for first,last,red in [(6.25,8.95,True),(19.45,contact,False)]:
+    for first,last,red in [(6.25,8.78,True),(18.50,contact,False)]:
         # The camera must keep tracking the subject during the extended shots.
         last_x=None
         for sec in np.arange(first,last,1/60):
@@ -176,7 +179,7 @@ def check():
     assert breath_state(16.694)>.997 and breath_state(17.29)<.001
     openings=[]
     emissions=0
-    for fr in range(903,1200):
+    for fr in range(846,1143):
         t=story_time(track_time(fr/60.))
         scene,eye,target,lens,bank,*_=animate(t)
         if 15.70<=t<=19.72:
@@ -184,7 +187,7 @@ def check():
         if 16.48<=t<19.42:
             assert scene.mood[1,3]<.015,t
         mist=np.asarray([p[:3] for p in scene.sparks if p[8]==6])
-        if fr in (976,986,1111):
+        if fr in (919,929,1054):
             assert len(mist),t
         if not len(mist):
             continue
@@ -193,7 +196,7 @@ def check():
         axes=np.array(shell[:9]).reshape(3,3)
         local=(mist-shell[9:12])@np.linalg.inv(axes)
         assert np.min(local[:,0])>.04,(t,local[:,0].min())
-        if fr in (976,986,1111):
+        if fr in (919,929,1054):
             near=(local[:,0]>.067)&(local[:,0]<.189)&(abs(local[:,1]+.2)<.09)
             assert np.any(near),t
             mouth=shell[9:12]+axes.T@np.array([0.,-.20,1.061])
@@ -211,7 +214,15 @@ def check():
     assert len(visible)*.05>1.68 and np.max(np.diff(visible))<.06,visible
     leaf_time=round(LEAF_TOUCH-visible[0],3)
     assert 'comet' in scenes[20.22].parts and 'comet' not in scenes[20.85].parts
-    assert scenes[21.68].mood[0,0]>.88 and scenes[22.02].mood[0,3]>.87
+    def shot(sec):return animate(story_time(track_time(sec)))[0]
+    look,alarm,graze,laugh=[shot(sec) for sec in (20.39,20.96,21.08,22.18)]
+    assert look.gaze[0,2]>.94 and alarm.gaze[0,2]<.38
+    assert graze.mood[0,0]>.95 and graze.flame[0]<look.flame[0]-.91
+    assert laugh.mood[0,3]>.89 and laugh.mood[0,2]>.75
+    assert shot(21.15).parts['sickle'][0][11]>shot(21.39).parts['sickle'][0][11]+7.
+    for sec in (23.13,23.62,23.95,24.07):
+        funnels=shot(sec).parts['vortex']
+        assert {p[15] for p in funnels}=={81,82},sec
     assert any(b[15]==43 for b in scenes[24.21].parts['jelly'])
     assert len(scenes[24.87].parts['drop'])>30
     assert all(any(b[15]==42 for b in scenes[t].parts['jelly'])==(t>=26.77) for t in times[49:])

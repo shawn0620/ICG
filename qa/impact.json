@@ -1,10 +1,10 @@
 {
-  "start_frame": 1116,
-  "end_exclusive": 1332,
-  "frames": 216,
-  "seconds": 3.6,
+  "start_frame": 1056,
+  "end_exclusive": 1488,
+  "frames": 432,
+  "seconds": 7.2,
   "fps": 60,
-  "max_frame_mean_rgb_error": 0.6858333333333333,
-  "audio_frames": 172800,
+  "max_frame_mean_rgb_error": 0.6870601851851852,
+  "audio_frames": 345600,
   "ok": true
 }
