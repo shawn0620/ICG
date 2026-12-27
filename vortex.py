@@ -55,7 +55,7 @@ VERTEX = """
                   -(origin-vec3(-5.,1.976,0.))*(1.-lock);
         vec3 outwards = normalize(vec3(side*rise,inward,0.));
         vec3 forward = vec3(0.,0.,1.);
-        float clock = t-22.1;
+        float clock = flowTime-22.1;
         float phase = 17.3*u-9.86*clock+.95*sin(8.9*u-4.4*clock)+side*.417;
         float layer = normal.x, s = normal.y;
         float a = phase;
@@ -126,7 +126,7 @@ VERTEX = """
 SURFACE = """
     if(k==81 || k==82){
         // Use a periodic angular domain so there is no vertical UV seam.
-        float clock = t-22.1;
+        float clock = flowTime-22.1;
         float flow = q.x*12.44-clock*4.97;
         float theta = atan(q.z,q.y);
         vec2 drift = vec2(q.y+q.z*.67,q.z-q.y*.67);
@@ -270,32 +270,9 @@ def _frost(g, e, t, power, head, tail, axis):
         if f>.12 and f<.892 and radial[2]>-.24:
             tips.append((u,tip))
     sec = e.output_time(t)
-    # A second, wider orbit keeps the travelling discharge visible over the
-    # spray. Its high side never crosses the caster at the water level.
-    crown = e.window(sec,22.961,23.174,24.057,24.241)*power
-    if crown>.017:
-        arc = []
-        for j in range(5):
-            f = .295+.103*j+.021*sin(5.7*spin+j*1.87)
-            u = tail+f*(head-tail)
-            a = 1.27*j+spin*4.11
-            lift = .296+.49*sin(a)
-            q = axis(u)+V(.48*cos(a),lift,1.198+.146*cos(a))*crown
-            rot = Z(.433*cos(a)-.29*j)@Y(4.22*spin+.74*j)@X(.373*sin(a))
-            radius = crown*(.398+.131*sin(a*1.35))
-            for k in (-1,0,1):
-                spine = rot@Z(.49*k)
-                w = radius*(1.-.48*abs(k))
-                mid = q+spine[:,0]*radius*.156*k
-                g.geom('shard',mid,(.235*w,w,.19*w),'94eaff',84,spine)
-                e.line(g,mid+spine[:,2]*w*.168,mid+spine[:,1]*w,.009*crown,'b2f9ff')
-            tip = q+rot[:,1]*radius
-            arc.append(q)
-            g.spark(tip, .292*crown, 'e4fbff', .91+.79*sin(a*3.64)**2,1,spin+j)
-        for j,(a,b) in enumerate(zip(arc,arc[1:])):
-            pulse = .59+.41*sin(27.*spin-1.88*j)
-            if pulse>.28:
-                e.bolt(g,t,a,b,'77caff',(.014+.011*pulse)*crown,.153*crown,j*2.78)
+    # Trade the outer crystal orbit for a readable shape in the crest.
+    import foam
+    foam.watercrest(g,t,power,head,axis)
     tips.sort(key=lambda pt:pt[0])
     if power>.236 and len(tips)>=3:
         for j in range(3):
@@ -347,8 +324,9 @@ def _steam(g, e, sec, p):
     if strength<.015:
         return
     wake = e.pressure_centre(sec-.065)
+    flow = sec+e.flow_offset(sec)
     for j in range(96):
-        u = (j*.6132+sec*(.526+.243*(.5+.5*sin(j*4))))%1
+        u = (j*.6132+flow*(.526+.243*(.5+.5*sin(j*4))))%1
         glow = sin(pi*u)**.77*strength
         a = 2.4*j+4.56*u
         spread = (.14+.925*u)*(.54+.486*cos(j*7.31))
@@ -393,7 +371,7 @@ def cyclone(g, t, p, warm, force, reach):
 
     # Fire crests and flung droplets peel off the accelerating helical sheets.
     # The same moving frame is used for geometry, particles and the shader.
-    clock = t-22.1
+    clock = t+engine.flow_offset(engine.output_time(t))-22.1
     arch = 3.55+1.232*smooth(22.689, 23.296, t)
     def centre(u):
         x = max(0., (u-.276)/.724)

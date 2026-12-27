@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>史萊姆魔法大戰 · 餘暉 11</title>
+<title>史萊姆魔法大戰 · 餘暉 V11+</title>
 <style>
 :root{color-scheme:dark;--ink:#faf6ef;--muted:#b4b2c6;--line:#383449;--accent:#ffda85;--peach:#ff9277;--ice:#70e2fb}
 *{box-sizing:border-box}
@@ -48,12 +48,11 @@ aside{display:flex;flex-direction:column;height:0;min-height:100%}
 .cut i{font:600 12px/1 Consolas,monospace;color:var(--ice);margin-right:10px}
 .cut:nth-child(-n+8) i,.cut:nth-child(14) i{color:var(--peach)}
 .cut:nth-child(n+15) i{color:#eab4ff}
-.cut:nth-child(22) i{color:var(--peach)}
-.cut:nth-child(23) i{color:var(--ice)}
-.cut:nth-child(27) i{color:var(--accent)}
+.cut:nth-child(25) i{color:var(--peach)}
+.cut:nth-child(26) i{color:var(--ice)}
+.cut:nth-child(30) i{color:var(--accent)}
 .versions{margin-top:16px;color:#bdbacd;font-size:13px}
 .versions summary{cursor:pointer;color:var(--accent)}
-.versions code{color:var(--ice);overflow-wrap:anywhere}
 #error{display:none;background:#3e2530;border-radius:10px;padding:10px 14px}
 #rowid{font:12px Consolas;color:var(--muted)}
 @media(max-width:1040px){main{width:94vw}.layout{grid-template-columns:minmax(0,1fr)}aside{height:auto;min-height:0}#cuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));overflow:initial}.hint{display:none}}
@@ -68,34 +67,35 @@ aside{display:flex;flex-direction:column;height:0;min-height:100%}
 <path fill="#72e3fc" d="M46 37Q44 23 54 16Q48 0 55 4L63 12L72 2Q80-2 76 15Q93 30 84 41Q77 49 57 46Q47 45 46 37"/>
 <g fill="#251730"><ellipse cx="22" cy="28" rx="2.7" ry="4"/><ellipse cx="35" cy="28" rx="2.7" ry="4"/><ellipse cx="55" cy="29" rx="2.7" ry="4"/><ellipse cx="68" cy="29" rx="2.7" ry="4"/></g>
 <path fill="#ffdf82" d="M43 1L45 8L51 10L45 12L43 18L41 12L35 10L41 8Z"/></svg>
-<div><div class="tag">SLIME DUEL　/　餘暉 11</div><h1>史萊姆魔法大戰</h1></div>
+<div><div class="tag">SLIME DUEL　/　餘暉 V11+</div><h1>史萊姆魔法大戰</h1></div>
 </div>
-<div class="spec">1920 × 1080　·　60 FPS　·　00:30</div>
+<div class="spec">1920 × 1080　·　60 FPS　·　00:35</div>
 <a href="SlimeDuel.mp4" download>下載影片 ↓</a>
 </header>
 <div class="layout">
 <section>
-<div class="screen"><video controls playsinline preload="auto" src="SlimeDuel.mp4" poster="qa/cover.jpg" aria-label="史萊姆魔法大戰"></video></div>
+<div class="screen"><video controls playsinline preload="auto" src="SlimeDuel.mp4" poster="qa/cover.jpg" aria-label="史萊姆魔法大戰・餘暉 V11+"></video></div>
 <div id="error">影片無法載入。請先將整份專案解壓縮，再用 Chrome 或 Edge 開啟此頁。</div>
 <div class="bar">
 <div class="transport"><button id="play">▶ 播放</button>
 <button id="prev" aria-label="上一格" title="上一格（←）">◀Ⅰ</button><button id="next" aria-label="下一格" title="下一格（→）">Ⅰ▶</button></div>
 <output id="time">00:00:00</output>
-<span id="idx">0000 / 1799</span>
+<span id="idx">0000 / 2099</span>
 <div class="rail"><button id="all">從頭播放</button><button id="repeat" aria-pressed="false">循環本段</button>
 <select id="rate" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value=".75">0.75 ×</option><option value="1" selected>1 ×</option></select></div>
 </div>
 <div class="info"><div><h2><span id="chapterNo"></span><span id="name"></span></h2><p id="detail"></p></div><div class="hint">空白鍵　播放 ／ 暫停<br>←　→　逐格檢視</div></div>
+<p class="versions">分段預覽　<a href="Dragon.mp4">火龍穿環</a>　·　<a href="Breath.mp4">蓄氣與吐氣</a>　·　<a href="Graze.mp4">閃過水刃與湖心交鋒</a>　·　<a href="Clash.mp4">火龍與雪狼對轟</a></p>
 <details class="versions"><summary>19.10–19.53 秒有快速剪接與強烈明暗變化</summary>
 <p>「水刃碎星」以八個鏡頭連切。可先選 0.25 倍速逐格查看，或直接選「眼中的水刃」跳過這段。</p>
-<p>若想看冰藍和火光各停留較久的替代剪法，可在專案目錄執行 <code>python -B slime.py --two-beat --out visual-two-beat.mp4</code>，另行輸出無聲畫面。</p></details>
+</details>
 </section>
-<aside><div class="title">分鏡索引 <span id="rowid">01 / 27</span></div><nav id="cuts" aria-label="分鏡索引"></nav></aside>
+<aside><div class="title">分鏡索引 <span id="rowid">01 / 30</span></div><nav id="cuts" aria-label="分鏡索引"></nav></aside>
 </div>
 </main>
 <script>
-const shots=[[0,78,"落入星湖","兩聲落水隔了半拍。紅先彈起，藍落在另一圈水紋裡。"],[98,129,"火印召龍","紅壓低重心，火星在面前聚成一道金色圓陣。"],[141,181,"烈焰火龍","龍吟響起，火龍從召喚陣鑽出來，貼著湖面直奔藍。"],[192,206,"藍的對策","藍盯著來襲的火龍，身體迅速膨脹，臉和耳朵一起往上抬。"],[220,233,"穿過水環","龍頭、前爪、後爪和尾巴先後穿過藍身體中央的開口。"],[251,278,"追向山腰","鏡頭穿過水環，沿著火龍的背脊望向山壁。"],[293,307,"山峰炸裂","火龍撞上山腰，岩壁亮起裂紋。5.03 秒，第二波爆炸掀飛山頂，晚霞從缺口透出來。"],[336,358,"法陣鎖定","藍腳下亮起一圈水光，三道光線沿湖面奔向紅的落點。外環符文一一亮起，內圈突然收緊。"],[375,385,"水柱衝天","符文收緊，水柱爆發。紅先被壓扁，下一瞬間就被拋向浮島。"],[412,485,"空中煞停","紅連翻兩圈，第一道煞車陣在 7.84 秒碎開。紅還在往後滑，8.05 秒又同時張開兩道陣，猛一煞車，往前彈了半步。"],[527,613,"紅的奧義","紅俯看湖面，咧嘴一笑。身後兩座火焰法陣逐漸展開，一顆隕石撕開雲層。"],[682,708,"掠過肩側","從紅肩側往下看，隕石遮住了整片湖面。"],[740,791,"隕石壓境","鏡頭從藍的背後慢慢推近。天色暗下來，湖面也跟著顫動。"],[837,852,"閉眼蓄氣","14.20 秒，隕石的倒影映滿藍的眼睛。瞳孔一縮，藍閉上眼深吸一口氣，只有嘴角漏出一縷白霧。"],[937,1013,"一葉落水","楓葉飄過藍的身旁。鏡頭跟著它慢慢落下，直到第一圈漣漪推開倒影。"],[1030,1080,"吐出水刃","藍睜眼，伏低身體。水刃爆射，反作用力把藍推向後方，湖面翻起一道水牆。"],[1110,1153,"水刃碎星","26 格內連切八個角度。刃光從藍的眼中掠過，鏡頭貼著岩面追進裂縫。黑白畫面只留一道細紅邊，隕石爆開才恢復色彩。20.13 秒，一塊飛石擦過鏡頭。"],[1213,1251,"眼中的水刃","紅還沒來得及眨眼，兩眼裡就映出一道越來越大的藍色弧光。"],[1260,1299,"一刃分雲","紅側身一閃，水刃擦過臉頰。鏡頭順著刃光拉遠，紅身後的雲海裂開，露出一條星空。"],[1316,1327,"再來一招","紅仰頭大笑，身下浮出金色法陣，火星沿著身體兩側捲起。"],[1349,1396,"雙龍捲","火龍沿著紅色渦流昂首，另一側的冰晶在水龍捲裡旋轉放電。23.26 秒，兩道龍捲在湖心撞上，熱霧向上竄。"],[1399,1404,"紅方施壓","鏡頭貼近紅的臉。紅再加一把火，兩股力量交會的屏障向藍推進。"],[1419,1424,"藍方扳回","換到藍的正面。藍頂住衝擊，電弧在冰晶間跳動，屏障又被推向紅。"],[1439,1451,"融合與爆裂","兩道龍捲縮回湖心。24.18 秒，腳下的法陣已碎成一圈亮片。紫色核心炸開，兩隻史萊姆向外翻滾，只剩一滴水珠落下。"],[1531,1585,"花島接住了牠們","紅先著地，藍晚了半拍。兩隻累得攤平，紫色水滴跟著落下。"],[1607,1648,"小史萊姆誕生","紫色水滴彈成一隻小史萊姆。小傢伙落回草地，壓低身體，朝紅的頭頂跳過去。"],[1694,1697,"歪掉的皇冠","28.24 秒，小史萊姆一屁股砸歪紅的皇冠，28.85 秒彈回草地。29.10 秒，紅放聲大笑，藍輕輕一笑。鏡頭拉遠，三隻一起沐浴在夕陽裡。"]];
-const $=s=>document.querySelector(s), video=$('video'), end=i=>shots[i+1]?.[0]??1800;
+const shots=[[0,78,"落入星湖","兩聲落水隔了半拍。紅先彈起，藍落在另一圈水紋裡。"],[98,129,"火印召龍","紅壓低重心，火星在面前聚成一道金色圓陣。"],[141,181,"烈焰火龍","龍吟響起，火龍一出法陣就貼著湖面高速直衝，直取藍的正面。"],[192,206,"藍的對策","藍盯著來襲的火龍，身體迅速膨脹，臉和耳朵一起往上抬。"],[220,233,"穿過水環","龍頭、前爪、後爪和尾巴先後穿過藍身體中央的開口。"],[251,278,"追向山腰","鏡頭穿過水環，沿著火龍的背脊望向山壁。火龍保持穿環前的速度一路直飛。"],[293,307,"山峰炸裂","火龍撞上山腰，岩壁亮起裂紋。5.03 秒，第二波爆炸掀飛山頂，晚霞從缺口透出來。"],[336,358,"法陣鎖定","藍腳下亮起一圈水光，三道光線沿湖面奔向紅的落點。外環符文一一亮起，內圈突然收緊。"],[375,385,"水柱衝天","符文收緊，水柱爆發。紅先被壓扁，下一瞬間就被拋向浮島。"],[412,485,"空中煞停","紅連翻兩圈，第一道煞車陣在 7.84 秒碎開。紅還在往後滑，8.05 秒又同時張開兩道陣，猛一煞車，往前彈了半步。"],[527,613,"紅的奧義","紅俯看湖面，咧嘴一笑。身後兩座火焰法陣逐漸展開，一顆隕石撕開雲層。"],[682,708,"掠過肩側","從紅肩側往下看，隕石遮住了整片湖面。"],[740,791,"隕石壓境","鏡頭從藍的背後慢慢推近。天色暗下來，湖面也跟著顫動。"],[837,852,"閉眼蓄氣","14.20 秒，隕石的倒影映滿藍的眼睛。瞳孔一縮，藍閉眼蓄氣，一側嘴角開始吐出白霧。"],[937,1013,"一葉落水","楓葉飄過藍的身旁。鏡頭跟著它慢慢落下，直到第一圈漣漪推開倒影。"],[1030,1080,"吐出水刃","藍睜眼伏低，一側嘴角持續吐氣，直到水刃射出。反作用力把藍推向後方，湖面翻起一道水牆。"],[1110,1153,"水刃碎星","26 格內連切八個角度。刃光從藍的眼中掠過，鏡頭貼著岩面追進裂縫。黑白畫面只留一道細紅邊，隕石爆開才恢復色彩。20.13 秒，一塊飛石擦過鏡頭。"],[1213,1251,"眼中的水刃","紅還沒來得及眨眼，兩眼裡就映出一道越來越大的藍色弧光。"],[1255,1263,"閃避慢鏡・正面","水刃正對紅的身體中央，紅在最後一刻往左上閃。"],[1279,1294,"閃避慢鏡・側面","鏡頭從水刃那一側拍向紅。紅收起身體右下側，讓水刃貼著凹進去的邊緣掠過。"],[1298,1304,"閃避慢鏡・擦身近景","紅的眼睛和水刃同框。眼睛維持正常大小，紅驚訝地抬起眉毛，嘴巴張成小圓形。刃口掠過後，身體彈回原形。"],[1320,1359,"一刃分雲","動作逐漸恢復原速。鏡頭順著刃光拉遠，紅身後的雲海裂開，露出一條星空。"],[1376,1387,"再來一招","紅仰頭大笑，身下浮出金色法陣，火星沿著身體兩側捲起。"],[1409,1492,"雙龍捲","紅色渦流裡的火龍昂起頭，藍方的水旋流也在浪尖凝成雪狼頭。24.70 秒，兩道龍捲在湖心撞上，熱霧向上竄。"],[1510,1530,"紅方施壓","紅突然咧嘴一笑，壓低身體往前衝。火龍連推兩次，交會點幾乎貼上藍的臉。"],[1611,1632,"藍方扳回","藍咬牙撐住，身體受壓後猛然彈起。雪狼把火龍逼回對岸，紅在水面上滑退，又穩住身體。"],[1716,1750,"融合與爆裂","紅再衝一次。兩股力量在湖心僵持，火星和水珠一起往內收。湖面忽然一暗，29.39 秒核心炸開。"],[1831,1885,"花島接住了牠們","紅先著地，藍晚了半拍。兩隻累得攤平，紫色水滴跟著落下。"],[1907,1948,"小史萊姆誕生","紫色水滴彈成一隻小史萊姆。小傢伙落回草地，壓低身體，朝紅的頭頂跳過去。"],[1994,1997,"歪掉的皇冠","33.24 秒，小史萊姆一屁股砸歪紅的皇冠，33.85 秒彈回草地。34.10 秒，紅放聲大笑，藍輕輕一笑。鏡頭拉遠，三隻一起沐浴在夕陽裡。"]];
+const $=s=>document.querySelector(s), video=$('video'), end=i=>shots[i+1]?.[0]??2100;
 let index=-1,repeat=-1,frame=0;
 const pad=(n,k=2)=>String(n).padStart(k,'0'),stamp=f=>'00:'+pad(Math.floor(f/60))+':'+pad(f%60);
 const cards=shots.map(([first,poster,title,desc],i)=>{
@@ -106,9 +106,9 @@ const cards=shots.map(([first,poster,title,desc],i)=>{
   $('#cuts').append(node);return node;
 });
 function display(n,follow=true){
-  frame=Math.max(0,Math.min(1799,n));
+  frame=Math.max(0,Math.min(2099,n));
   $('#time').textContent=stamp(frame);
-  $('#idx').textContent=pad(frame,4)+' / 1799';
+  $('#idx').textContent=pad(frame,4)+' / 2099';
   let i=0;while(i<shots.length-1&&shots[i+1][0]<=frame)i++;
   if(i===index)return;
   if(index>=0)cards[index].removeAttribute('aria-current');
@@ -125,7 +125,7 @@ function display(n,follow=true){
 }
 function setLoop(i){repeat=i;$('#repeat').setAttribute('aria-pressed',String(i!==-1))}
 function seek(n){
-  const f=Math.max(0,Math.min(1799,n));
+  const f=Math.max(0,Math.min(2099,n));
   if(repeat>=0&&(f<shots[repeat][0]||f>=end(repeat)))setLoop(-1);
   display(f);video.currentTime=(f+.12)/60;
 }
@@ -150,7 +150,7 @@ if('requestVideoFrameCallback' in video){
 video.addEventListener('seeked',()=>{if(!video.seeking)refresh(video.currentTime)});
 video.addEventListener('play',()=>{$('#play').textContent='Ⅱ 暫停'});
 video.addEventListener('pause',()=>{$('#play').textContent='▶ 播放'});
-video.addEventListener('ended',()=>{if(repeat>=0){seek(shots[repeat][0]);start()}else display(1799)});
+video.addEventListener('ended',()=>{if(repeat>=0){seek(shots[repeat][0]);start()}else display(2099)});
 video.addEventListener('error',()=>{$('#error').style.display='block'});
 $('#play').onclick=toggle;
 $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);

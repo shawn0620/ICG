@@ -1,0 +1,33 @@
+{
+  "sha256": "f442a70db63a4d996c2b5d8d8cfcb063f5ea5cbf74fdbe85e2776b037811a389",
+  "clip_sha256": "9b1b80e04da0436d3c9664b6a08b45f4eafb97cc5dbd1e4dc81d21f084e34148",
+  "size": [
+    1920,
+    1080
+  ],
+  "seconds": 35,
+  "checked_video_pts": 2100,
+  "video_hz": 60,
+  "clip_frames": 555,
+  "repeated": [],
+  "flat": [],
+  "audio_hz": 48000,
+  "decoded_samples": 1680000,
+  "peak": 0.7108216285705566,
+  "Dragon.mp4": {
+    "frames": 240,
+    "first": 96,
+    "sha256": "e328aa36afbc84806cbd0f036e89995b65771f46ab5bb488e2023e782d1141ad"
+  },
+  "Breath.mp4": {
+    "frames": 273,
+    "first": 855,
+    "sha256": "b135dce039d75900b605230a9090ff1a7f917f72115c58a91fc94d340e87e8ba"
+  },
+  "Clash.mp4": {
+    "frames": 420,
+    "first": 1398,
+    "sha256": "065d86ee669e619bf80187c1df64adc3980eb9e8844b88ebeee2c9f38f18d4b9"
+  },
+  "mix_correlation": 0.999854
+}

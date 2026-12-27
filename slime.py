@@ -3,6 +3,7 @@ import realm
 import caldera
 import updraft
 import vortex
+from timing import clash_frame, flow_offset
 import numpy as np, moderngl as gl, imageio_ffmpeg as iof, subprocess, sys, os, argparse
 from math import pi, cos, sin, atan2, sqrt, exp, radians, floor
 from pathlib import Path
@@ -231,7 +232,7 @@ flat out int k;
 uniform float bore,playhead;
 uniform vec4 spine[49];
 uniform mat4 vp;
-uniform float t;
+uniform float t,flowTime;
 
 uniform vec4 waves[4];
 void main(){
@@ -262,6 +263,28 @@ void main(){
         float f=pow(.5+.5*q.y,1.7);
         float w=sin(6.45*t+q.y*4.+float(k));
         P+=m*vec3(.046*w*f,.038*(1.-q.y*q.y)*sin(q.x*5.+t*6.)*f,.029*w*f);
+    }
+    if(k==40 && playhead>20.977 && playhead<21.227){
+        // Pull just the lower right flank back from the blade plane.
+        // Differentiate this displacement to bend highlights with the gel.
+        vec3 up=vec3(-.43589,.9,0.);
+        vec3 across=vec3(.9,.43589,0.);
+        vec3 plane=up-vec3(0.,0.,.119);
+        vec3 r=P-origin;
+        float squeeze=smoothstep(20.995,21.037,playhead)*(1.-smoothstep(21.067,21.114,playhead));
+        float returnTime=max(0.,playhead-21.104);
+        squeeze-=.27*exp(-23.*returnTime)*sin(54.*returnTime)*(1.-smoothstep(21.177,21.227,playhead));
+        float f=clamp((-dot(r,plane)-.242)/.559,0.,1.);
+        float flank=f*f*(3.-2.*f);
+        float a=dot(r,across)-.211;
+        float wave=exp(-a*a/.124);
+        float pull=.062+.226*wave;
+        float k1=squeeze*pull;
+        vec3 gradient=-k1*(6.*f*(1.-f)/.559)*plane
+                     -squeeze*flank*(.452/.124)*a*wave*across;
+        P+=up*(k1*flank);
+        N=normalize(N-gradient*dot(up,N)/max(.16,1.+dot(up,gradient)));
+        localView=inverse(m)*(P-eye);
     }
     if(k==47){
         // A closed, variable inner-radius torus. The opening is also present
@@ -313,7 +336,7 @@ flat in int k;
 uniform mat4 lightspace;
 uniform vec3 eye,sun,magic,red,ice,source0,source1;
 uniform vec4 waves[4];
-uniform float t,shock,flare,blue,playhead;
+uniform float t,shock,flare,blue,playhead,flowTime;
 uniform int passid;
 uniform vec2 resolution;
 uniform sampler2D shadowTex,mirrorTex;
@@ -359,7 +382,7 @@ vec3 dividedSky(vec3 ray){
     for(int layer=2;layer>=0;--layer){
         float L=float(layer), z=-7.5-3.2*L;
         vec2 world=eye.xy+ray.xy*((eye.z-z)/max(.15,-ray.z))-vec2(-16.582,10.162);
-        float s=dot(world,tangent), h=dot(world,normal)+.16*z;
+        float s=dot(world,tangent), h=dot(world,normal)-.119*z+.011;
         float age=dt-.013*abs(s)-.035*L;
         float open=smoothstep(-.016,.37,age);
         float wake=exp(-abs(age)*18.);
@@ -452,17 +475,28 @@ vec3 mascot(vec3 h,vec3 p,int who){
     col=mix(col,vec3(1.,.89,.74),.49*(1.-smoothstep(.86,1.05,length(vec2(uv.x*1.4,(uv.y+.76)*2.36)))));
     float focus=who==1?smoothstep(16.068,16.411,t)*(1.-smoothstep(19.672,20.249,t)):0.;
     float held=focus*(1.-smoothstep(.71,1.306,m.z));
+    float duel=who<2 ? smoothstep(23.215,23.311,playhead)*(1.-smoothstep(24.18,24.38,playhead)) : 0.;
+    // Cast a shadow across the brow while the skin bounces light from
+    // the opponent. A hard edge on the iris catches the release.
+    float strain=duel*(.51+.49*min(1.,m.x*1.7));
+    col=mix(col,col*vec3(.54,.53,.73),strain*smoothstep(-.07,.30,uv.y+.117*a.x));
+    col+=duel*(who==0?vec3(.018,.156,.236):vec3(.265,.071,.016))*
+            smoothstep(.38,.86,(who==0?uv.x:-uv.x))*(1.-.62*uv.y);
     // A neutral, downturned lid is independent of the smiling blink in the coda.
     col=mix(col,vec3(.054,.193,.467),.267*focus*smoothstep(-.114,.454,uv.y));
     vec2 cheek=(a-vec2(.487,-.258))*vec2(5.7,9.9);
-    col=mix(col,vec3(1.,.233,.361),.81*(1.-.855*focus)*exp(-dot(cheek,cheek)));
+    col=mix(col,vec3(1.,.233,.361),.81*(1.-.855*focus)*(1.-.63*duel)*exp(-dot(cheek,cheek)));
     col+=(1.-focus)*vec3(.37,.23,.18)*ellipse(cheek-vec2(.12,.06),vec2(.447,.19));
     col+=.36*(1.-focus)*disc(a-vec2(.619,-.244),.022);
     vec2 xy=a-vec2(.333,.017);
     float eyeH=who==1?.185:.214;
+    // Surprise comes from the lifted brows, gaze and open mouth.
+    // Neither the eye contour nor the pupil contracts.
+    float surprise=who==0?smoothstep(20.674,20.823,playhead)*(1.-smoothstep(21.31,21.622,playhead)):0.;
     float blink=m.x;
     float smile=m.w;
     float upper=xy.y+m.y*(-.94*xy.x-.093)+focus*(.09+.115*xy.x);
+    upper+=duel*(.098-.126*xy.x)*(1.-blink);
     if(who==1 && playhead>19.099 && playhead<19.15)upper+=.196;
     if(blink<.86){
         float irisH=eyeH*(1.-.928*blink);
@@ -476,10 +510,23 @@ vec3 mascot(vec3 h,vec3 p,int who){
         vec3 lens=mix(vec3(.129,.044,.218),iris,clamp(.43-.6*off.y,0.,1.));
         lens*=.73+.27*cos(4.2*rad);
         lens+=.32*iris*smoothstep(.31,.81,-off.y)*(1.-smoothstep(.7,1.,rad));
-        lens=mix(lens,vec3(.044,.014,.096),1.-smoothstep(.574*g.z,.65*g.z,rad));
+        if(who==0 && playhead>20.825 && playhead<21.2){
+            float track=smoothstep(20.825,21.021,playhead)*(1.-smoothstep(21.10,21.2,playhead));
+            float theta=atan(off.y,off.x+.00001);
+            float fibre=.441+.22*cos(61.*theta+rad*3.+.57*sin(24.*rad-31.*theta))+.184*sin(102.*theta-4.*rad)+.087*cos(13.*theta-5.*rad);
+            lens+=track*(vec3(.298,.124,.012)*(.41+fibre*.74)*
+                (1.-smoothstep(.5,.9,rad))+.27*iris*exp(-abs(rad-.67*g.z)*29.));
+        }
+        lens=mix(lens,vec3(.044,.014,.096),1.-smoothstep(.581*g.z,.654*g.z,rad));
         lens=mix(ink,lens,1.-smoothstep(.786,.998,length(e)));
-        lens=mix(lens,mix(vec3(1.12,2.71,3.07),vec3(.005,.104,.448),smoothstep(.52,.969,rad)),g.w);
-        lens+=white*disc(e-vec2(-.254*side,.351),.26);
+        lens=mix(lens,mix(vec3(1.12,2.71,3.07),vec3(.005,.104,.448),smoothstep(.52,.969,rad)),g.w*(1.-duel));
+        if(duel>0.){
+            float pulse=g.w*5.7;
+            lens+=duel*(.14+pulse)*iris*(.61*exp(-18.*abs(rad-.74))
+                     +.8*exp(-22.*abs(e.y+.366-.36*e.x))*(1.-smoothstep(.71,.93,rad)));
+        }
+        float close=who==0?smoothstep(21.008,21.051,playhead)*(1.-smoothstep(21.096,21.19,playhead)):0.;
+        lens+=white*disc(e-vec2(-.254*side,.351+.041*close),.26-.043*close);
         lens+=white*disc(e-vec2(.135*side,.52),.102);
         lens+=white*.84*disc(e-vec2(.314*side,-.436),.121);
         vec2 gleam=abs(e-vec2(-.24*side,-.526));
@@ -523,7 +570,15 @@ vec3 mascot(vec3 h,vec3 p,int who){
                 reflection+=vec3(.11,.56,.83)*exp(-abs(drip)*43.)*
                       smoothstep(.33,.74,abs(u))*inside*(1.-.21*k);
             }
-            lens+=reflection*shine;
+            float fade=smoothstep(21.015,21.046,playhead);
+            lens+=reflection*shine*(1.-fade);
+            float passTime=smoothstep(21.071,21.09,playhead);
+            float slashY=q.y-.43*q.x+.14*q.x*q.x+mix(1.91,-1.91,passTime);
+            float tail=exp(-abs(slashY-.19)*8.)+.53*exp(-abs(slashY-.446)*16.);
+            float blade=exp(-abs(slashY)*21.)+.68*exp(-abs(slashY-.066)*10.);
+            float hit=smoothstep(21.069,21.077,playhead)*(1.-smoothstep(21.085,21.098,playhead));
+            lens+=hit*(vec3(1.12,1.87,2.24)*blade+vec3(.039,.655,1.01)*tail+
+                       vec3(.035,.255,.39)*exp(-2.*abs(slashY)));
         }
         col=mix(col,ink,ellipse(xy-vec2(0.,.008),sc+vec2(.009,.012))*mix(1.,lid,m.y));
         col=mix(col,lens,alive);
@@ -536,20 +591,31 @@ vec3 mascot(vec3 h,vec3 p,int who){
     }
     float brow=xy.y-.274-.045*(1.-m.y)-.036*blink-m.y*.389*xy.x+xy.x*xy.x*1.88;
     brow=mix(brow,xy.y-.196+.068*blink-.465*xy.x+1.69*xy.x*xy.x,focus);
-    col=mix(col,ink,hairline(brow,.013+.006*focus)*(1.-smoothstep(.083,.134,abs(xy.x)))*(.17+.77*abs(m.y)));
+    brow=mix(brow,xy.y-.182+.075*blink-.53*xy.x+1.52*xy.x*xy.x,duel);
+    brow=mix(brow,xy.y-.332-.017*side+.182*xy.x+3.61*xy.x*xy.x,surprise);
+    col=mix(col,ink,hairline(brow,.013+.006*focus+.009*duel)*(1.-smoothstep(.083,.134,abs(xy.x)))*(.17+.77*abs(m.y)));
+    if(who==0 && playhead>21.052 && playhead<21.096){
+        float sweep=smoothstep(21.072,21.092,playhead);
+        float bd=uv.y-.56*uv.x+.579-.817*sweep;
+        float br=smoothstep(21.068,21.077,playhead)*(1.-smoothstep(21.085,21.096,playhead));
+        col+=br*vec3(.024,.372,.535)*exp(-abs(bd)*12.);
+        col+=br*vec3(.045,.127,.16)*exp(-abs(bd+.027)*94.)*smoothstep(.12,.161,length(xy));
+    }
     if(who==0 && playhead>21.064 && playhead<22.52){
-        vec2 nick=uv-vec2(.48,-.235);
+        vec2 nick=uv-vec2(.508,-.21);
         float line=abs(nick.y-.46*nick.x);
         float slash=(1.-smoothstep(.081,.16,abs(nick.x)))*smoothstep(21.064,21.113,playhead);
         col=mix(col,vec3(.67,.08,.119),slash*(1.-smoothstep(.006,.024,line)));
         col+=vec3(.24,.37,.46)*slash*(1.-smoothstep(.008,.018,abs(nick.y-.46*nick.x+.022)));
     }
     vec2 mouth=uv+vec2(0.,.18);
-    float width=.055+.108*smile+.047*held;
+    float width=mix(.055+.108*smile+.047*held,.072,surprise);
+    width=mix(width,.121+.038*m.z+.009*float(who==0)+.039*smile,duel);
     // An asymmetric corner lifts just before the cast.
     mouth.y-=.046*uv.x*smile*float(who==0);
     float curved=mouth.y-.07*smile*pow(min(1.1,a.x/width),2.);
     curved+=.018*held*pow(min(1.08,a.x/width),2.);
+    curved+=duel*(.027*pow(min(1.08,a.x/width),2.)+.018*uv.x);
     float halfH=.011+m.z*.094;
     vec2 lips=vec2(mouth.x/width,(curved+.38*halfH)/halfH);
     // While concentrating, a low, open jaw and gently lowered corners
@@ -565,11 +631,11 @@ vec3 mascot(vec3 h,vec3 p,int who){
     }
     if(who==0&&m.z>.37){
         float fang=1.-smoothstep(.143,.188,abs(abs(lips.x)-.57)+max(.0,.64-lips.y)*.31);
-        inner=mix(inner,white,fang);
+        inner=mix(inner,white,fang*(1.-surprise));
     }
     if(who<2 && playhead>23.25 && playhead<24.27){
         float bite=smoothstep(23.25,23.32,playhead)*(1.-smoothstep(24.12,24.27,playhead));
-        float band=(1.-smoothstep(.48,.79,abs(lips.y)))*(1.-smoothstep(.78,.92,abs(lips.x)));
+        float band=(1.-smoothstep(.58,.81,abs(lips.y)))*(1.-smoothstep(.78,.94,abs(lips.x)))*(1.-smoothstep(.69,.86,m.z));
         inner=mix(inner,vec3(.999,.941,.89),bite*band);
         inner=mix(inner,vec3(.52,.26,.35),bite*band*hairline(lips.y-.086*lips.x,.029));
     }
@@ -947,6 +1013,14 @@ void main(){
         h*=1.-.44*exp(-dot(d1,d1)*3.6-1.53*max(0.,source0.y-P.y-.4))-.39*exp(-dot(d2,d2)*3.65-1.53*max(0.,source1.y-P.y-.4));
     }
     if(k>=40&&k<=47)h=glassBody(n,v,sh);
+    if(k==40 && playhead>20.977 && playhead<21.114){
+        // A narrow moving reflection, limited to the edge facing the blade.
+        vec3 p=P-vec3(-16.582,10.162,0.);
+        float normalDistance=dot(p,vec3(-.43589,.9,-.119))+.011;
+        float timeGate=smoothstep(20.986,21.041,playhead)*(1.-smoothstep(21.076,21.11,playhead));
+        float bounce=exp(-5.7*abs(normalDistance))*timeGate;
+        h+=vec3(.023,.423,.641)*bounce*(.68+.51*pow(1.-abs(dot(n,v)),2.));
+    }
     if(k==47){
         h+=vec3(.128,.347,.461)*pow(1.-abs(dot(n,v)),1.45);
         h=mascot(h,q,1);
@@ -1064,6 +1138,7 @@ uniform vec3 shutter;
 uniform int handoff;
 uniform mat4 fromClip;
 uniform float focal,aperture,flash,time,beat,play;
+uniform vec4 duress;
 uniform bool twoBeat;
 in vec2 st;
 out vec4 outp;
@@ -1327,6 +1402,28 @@ void main(){
         graded.b*=1.-.362*hold;
         r=graded;
     }
+    if(duress.w>0.){
+        // Keep faces and the advancing front legible. Colour the spill
+        // from the winning element and let the lake darken as the core contracts.
+        vec2 d=(st-.5)*vec2(1.52,1.);
+        float rim=smoothstep(.185,.94,length(d));
+        float pressure=duress.x;
+        vec3 tint=pressure>0.?vec3(1.,.35,.066):vec3(.065,.56,1.);
+        r*=1.-duress.w*(.204+.18*abs(pressure))*rim;
+        r+=tint*abs(pressure)*.104*rim*(1.-r);
+        float hit=duress.y;
+        if(hit>.005){
+            vec2 axis=st-vec2(.5+.15*pressure,.50);
+            vec3 trail=vec3(0.);
+            for(int j=1;j<=4;j++)
+                trail+=textureLod(img,st-axis*(.021*float(j)*hit),1.).rgb;
+            r=mix(r,min(vec3(1.),trail*.25),rim*hit*.48);
+        }
+        float pinch=duress.z;
+        // Preserve a small luminous nucleus at the instant of compression.
+        float shadow=pinch*smoothstep(.043,.355,length(d));
+        r=mix(r,r*vec3(.454,.446,.69)+vec3(.022,.012,.041),shadow);
+    }
     r=mix(r,vec3(1.,.937,.86),flash);
     // Expose each moving camera along the pan. The second pass composites
     // at a soft traveling edge, so two faces never linger on top of each other.
@@ -1368,8 +1465,26 @@ VERT=VERT.replace('    if(k==68){',vortex.VERTEX+'\n    if(k==68){',1)
 FRAG=FRAG.replace('    if(k==69){',vortex.SURFACE+'\n    if(k==69){',1)
 
 
+# The arc continues forward through all three angles. The map has slope 1
+# at the outer handles so the live cameras either side keep their velocity.
+SLOW=np.array([[1255.,1255.],[1260.,1258.7],[1279.,1261.76],[1298.,1263.14],
+               [1320.,1265.72],[1330.,1270.]])
+def original_frame(frame):
+    frame=clash_frame(frame)
+    if frame<=1255: return frame
+    if frame>=1330: return frame-60
+    x,y=SLOW.T
+    slopes=(1.,.319,.098,.087,.191,1.)
+    i=np.searchsorted(x,frame,side="right")-1
+    d=x[i+1]-x[i]
+    u=(frame-x[i])/d
+    return (y[i]*(1.-u)**2*(1.+2.*u)+y[i+1]*u*u*(3.-2.*u)+
+            d*u*(1-u)*(slopes[i]*(1.-u)-slopes[i+1]*u))
+
 class Render:
     def __init__(self,width,two_beat=False):
+        import foam
+        foam.install()
         self.two_beat=two_beat
         self.ctx=g=gl.create_standalone_context(require=330)
         print(g.info['GL_RENDERER'],flush=True)
@@ -1412,7 +1527,7 @@ class Render:
                 self.grid[key]=ib,vao
             ib,vao=self.grid[key];ib.write(np.asarray(part,dtype='f'))
     def frame(self,t,effects=True,measure=False):
-        t=track_time(t)
+        t=track_time(original_frame(t*60.)/60.)
         for cut,span,x,y in CUTS:
             if abs(t-cut)<span:
                 # Sample both sides at playback speed on entry and exit, easing
@@ -1469,6 +1584,7 @@ class Render:
         m['lightspace'].write(light.T.copy())
         m['sun']=tuple(sun);m['magic']=tuple(scene.star);m['flare']=scene.glow
         m['blue']=scene.flashlight;m['red']=tuple(scene.flame);m['ice']=tuple(scene.ice);m['t']=t
+        m['flowTime']=t+flow_offset(output_time(t))
         for i in range(2):
             m['source'+str(i)]=tuple(scene.actors[i] if i<len(scene.actors) else V(0,50,0))
         rip=(scene.ripples[-4:]+[(0.,0.,0.,0.)]*4)[:4]
@@ -1519,6 +1635,7 @@ class Render:
         self.post['play']=output_time(seconds)
         self.post['beat']=beat
         self.post['flash']=scene.flash
+        self.post['duress']=getattr(scene,'duress',(0.,0.,0.,0.))
         self.post['shutter']=ramp
         self.post['handoff']=phase
         self.previous.use(3)
@@ -1807,32 +1924,42 @@ def breath_state(t):
 
 def mouth_vapour(g,t,b):
     # One emitter at the positive local X corner, screen right in the focus shots.
-    if not (16.723<t<17.625 or 18.809<t<19.527 or 19.74<t<20.2):return
-    if t<17.625:
-        start,stop,life,volume=16.743,17.194,.388,1.
-    elif t<19.527:
-        start,stop,life,volume=18.85,19.381,.302,.731
+    if not 16.098<t<20.2:return
+    if t<19.742:
+        # Emitter lives on the caster's clock across both sides of the leaf cut.
+        # A live wisp remains at the lip until the instant the jet takes over.
+        start,stop=16.098,SHOT
+        zoom=smooth(18.363,18.737,t)
+        life=.382-.065*zoom
+        volume=(.965-.204*zoom)*(.958+.053*cos(7.4*t))
+        pressure=.53+.47*smooth(16.138,16.68,t)
+        pressure*=1.-smooth(SHOT,SHOT+.176,t)
     else:
         start,stop,life,volume=19.757,19.933,.23,.586
+        pressure=1.
     opening=g.mood[1,2]
     held=window(t,16.068,16.411,19.672,20.249)*(1.-smooth(.71,1.306,opening))
     width=.055+.108*g.mood[1,3]+.047*held
     half_height=.011+.094*opening
     corner=b.world((.969*width,-.18-.38*half_height-.016*held,1.058))
-    for j in range(50):
+    # Timed pool: enumerate only births still alive rather than a finite burst.
+    first=max(0,int((t-life-start)/.012))
+    last=int((min(t,stop)-start)/.012)+1
+    for j in range(first,last):
         born=start+.012*j+.009
         a=(t-born)/life
         if not .0<a<1. or born>stop:continue
-        env=window(born,start,start+.047,stop-.073,stop)
+        env=pressure*smooth(start,start+.047,born)
+        if start>SHOT:env*=smooth(stop,stop-.073,born)
         mass=env*(1.-a**1.52)*smooth(1.,.593,a)
         r=(.022+.156*a+.081*a*a)*(.978+.169*sin(j*1.861))*volume**.52
         outward=1.034*a-.156*a*a+.092*a*sin(10.97*a+1.52)
         climb=-.103*sin(pi*a)+.459*a**2+.081*a*sin(14.*a+1.)
         disp=b.r@V(outward,climb,.363*a+.154*sin(2.765*a))
         # As the head tilts up, let the escaping wisp drift below the eye.
-        deflect=window(t,19.139,19.355,19.475,19.516)
+        deflect=window(t,19.139,19.355,19.547,19.699)
         q=corner+disp*volume+V(.086,-.249,0.)*deflect*a
-        mass*=1.-.47*deflect*a
+        mass*=1.-.213*deflect*a
         g.spark(q,r,'edfaff',1.097*mass,6,.44+sin(7.1*a+j*.113)*2.,1.34)
         if j%2:
             g.spark(q+b.r@V(.037*a,.061*a*sin(15.*a),.033*a),r*.81,
@@ -2120,19 +2247,25 @@ GATE=V(2.4,2.24,0.)
 ROCK_FACE=V(17.8,5.16,-.55)
 LENGTH=4.995
 
+# One world-space velocity through the seal, the ring and the rock face.
+# Keep the two contact cues fixed by moving the launch mark back up the lake.
+RELEASE=2.184
+DRAGON_SPEED=(float(ROCK_FACE[0])-float(GATE[0]))/(STRIKE-PASSAGE)
 def snout_x(s):
-    age=s-PASSAGE
-    # The face reaches the centre of the ring first, then accelerates uphill.
-    return 2.4+6.7*age+max(0.,age)**2*(15.4-6.7*1.04)/1.04**2
+    return float(GATE[0])+DRAGON_SPEED*(s-PASSAGE)
+
+SEAL_X=snout_x(RELEASE)
 
 def flight_point(x,s):
     curve=smooth(2.82,17.8,x)
     before=smooth(1.58,-2.98,x)
-    y=2.24+2.92*curve+before*(.491*sin(x*1.36-s*4.957)-.358)
+    # Keep the neck flexing at the original cadence on the longer flight.
+    dx,dt=x-SEAL_X,s-RELEASE
+    y=2.24+2.92*curve-before*(.412+.37*cos(dx*.782-dt*4.89))
     # The tail follows the same bank through the pass as the head.
     sweep=smooth(3.12,7.634,x)*smooth(17.52,11.314,x)
     y+=.73*sweep*sin((x-3.84)*.664)
-    z=-.55*curve+.516*before*cos(x*1.45-s*3.613)+1.96*sweep*sin(.589*(x-3.67))
+    z=-.55*curve+.42*before*sin(dx*.74-dt*3.6)+1.96*sweep*sin(.589*(x-3.67))
     return V(x,y,z)
 
 def dragon_frame(x,s):
@@ -2208,16 +2341,17 @@ def dragon_head(g,t,s,pos,frame,size):
             g.spark(skull.world(p),size*.037,'ffdd87',1.31-a,3,.065,2.87)
 
 def fire_dragon(g,t,s):
-    if s<=2.184 or s>=5.151:return
+    if s<=RELEASE or s>=5.151:return
     head=snout_x(s)
-    strength=window(s,2.184,2.595,4.809,4.978)
+    strength=window(s,RELEASE-.014,RELEASE+.077,4.809,4.978)
     size=(.894+.206*smooth(3.952,4.726,s))*strength
     x=head-.85*size
     pos,frame=dragon_frame(x,s)
     if size>.008:dragon_head(g,t,s,pos,frame,size)
     spine=[]
-    body_strength=window(s,2.25,2.72,4.91,5.146)
-    length=LENGTH*(.106+.894*smooth(2.45,3.181,s))
+    body_strength=window(s,RELEASE+.032,RELEASE+.104,4.91,5.146)
+    # Unspool the tail from the moving front. Never grow it back into the caster.
+    length=min(LENGTH,max(.001,x-.19*size-SEAL_X))
     for k in range(49):
         u=k/48.
         at=x-.19*size-u*length
@@ -2334,7 +2468,7 @@ def wyrm_shot(g,t,s):
     if s<3.207:
         wind=window(s,1.643,2.158,2.253,2.461)
         leap=window(s,2.18,2.399,2.542,2.873)
-        x=-2.24-7.186*smooth(1.625,2.355,s)
+        x=blend(-2.24,SEAL_X-1.225,smooth(1.63,RELEASE,s))
         turn=smooth(1.63,1.805,s)
         r=body(g,t,0,x,.316*leap,.046*sin(4*t)*(1.-turn),
                blend(.688+.073*sin(2.63*t),.657+.661*leap,turn),
@@ -2346,7 +2480,7 @@ def wyrm_shot(g,t,s):
             # Keep the defender and landing spray alive until the moving
             # camera has actually cleared them, including their reflections.
             intro(g,t,continuation=True)
-        summoning=window(s,1.833,2.349,2.637,3.036)
+        summoning=window(s,1.833,RELEASE,2.484,2.821)
         seal(g,t,V(x+1.225,1.448,0),1.218*summoning,True,Y(1.47))
         g.ripple(V(x,.017,.0),max(0.,s-1.689),.62)
         for j in range(57):
@@ -2357,11 +2491,12 @@ def wyrm_shot(g,t,s):
     if s>=2.43 and s<4.774:
         blue_ring(g,t,s)
     fire_dragon(g,t,s)
-    if 2.389<s<4.643:
+    if RELEASE<s<4.643:
         # Lift two fans of water off the wave crests below the dragon.
-        w=window(s,2.398,2.691,4.328,4.64)
+        w=window(s,RELEASE,2.318,4.328,4.64)
         for j in range(108):
             age=(s*2.77+j*.618)%1*.358
+            if s-age<RELEASE:continue
             p=flight_point(snout_x(s-age)-.36,s-age)
             side=1. if j%2 else -1.
             p[1]=.037
@@ -2396,16 +2531,25 @@ def wyrm_shot(g,t,s):
                     line(g,p,p+V(-.036,.531*sin(a+.714),.621*cos(a+.714))*crack,.022*crack,GOLD)
                 prev=p
     g.eclipse=.191*window(s,1.92,2.47,3.91,4.731)
-    if s<2.346:
-        f=smooth(1.632,2.346,s)
-        at=r.p+V(.081+.682*f,.138+.163*f,.0)
-        return at+V(1.71-.756*f,.336-.638*f,4.18+.897*f),at,32.7+2.723*f,.033-.117*f
     if s<3.196:
-        f=smooth(2.406,3.215,s)
-        a=flight_point(snout_x(s),s)
-        at=a+V(-.367-1.18*f,.032,0)
-        eye=at+V(.638+1.41*f,.106+.086*f,5.129+.421*f)
-        return eye,at,37.7+4.013*f,-.139+.194*f
+        f=(s-2.346)/(3.196-2.346)
+        at=flight_point(snout_x(s),s)+V(-1.204-.731*f,.035,0)
+        offset=V(.638+1.41*f,.106+.086*f,5.129+.421*f)
+        lens,bank=37.7+4.013*f,-.139+.194*f
+        if s<2.53:
+            # Pick up the snout as it crosses the launch framing. A soft
+            # maximum on X keeps the follow camera from racing past it.
+            prep=smooth(1.632,2.346,s)
+            anchor=r.p+V(.081+.682*prep,.138+.163*prep,0.)
+            u=smooth(2.205,2.53,s)
+            dx=at[0]-anchor[0]
+            at=blend(anchor,at,u)
+            width=.45
+            at[0]=anchor[0]+max(0.,dx)+max(0.,width-abs(dx))**2/(4.*width)
+            offset=blend(V(1.71-.756*prep,.336-.638*prep,4.18+.897*prep),offset,u)
+            lens=blend(32.7+2.723*prep,lens,u)
+            bank=blend(.033-.117*prep,bank,u)
+        return at+offset,at,lens,bank
     if s<4.178:
         # Start three-quarters to see the emerging aperture. Track along the
         # side of the dragon, then yaw onto the axis through the opening.
@@ -2418,12 +2562,12 @@ def wyrm_shot(g,t,s):
     if s<STRIKE:
         # Chase the tail through the same hole and follow the wyrm up the slope.
         u=(s-4.178)/(STRIKE-4.178)
-        follow=smooth(4.35,4.88,s)
+        follow=smooth(4.178,STRIKE,s)
         start=V(-3.29,2.405,.405)
-        eye=blend(start,V(8.,4.12,1.55),.353*u+.647*u*u)
+        eye=blend(start,V(8.,4.12,1.55),.921*u+.079*u*u)
         eye[2]=.405*(1.-smooth(4.178,4.438,s))+1.55*smooth(4.624,4.88,s)
         eye[1]=2.405-.164*smooth(4.178,4.41,s)+1.879*smooth(4.619,4.88,s)
-        at=blend(V(5.02,2.38,-.064),ROCK_FACE,follow)
+        at=blend(V(snout_x(4.178),2.38,-.064),ROCK_FACE,follow)
         at[2]+=.51*sin(pi*u)*cos(8.*u)
         return eye,at,54.28-8.819*u,-.011-.087*sin(pi*u)
     dt=s-STRIKE
@@ -2910,32 +3054,40 @@ def counter(g,t):
     tangent=V(.90,.43589,0.)
     normal=V(-.43589,.90,0.)
     alarm=smooth(20.496,20.937,sec)
-    evade=smooth(20.951,21.122,sec)
-    bend=window(sec,20.954,21.112,21.196,21.487)
-    slip=window(sec,20.943,21.156,21.72,22.491)
+    evade=smooth(20.949,21.109,sec)
+    bend=window(sec,20.991,21.099,21.14,21.461)
+    launch=smooth(20.993,21.038,sec)
+    slip=window(sec,20.944,21.158,21.72,22.491)*launch
     straighten=smooth(21.382,21.999,sec)
-    flinch=window(sec,21.022,21.063,21.109,21.231)
+    # Keep the lids open until the trailing edge has passed.
+    flinch=window(sec,21.097,21.122,21.139,21.231)
     grin=smooth(21.587,21.953,sec)
     laugh=window(sec,21.918,22.029,22.37,22.61)
     ha=sin(2*pi*(sec-21.963)*5.56)
-    scale=1.+.078*alarm*(1.-evade)-.14*bend+.042*slip+.106*ha*laugh
-    pos=origin+V(-1.39*slip-.24*bend,.745*slip+.094*bend+.079*laugh*ha,
-                 -.27*evade+.142*grin)
-    yaw=-.04+.086*alarm+.928*bend+.502*slip*(1.-straighten)+.19*grin
-    pitch=-.021+.132*bend-.096*slip-.19*laugh+.067*laugh*ha
-    roll=-.813*bend-.223*slip+.14*straighten+.075*laugh*cos(sec*27.)
-    mood=(max(flinch,.957*laugh),.28+.46*alarm-.59*grin,
-          .096+.368*alarm-.351*flinch+.574*grin+laugh*(.251+.395*ha),
-          .24-.222*alarm+.922*grin)
-    gaze=(.067+.141*slip,-.112+.16*alarm,.965-.598*alarm+.412*straighten,0.)
+    scale=1.+.078*alarm*(1.-evade)-.129*bend+.024*slip+.106*ha*laugh
+    pinch=window(sec,20.977,21.037,21.067,21.114)*launch
+    # Clear the cutting plane upwards and to screen left. Keep the
+    # rebound on this side until the blade has passed through the clouds.
+    pos=origin+V(-1.306*slip-.103*bend,.843*slip+.169*bend+.079*laugh*ha,
+                 -.293*evade+.142*grin)-normal*(.087*pinch)
+    yaw=-.04+.086*alarm-.219*bend+.316*slip*(1.-straighten)+.19*grin
+    pitch=-.021+.082*bend+.049*slip-.19*laugh+.067*laugh*ha
+    roll=.203*bend+.087*slip-.117*straighten+.075*laugh*cos(sec*27.)
+    caught=window(sec,20.674,20.823,21.31,21.622)
+    mood=(max(flinch,.957*laugh),.28+.46*alarm-.59*grin-1.511*caught,
+          .096+.368*alarm-.351*flinch+.574*grin+laugh*(.251+.395*ha)+.349*caught*(1.-flinch),
+          (.24-.222*alarm+.922*grin)*(1.-caught))
+    look=.067+.103*slip-.196*smooth(21.055,21.097,sec)
+    # The pupil has a fixed proportion of the eye throughout the dodge.
+    gaze=(look,-.112+.16*alarm-.181*bend,.965,0.)
     actor=jelly(g,t,0,pos,yaw,pitch,roll,scale,1.,mood,gaze,.165+.791*bend+.633*grin,bend+.6*laugh)
-    # The tip passes within a fin's width, propagating into both cloud layers.
+    # Keep the cutting edge under the airborne caster through the pass.
     age=sec-21.067
-    if -.078<age<.52:
-        z=-33.*age
-        centre=origin+V(.088,-.064,z)-normal*(.16*z)
+    if -.115<age<.52:
+        z=-33.*age-.317*window(sec,21.024,21.056,21.065,21.103)
+        centre=origin+V(.005,-.010,z)+normal*(.119*z*smooth(1.69,-1.23,z))
         extent=1.96+4.32*smooth(.019,.342,age)
-        sweep=unit(normal*(.47-.331*smooth(.0,.19,age))+V(0.,0.,-1.))
+        sweep=unit(-normal*(.163-.044*smooth(.0,.19,age))+V(0.,0.,-1.))
         basis=np.stack([tangent,sweep,np.cross(tangent,sweep)],axis=1)
         g.geom('sickle',centre,extent,'15d8ff',67,basis)
         for j in range(53):
@@ -2943,9 +3095,10 @@ def counter(g,t):
             tip=centre+extent*(u*tangent-.53*u*u*sweep)
             g.spark(tip,extent*(.024+.061*(1.-u*u)),CYAN,.94)
             if j%3:continue
-            length=.29+.78*(j*.638%1)
+            length=(.29+.78*(j*.638%1))*(.13+.87*smooth(21.108,21.314,sec))
             drift=-sweep*length
-            g.geom('drop',tip+drift*.49,V(.038,.55*length,.033),'a6ffff',44,fit(drift))
+            thin=.24+.76*smooth(21.108,21.314,sec)
+            g.geom('drop',tip+drift*.49,V(.038*thin,.55*length,.033*thin),'a6ffff',44,fit(drift))
             g.spark(tip,.092,MOON,.93,1,j+t)
     if .198<age<1.052:
         # Curling spindrift on both edges of the opening conveys its depth.
@@ -2955,16 +3108,16 @@ def counter(g,t):
             if q<=0:continue
             side=1. if i%2 else -1.
             gap=(1.63+.4*cos(.59*x))*smooth(.0,.322,q)+q*.99
-            centre=origin+V(0.,0.,-7.5)+tangent*(x+q*.84*sin(i))+normal*(1.20+gap*side)
+            centre=origin+V(0.,0.,-7.5)+tangent*(x+q*.84*sin(i))+normal*(-.904+gap*side)
             g.spark(centre,.072+.096*(i*.29%1),MOON if i%3 else CYAN,
                     .93*smooth(.64,.124,q),1,sec*1.45+i)
-    for j in range(43):
+    for j in range(23):
         a=j*2.4
-        flight=age-.041*(j*.381%1.)
+        flight=age-.028*(j*.381%1.)
         if not 0.<flight<.46:continue
-        v=V(2.16*cos(a)+1.49,1.36*sin(a)-1.73,-4.2-4.26*(j*.16%1.))
-        u=origin+V(-.364,.091,.21)
-        g.launch(u,v,flight,.048+.017*sin(j),GOLD if j%2 else CYAN,1.38*(1.-flight*1.7),5)
+        v=V(3.42*cos(a)-.812,3.01*sin(a)-1.31,-1.1-4.26*(j*.16%1.))
+        u=origin+V(-.411+.137*cos(a),-.197+.122*sin(a),-.071)
+        g.launch(u,v,flight,.017+.009*sin(j),GOLD if j%2 else CYAN,.928*(1.-flight*1.7),5)
     # Flame spirals begin on the last laugh, carrying the cut into the duel.
     feed=smooth(22.157,22.518,sec)
     if feed>.002:
@@ -2975,15 +3128,45 @@ def counter(g,t):
             p=pos+V(cos(a)*(1.04+.51*u),-.81+u*1.944,sin(a)*.8-.526)
             g.spark(p,.215*feed,GOLD if j%2 else FIRE,(1.-u)*feed*1.67,3,1.,2.87)
     g.flash=.126*flinch
+    if 21.02933332<=sec<21.05233332:
+        # Film from the sword side, looking past the real blade in the
+        # foreground at the contact line on the receding caster.
+        u=(sec-21.02933333)/.023
+        at=origin+V(-.33+.204*u,.421-.108*u,.54-.339*u)
+        eye=at+V(3.539,.986-.324*u,2.216+.261*u)
+        return eye,at,35.52-.343*u,-.164+.033*u
+    if 21.05233332<=sec<21.09533332:
+        # Track the threatened cheek with room for the actual blade.
+        u=(sec-21.05233333)/.043
+        x=.333
+        y=.017
+        z=sqrt((1.-.208*y)**2*(1.-y*y)-x*x)
+        f=(.5+.5*y)**1.7
+        w=sin(6.45*t+y*4.+40.)*f
+        q=V(x+.046*w,y+.038*(1.-y*y)*sin(5*x+6*t)*f,z+.029*w)
+        pupil_pos=actor.world(q)
+        at=blend(pupil_pos,pos+V(.359+.156*u,-.292-.063*u,.28),.513+.094*u)
+        eye=at+V(.446+.069*u,.038+.391*u,2.305+.243*u)
+        return eye,at,26.544+1.92*u,-.075+.043*u
+
     focus=smooth(20.24,20.839,sec)
     widen=smooth(20.893,21.398,sec)
     laughshot=smooth(21.718,22.008,sec)
-    at=origin+V(.017,.041+.253*widen,0)
+    at=origin+V(-.577*slip,.492*slip+.057*widen,0)
     at=blend(at,pos+V(.037,.025,.082),.893*laughshot)
     at+=V(.063*cos(114.*age),.046*sin(104.*age),0)*flinch
-    dist=4.118-1.665*focus+5.11*widen-3.781*laughshot
+    dist=4.118-1.665*focus+5.11*widen-3.781*laughshot+2.3*window(sec,21.01,21.092,21.134,21.357)
     eye=at+V(.071-.828*widen+1.292*laughshot,.114-.441*widen-.16*laughshot,dist)
-    return eye,at,32.8-8.81*focus+15.91*widen-6.78*laughshot,-.018+.066*bend+.051*flinch
+    lens=32.8-8.81*focus+15.91*widen-6.78*laughshot
+    bank=-.018+.066*bend+.051*flinch
+    if 20.872<sec<21.02933332:
+        u=smooth(20.872,20.991,sec)
+        v=smooth(20.99,21.062,sec)
+        at=blend(at,origin+V(.027*v,.047-.093*v,.063),u)
+        eye=blend(eye,at+V(-.175-.241*v,.048+.313*v,4.731),u)
+        lens=blend(lens,33.21,u)
+        bank+=.041*u
+    return eye,at,lens,bank
 
 
 
@@ -3050,33 +3233,80 @@ def meadow(g,t):
         q=MID+V(3.62*cos(a)+.167*sin(t),.2+((.56*j+.348*t)%2.1),1.28*sin(a)-.77)
         g.spark(q,.104,'ffe285',.76+.45*sin(j+4.5*t),1,a+t)
 
-# The roots stay planted on the lake. Each caster briefly forces the
-# moving contact into the opponent's half, before it collapses at centre.
-CONTEST=(23.26,23.54,23.86,24.16)
+# Timings of the short impacts in the finished movie, separate from the
+# slowed simulation. Positive X means that red is gaining ground.
+CONTEST=(1482.,1568.,1672.,1720.)
+def contest_frame(sec):
+    return 60.*(sec+1.+flow_offset(sec)/.55)
+
+# Each side gets a check and a second effort before the return to centre.
+# Keys are in screen frames to keep reversals out of the facial inserts.
+_FORCE=((1470,0.),(1482,0.),(1494,-.38),(1505,-.18),(1528,-.48),
+        (1547,-.25),(1554,.26),(1568,2.16),(1576,1.76),(1594,2.34),
+        (1604,2.21),(1621,2.31),(1648,1.78),(1656,1.12),(1672,-2.14),
+        (1680,-1.66),(1693,-2.28),(1704,-2.16),(1710,-1.74),
+        (1720,.50),(1726,-.37),(1732,.23),(1740,0.))
 def pressure_centre(sec):
-    lock=window(sec,23.218,23.277,24.231,24.385)
-    red=window(sec,23.278,23.546,23.557,23.755)
-    blue=window(sec,23.609,23.84,23.881,24.112)
-    fight=1.017*red-1.073*blue
-    dx=fight+lock*(.077*sin(sec*58.)+.043*sin(sec*82.))
-    return MID+V(dx,1.976+lock*(.485+.11*cos(sec*20.)+.17*fight),lock*(.12+.105*cos(27.*sec)))
+    k=contest_frame(sec)
+    lock=window(k,1474,1482,1741,1755)
+    dx=0.
+    for (a,start),(b,end) in zip(_FORCE,_FORCE[1:]):
+        if a<=k<b:
+            dx=blend(start,end,smooth(a,b,k))
+            break
+    load=min(1.,abs(dx)/2.25)
+    dx+=lock*(.048*sin(.68*k)+.024*sin(1.26*k))
+    dy=lock*(.495-.539*load+.094*cos(.141*k)+.24*window(k,1710,1721,1728,1743))
+    return MID+V(dx,1.976+dy,lock*(.168+.117*cos(.081*k)))
+
+def backwash(g,k,p,weight):
+    # A bow wave wraps the defending side of the barrier. Filaments are
+    # anchored to the meeting point, trailing towards the pressed caster.
+    if weight<.035:return
+    side=1 if p[0]>MID[0] else -1
+    tint='74edff' if side>0 else 'ff9430'
+    for j in range(3):
+        phase=(k*.036+j/3)%1.
+        power=weight*sin(pi*phase)**.65
+        level=.50+1.21*phase
+        pts=[]
+        for i in range(19):
+            a=(i-9)*.145
+            pts.append(p+V(side*(.18+level*(cos(a)-.58)),
+                           level*sin(a),.51+.14*cos(a)))
+        for i in range(18):
+            w=.028*power*sin(pi*(i+.5)/18.)**.7
+            line(g,pts[i],pts[i+1],w,tint,7)
+            g.spark(pts[i],.127*power,tint,.44*power)
+    for j in range(38):
+        age=(k*.0407+j*.61803399)%1.
+        sign=1. if j%2 else -1.
+        q=p+V(side*(.196+.42*age+1.84*age*age),
+              sign*(.19+(.87+.86*sin(45.*j)**2)*age**.63),
+              -.37+.38*cos(j*2.4))
+        power=weight*(1.-age)*sin(pi*age)**.52
+        v=V(side*(.61+4.53*age),sign*(1.23+.33*cos(j)),.11)
+        g.geom('drop',q,V(.034,.284,.033)*power,tint,7,fit(v))
+        g.spark(q,.15*power,tint,.96*power)
 
 def crossfire(g,sec,p):
     lock=window(sec,23.225,23.27,24.207,24.386)
     if lock<.001:return 0.
+    k=contest_frame(sec)
+    backwash(g,k,p,smooth(.96,2.18,abs(p[0]-MID[0])))
     punch=0.
-    # These short wave fronts expand from where the spells actually met.
     for i,hit in enumerate(CONTEST):
-        dt=sec-hit
-        if dt<0. or dt>.366:continue
-        centre=pressure_centre(hit)
-        power=(1.,.63,.83,1.01)[i]
-        punch=max(punch,power*exp(-dt*14.))
+        dt=(k-hit)/60.
+        if dt<0. or dt>.48:continue
+        # Sparks inherit the position at impact, never the next reversal.
+        centre=pressure_centre(clash_frame(hit)/60.-1.)
+        power=(.87,1.12,1.29,1.36)[i]
+        punch=max(punch,power*exp(-dt*9.8))
         color=('fffed1',GOLD,MOON,'ffc4ff')[i]
-        a=smooth(.352,.057,dt)*power
-        rim=.052+3.64*(1.-exp(-dt*7.61))
+        a=smooth(.475,.072,dt)*power
+        rim=.052+3.64*(1.-exp(-dt*6.24))
         if a>.069:
-            arc(g,centre,rim,color,1.26*a,Y(.47+i*.162)@X(.24-.11*i),104,.055+.051*a)
+            arc(g,centre,rim,color,1.13*a,Y(.47+i*.162)@X(.24-.11*i),104,.055+.051*a)
             g.ripple(V(centre[0],0,.13),dt,1.46*a)
         for j in range(83):
             age=dt-.037*(.729*j%1.)
@@ -3089,24 +3319,30 @@ def crossfire(g,sec,p):
     g.star=p;g.glow=1.65+1.07*punch
     # The spark is attached to the contact in world space. Its brightest
     # point stays local, so both faces remain legible during a reversal.
-    flash=lock*(.811+.243*sin(77.*sec)+1.19*punch)
+    flow=sec+flow_offset(sec)
+    # Pull the bloom back on the blue close-up. The contact is nearly
+    # touching her cheek, and the arc should frame rather than cover it.
+    near=window(k,1605,1611,1649,1655)
+    focus=window(k,1735,1749,1757,1763)
+    flash=lock*(.703+.153*sin(59.*flow)+.977*punch)*(1.-.47*near)*(1.-.88*focus)
+    lock*=1.-.34*near-.68*focus
     spark=p+V(0.,0.,.375+.43*smooth(24.02,24.28,sec))
     g.spark(spark,.874*lock,'ffd4f8',.713*flash)
     g.spark(spark,.913*lock,'fff8f8',1.79*flash,1,sec*3.9)
-    g.spark(spark,.137*lock,'fffad6',1.24*flash,3,.056*sin(41.*sec),18.+7.5*punch)
+    g.spark(spark,.137*lock,'fffad6',1.24*flash,3,.056*sin(41.*sec)+near*.714,14.+6.5*punch)
     g.spark(spark,.119*lock,'acefff',1.29*flash,3,1.35+.137*cos(34.*sec),9.13)
     # Forked electric arcs reach away from the contact instead of evenly
     # encircling it. Only evolve the path every few frames.
-    tick=floor(23.*sec)
+    tick=floor(23.*flow)
     for j in range(6):
-        a=1.56+.95*sin(9.18*j+6.*sec)+(pi if j%2 else 0.)
-        size=lock*(1.019+1.042*(.5+.5*cos(4.16*j+sec*15.))+1.049*punch)
+        a=1.56+.95*sin(9.18*j+6.*flow)+(pi if j%2 else 0.)
+        size=lock*(1.019+1.042*(.5+.5*cos(4.16*j+flow*12.))+1.049*punch)
         end=p+V(cos(a)*1.4,sin(a),.23*sin(j*3))*size
         tint=GOLD if j in (1,4) else MOON if j in (0,3) else 'dc84ff'
-        bolt(g,sec,p,end,tint,.009+.006*flash,.126*size,7.6*j)
+        bolt(g,flow,p,end,tint,.009+.006*flash,.126*size,7.6*j)
         if j%2==0:
             mid=blend(p,end,.51)
-            bolt(g,sec,mid,mid+V(cos(a+.89),sin(a+.89),.052)*(.48*size),tint,.011,.11,j+tick)
+            bolt(g,flow,mid,mid+V(cos(a+.89),sin(a+.89),.052)*(.48*size),tint,.011,.11,j+tick)
     return punch
 
 def finale(g,t):
@@ -3117,7 +3353,12 @@ def finale(g,t):
     reach=.256+.744*smooth(22.775,23.26,sec)
     catch=smooth(23.974,24.39,t)
     collide=pressure_centre(sec)
-    drive=collide[0]-MID[0]
+    k=contest_frame(sec)
+    contest=window(k,1460,1488,1750,1763)
+    dx=collide[0]-MID[0]
+    drive=.50*dx
+    pinch=window(k,1737,1752,1757,1763)
+    g.eclipse+=contest*(.083+.134*pinch)
     age=t-24.39
     meadow(g,t)
     if melee>.001:
@@ -3126,7 +3367,7 @@ def finale(g,t):
             spray(g,MID+V(2.967*(2*j-1),.022,.02),t-22.479,.915,j==0,seed=j)
     if 23.247<sec<24.603:
         r=(.138+.12*smooth(23.25,23.516,sec)+.817*smooth(23.914,24.21,sec)-.542*catch)*smooth(.208,.014,age)
-        r*=smooth(23.247,23.285,sec)
+        r*=smooth(23.247,23.285,sec)*(1.-.642*pinch)
         if r>.002:
             g.geom('jelly',collide,V(1.,1.1,1.)*r,'9118ff',43,Y(t*4.15))
             for j in range(4):
@@ -3137,9 +3378,22 @@ def finale(g,t):
             g.star=collide;g.glow=1.3
     size=window(sec,23.267,23.499,24.277,24.432)
     if size>.037:
-        radius=size*(.733+.417*smooth(23.64,24.26,sec)+.083*sin(38.*sec))
+        radius=size*(.733+.417*smooth(23.64,24.26,sec)+.083*sin(38.*sec))*(1.-.66*pinch)
         g.geom('orb',collide,V(1.-.153*abs(drive),1.03+.104*abs(drive),1.)*radius,'83efff',85,X(.814*sec))
     punch=crossfire(g,sec,collide)
+    g.duress=(float(drive),min(1.,punch),pinch,contest)
+    if pinch>.005:
+        # Collapse the halo and spray inward before the lake blows open.
+        g.glow*=1.-.83*pinch
+        for h in range(83):
+            u=(k*.053+.618*h)%1.
+            a=2.39996*h
+            d=V(cos(a),sin(a),.25*cos(8.31*h))
+            q=collide+d*(.14+3.78*(1.-u)**1.7)
+            weight=pinch*sin(pi*u)
+            col=CYAN if h%2 else GOLD
+            line(g,q,q+d*.627*weight,.017*weight,col,7)
+            g.spark(q,.107*weight,col,.87*weight)
     poolburst(g,t,collide)
     nap=smooth(25.933,26.724,t)
     pop=smooth(26.744,27.414,t)
@@ -3189,6 +3443,51 @@ def finale(g,t):
             yaw+=.495*sign*window(sec,22.27 if not j else 23.48,
                                    22.49 if not j else 23.91,22.981 if not j else 24.85,
                                    23.31 if not j else 25.33)
+        # Loading, resisting and releasing use different silhouettes. The
+        # losing jelly recoils, braces low, then snaps forward over its seal.
+        if contest>0.:
+            brace=window(k,1603,1628,1635,1651) if j else max(
+                  window(k,1510,1528,1534,1548),window(k,1684,1701,1706,1719))
+            go=window(k,1635,1654,1674,1706) if j else max(
+                  window(k,1532,1549,1575,1609),window(k,1706,1718,1723,1741))
+            impact=1672. if not j else 1568.
+            wait=k-impact
+            recoil=0. if wait<0 else exp(-.063*wait)*sin(.285*wait)
+            strain=smooth(.7,2.21,sign*dx)
+            effort=max(go,.73*strain,brace)
+            shiver=(.54*sin(.94*k)+.46*sin(1.559*k))*effort
+            crush=window(k,1735,1750,1757,1763)
+            # Cancel common drift, so the gap to the barrier really closes.
+            x+=contest*(-.456*drive+sign*(.277*strain+.197*recoil-.566*go+
+                        .132*brace-.199*crush+.029*shiver))
+            stretch+=contest*(-.216*strain-.190*brace+.098*go-.142*recoil+
+                              .022*shiver-.11*crush)
+            stretch=max(.747,stretch)
+            lift+=contest*(-.18*strain-.255*brace+.178*go+.139*recoil+.043*shiver)
+            roll+=contest*sign*(.167*go-.071*strain-.217*recoil+.058*shiver)
+            tilt+=contest*(.143*brace-.154*go-.057*shiver)
+            # The close-ups start in shadow, then each caster drives through.
+            turn=window(k,1601,1610,1650,1661) if j else window(k,1499,1509,1549,1560)
+            yaw+=contest*sign*(.176*strain-.066*turn)
+            lid=.035+.209*effort+.278*brace+.262*max(0.,recoil)-.136*go
+            lid=min(.79,max(.015,lid))
+            # Only one short involuntary blink on a hit.
+            lid=max(lid,.97*window(k,impact-1,impact+1,impact+3,impact+7))
+            charge=window(k,1633,1644,1651,1666) if j else window(k,1530,1541,1549,1562)
+            grin=0. if j else .86*window(k,1511,1527,1534,1546)
+            mood=V(lid,1.,.31+.16*strain+.56*go+.208*crush+.176*grin,.015+grin)
+            opened=blend(V(*opened),mood,contest)
+            gaze=blend(V(*gaze),V(-sign*(.206+.08*go),.045+.1*brace,.98,.35*charge),contest)
+            # The skid leaves a fan moving away from the caster at water level.
+            shove=max(strain,.86*go,crush)*contest
+            if shove>.05:
+                foot=V(x,.047,zz)
+                for h in range(57):
+                    u=(.035*k+h*.618)%1.
+                    speed=.937+.775*sin(h*2.4)**2
+                    q=foot+V(sign*(.32+speed*u),3.14*u*(1.-u)*(.32+.36*cos(h)**2),.67*sin(5.4*h)*u)
+                    g.spark(q,(.051+.041*cos(h)**2)*shove,MOON,(1.-u)*shove,5,.5,1.5)
+                g.ripple(foot,(k/60.+.27*j)%.92,.87*shove)
         if t>26.733:
             surprise=window(t,26.742,27.014,27.231,27.498)
             listen=window(t,27.126,27.396,28.308,28.67)
@@ -3284,9 +3583,21 @@ def finale(g,t):
             sign=1 if red else -1
             p=g.flame if red else g.ice
             phase=smooth(23.31,23.49,sec) if red else smooth(23.64,23.81,sec)
-            at=p+V(.134*sign,.14,.123)
-            eye=p+V(sign*(1.86+.175*phase),.184+.369*phase,3.681-.47*phase)
-            return eye,at,35.1,-sign*.094
+            # Push past each caster's shoulder line as the spell overtakes them.
+            fire=smooth(.57,.98,phase)
+            at=p+V(.086*sign,.058+.05*fire,.116)
+            eye=p+V(sign*(2.14-.484*phase),.416-.697*phase,3.64-.757*phase+.2*fire)
+            return eye,at,34.7-1.91*phase,-sign*(.056+.089*fire)
+        if contest>0.:
+            # Stay on the same side of the lake and keep both casters on
+            # screen while the contact runs from one end to the other.
+            snap=window(k,1725,1748,1756,1764)
+            surge=window(k,1547,1567,1573,1597)+window(k,1648,1671,1676,1702)
+            at+=contest*V(-.184*drive+.051*punch*sin(1.74*k),
+                           -.047+.061*punch*sin(2.03*k),0.)
+            offset*=1.-contest*(.064+.06*surge+.173*snap)
+            offset[1]-=.51*contest
+            bank+=contest*(.021*drive+.023*punch*cos(.87*k))
     if t>26.88:
         # Track the bounce before opening the frame over the island.
         pull=smooth(28.913,30.101,t)
@@ -3313,7 +3624,7 @@ def animate(t):
 # Continuations use one real 3D camera. Across cuts the actor and light stay
 # on the original clock. The difference between the two camera rigs decays to
 # zero before the next beat, including the brief eye-open and breath poses.
-TRAVEL=((1.63,.208),(2.346,.141),(screen_time(10.51),.175),
+TRAVEL=((1.63,.208),(screen_time(10.51),.175),
         (screen_time(12.954),.22),(screen_time(16.22),.171),
         (screen_time(FOLLOW_LEAF),.221),(screen_time(19.376),.124))
 # Different lines of sight use a pair of live cameras instead. Direction
@@ -3323,8 +3634,8 @@ CUTS=((3.196,.106,.99,.08),(5.596,.137,.16,-.53),
       (screen_time(15.55),.126,-.73,-.38),(screen_time(18.763),.136,0.,0.),
       (screen_time(19.913),.103,-.83,.55),(21.353,.045,-.35,.26),
       (22.114,.091,.75,-.34),
-      (track_time(23.31),.053,.49,.12),(track_time(23.49),.053,.63,-.16),
-      (track_time(23.64),.053,-.53,.11),(track_time(23.81),.053,-.61,-.12))
+      (track_time(23.31),.0045,.49,.12),(track_time(23.49),.0045,.63,-.16),
+      (track_time(23.64),.0045,-.53,.11),(track_time(23.81),.0045,-.61,-.12))
 _RIG_DELTA={}
 def tracking(seconds,eye,at,lens,bank):
     for boundary,span in TRAVEL:
@@ -3359,7 +3670,7 @@ if __name__=='__main__':
                 assert n>0 and changed>10
     else:
         enc=subprocess.Popen([iof.get_ffmpeg_exe(),'-v','error','-y','-f','rawvideo','-pixel_format','rgb24','-video_size','%dx%d'%app.size,'-framerate',str(arg.fps),'-i','pipe:0','-vf','vflip','-c:v','libx264','-threads','4','-preset','veryfast','-pix_fmt','yuv420p','-crf','18','-movflags','+faststart',arg.out],stdin=subprocess.PIPE)
-        for j in range(30*arg.fps):
+        for j in range(35*arg.fps):
             enc.stdin.write(app.frame(j/arg.fps)[0])
             if j%arg.fps==0:print(j,flush=True)
         enc.stdin.close()
