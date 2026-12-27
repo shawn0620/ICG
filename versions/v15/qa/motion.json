@@ -1,0 +1,217 @@
+{
+  "city_blocks": 1108,
+  "sampled_poses": 238,
+  "peak_particles": 2084,
+  "peak_halos": 29,
+  "largest_group": 2197,
+  "split_offsets": [
+    [
+      2249,
+      0.0,
+      0.0
+    ],
+    [
+      2250,
+      0.0,
+      0.0
+    ],
+    [
+      2259,
+      0.0,
+      0.0
+    ],
+    [
+      2265,
+      0.0003,
+      -0.0157
+    ],
+    [
+      2280,
+      0.2525,
+      -0.2457
+    ],
+    [
+      2293,
+      0.7476,
+      -0.5213
+    ],
+    [
+      2295,
+      0.8377,
+      -0.559
+    ],
+    [
+      2310,
+      1.557,
+      -0.708
+    ],
+    [
+      2325,
+      2.2115,
+      -0.5384
+    ],
+    [
+      2340,
+      2.6021,
+      -0.0592
+    ],
+    [
+      2349,
+      2.64,
+      0.0409
+    ],
+    [
+      2355,
+      2.64,
+      -0.0264
+    ],
+    [
+      2370,
+      2.64,
+      0.0415
+    ],
+    [
+      2385,
+      2.64,
+      0.0567
+    ],
+    [
+      2399,
+      2.64,
+      0.06
+    ]
+  ],
+  "geometry_shader": [
+    {
+      "seconds": 0.13333333333333333,
+      "triangles": 1432,
+      "changed": 38584
+    },
+    {
+      "seconds": 0.5333333333333333,
+      "triangles": 626,
+      "changed": 2638
+    },
+    {
+      "seconds": 1.4666666666666666,
+      "triangles": 1178,
+      "changed": 4478
+    },
+    {
+      "seconds": 3.55,
+      "triangles": 1170,
+      "changed": 14351
+    },
+    {
+      "seconds": 5.6,
+      "triangles": 1366,
+      "changed": 9134
+    },
+    {
+      "seconds": 7.666666666666667,
+      "triangles": 1956,
+      "changed": 2436
+    },
+    {
+      "seconds": 8.833333333333334,
+      "triangles": 1984,
+      "changed": 4382
+    },
+    {
+      "seconds": 10.233333333333333,
+      "triangles": 1564,
+      "changed": 2771
+    },
+    {
+      "seconds": 11.066666666666666,
+      "triangles": 1588,
+      "changed": 3510
+    },
+    {
+      "seconds": 11.966666666666667,
+      "triangles": 2578,
+      "changed": 47688
+    },
+    {
+      "seconds": 13.3,
+      "triangles": 1730,
+      "changed": 12172
+    },
+    {
+      "seconds": 14.0,
+      "triangles": 1058,
+      "changed": 1680
+    },
+    {
+      "seconds": 15.583333333333334,
+      "triangles": 1506,
+      "changed": 6766
+    },
+    {
+      "seconds": 17.633333333333333,
+      "triangles": 1488,
+      "changed": 56083
+    },
+    {
+      "seconds": 19.166666666666668,
+      "triangles": 1174,
+      "changed": 11479
+    },
+    {
+      "seconds": 19.95,
+      "triangles": 638,
+      "changed": 1842
+    },
+    {
+      "seconds": 20.5,
+      "triangles": 914,
+      "changed": 1230
+    },
+    {
+      "seconds": 21.4,
+      "triangles": 490,
+      "changed": 69635
+    },
+    {
+      "seconds": 22.216666666666665,
+      "triangles": 1268,
+      "changed": 3228
+    },
+    {
+      "seconds": 23.833333333333332,
+      "triangles": 1044,
+      "changed": 5619
+    },
+    {
+      "seconds": 24.55,
+      "triangles": 2276,
+      "changed": 11269
+    },
+    {
+      "seconds": 28.016666666666666,
+      "triangles": 1632,
+      "changed": 2421
+    },
+    {
+      "seconds": 31.233333333333334,
+      "triangles": 1522,
+      "changed": 20381
+    },
+    {
+      "seconds": 32.85,
+      "triangles": 1468,
+      "changed": 20149
+    },
+    {
+      "seconds": 34.3,
+      "triangles": 4318,
+      "changed": 95437
+    },
+    {
+      "seconds": 38.766666666666666,
+      "triangles": 692,
+      "changed": 73632
+    }
+  ],
+  "passed": true
+}

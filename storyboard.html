@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#070d22">
-<title>新宿斷層・引界 · 版本 15</title>
+<title>新宿斷層・引界 · 版本 16</title>
 <style>
 :root{color-scheme:dark;--ice:#9bd9ef;--pink:#ff727a;--ink:#fff8ed;--muted:#acb7c8;--line:#30384c;--gold:#d1affe;--num:Consolas,monospace}
 *{box-sizing:border-box}
@@ -94,12 +94,12 @@ aside{display:flex;flex-direction:column;min-height:100%;height:0;background:#12
   <circle cx="16" cy="23" r="5" fill="#ff6072"/>
   <circle cx="67" cy="21" r="5" fill="#6ee5fa"/>
  </svg>
- <div><div class="kicker">SLIME DUEL　/　SHINJUKU　<i>V.15</i></div><h1>新宿斷層<span>・引界</span></h1></div>
+ <div><div class="kicker">SLIME DUEL　/　SHINJUKU　<i>V.16</i></div><h1>新宿斷層<span>・引界</span></h1></div>
  </div>
  <div class="links">
   <div class="meta"><span>1920 × 1080</span><span>60 FPS</span></div>
   <a class="download" download href="SlimeDuel.mp4" aria-label="下載主版">主版 <em>40 s</em><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 14v3h14v-3"/></svg></a>
-  <a class="edition" href="Extended.mp4" target="_blank" rel="noopener" title="第 14 版原始節奏">延長版 <em>51 s</em> ↗</a>
+  <a class="edition" href="Extended.mp4" target="_blank" rel="noopener" title="第 14 版原始節奏與舊結尾">延長版・舊結尾 <em>51 s</em> ↗</a>
   <a class="edition" href="LastCut.mp4" target="_blank" rel="noopener">片尾 <em>4.55 s</em> ↗</a>
   <a class="edition" href="Compact.mp4" target="_blank" rel="noopener" title="由 40 秒主版等比加速 4/3 倍">作業版 <em>30 s</em> ↗</a>
  </div>
@@ -128,7 +128,7 @@ aside{display:flex;flex-direction:column;min-height:100%;height:0;background:#12
   <div class="caption"><div><h2><span id="chapterNo"></span><span id="name"></span></h2><p id="detail"></p></div>
    <div class="hint"><kbd>空白鍵</kbd>　播放／暫停<br><kbd>←</kbd> <kbd>→</kbd>　逐格檢視</div>
   </div>
- <div class="footnote">逐格檢視以 40 秒主版為準。30 秒作業版以主版的 4/3 倍速播放，51 秒延長版保留第 14 版的節奏。</div>
+ <div class="footnote">逐格檢視以 40 秒主版為準。30 秒作業版以主版的 4/3 倍速播放，51 秒延長版保留第 14 版的節奏與舊結尾。</div>
  </section>
  <aside><div class="asideHead">分鏡索引 <span id="rowid">01 / 50</span></div>
    <label class="chapters">跳至章節<select id="chapter" aria-label="跳至章節">
@@ -155,7 +155,7 @@ const shots=[
   [260,302,"空中換位","藍把紅打上半空。紅從高處還擊，藍借勢彈起，追到紅的上方。"],
   [332,342,"砸穿路面","紅重重砸進柏油路，積水和碎石一起往外飛。藍一時無法貼身追打。"],
   [368,382,"貼地反擊","紅從坑邊送出一道貼地斬擊。藍躍起閃過，雙方重新拉開距離。"],
-  [402,434,"眼神交鋒","鏡頭貼近兩人的眼睛。雙方都在等對手先動，準備搶下展開領域的時機。"],
+  [402,434,"雙方結印","藍方的兩道光痕交叉，紅方的雙紋扣合。兩隻史萊姆以臉側的浮空法陣結印。"],
   [455,467,"同時展開領域","兩人同時出手。藍要封住範圍，紅則讓斬擊向四方延伸。"],
   [478,525,"無量空處","藍色球面在街口合攏，把紅和藍一起包進星海。從外面看，整個戰場只剩一顆大球。"],
   [567,615,"伏魔御廚子","紅也在球內，牠展開的領域卻沒有封閉外殼。神龕升起，攻擊範圍越過了藍的球面。"],
@@ -180,7 +180,7 @@ const shots=[
   [1505,1520,"藍方再生","趁晶獸消散，藍重新長出手臂。這次輪到牠主動拉近距離。"],
   [1535,1548,"黑閃反擊","手臂恢復後，藍立刻以黑閃反攻，把戰鬥帶回自己能連續出拳的距離。"],
   [1565,1584,"連拳掩護","藍連續出拳，讓對手忙著防守。先前留下的「蒼」仍懸在上方。"],
-  [1610,1641,"朝天發射「赫」","藍朝天空送出一顆小型「赫」。這次牠瞄準的是高處的「蒼」。"],
+  [1610,1641,"朝天發射「赫」","一顆小型「赫」從藍的額前浮起，接著往天空射去。這次牠瞄準的是高處的「蒼」。"],
   [1676,1694,"空中攔截","魔虛羅躍起，想在兩球相遇前攔下「蒼」。牠已經能抵抗這顆球的引力。"],
   [1715,1739,"借引力加速","「蒼」拉不動魔虛羅，卻拉得動藍自己。藍借這股力道加速升空，趕到巨劍前方。"],
   [1757,1777,"搶先出拳","藍在空中揮拳，打斷魔虛羅的攔截。「蒼」得以留在原處，等「赫」靠近。"],
@@ -190,11 +190,11 @@ const shots=[
   [1941,1964,"蒼赫相撞","「蒼」與「赫」在空中相撞。開場那一發「茈」橫穿了整條街，這次兩股力量就在眾人頭頂融合。"],
   [1983,2010,"留在爆心","藍仍在爆炸範圍內。牠選擇留在近處，讓衝擊同時往四周擴散。"],
   [2040,2066,"虛式「茈」","紫光從兩球相撞的位置向四面爆開。整個街口連同藍的身影一起被強光吞沒。"],
-  [2127,2150,"雨中的藍","爆炸散去，藍站在雨裡。街口安靜下來，紅還有最後一招。"],
+  [2127,2150,"餘火中的藍","衝擊波散去，橘紅火光照亮藍的髮尖，牠慢慢垂下眼。紅還有最後一招。"],
   [2178,2197,"指向街道","紅睜開眼，笑著指向街道。手邊亮起的細長紅光，勾出了先前那道劍痕的方向。"],
   [2219,2234,"瞳孔一縮","鏡頭貼近藍的眼睛。牠終於察覺，紅瞄準的是自己所在的整片空間。"],
-  [2248,2303,"重現世界斬","紅仿照魔虛羅切開大樓的方式揮出世界斬。37.48 秒（第 2249 格），藍的身體沿著斬線分開。"],
-  [2348,2372,"兩半落地","藍分開的兩半落回路面，各自輕輕彈起。兩圈水波在雨中散開。"]
+  [2248,2303,"重現世界斬","紅仿照魔虛羅切開大樓的方式揮出世界斬。37.48 秒（第 2249 格），藍的身體沿著斬線分開，兩半落地。"],
+  [2322,2382,"瓦礫中的微笑","藍色史萊姆橫躺在瓦礫中。彩色特寫捕捉牠的眼神與微微上揚的嘴角。"]
 ];
 const $=selector=>document.querySelector(selector),video=$('video');
 const end=i=>shots[i+1]?.[0]??2400;

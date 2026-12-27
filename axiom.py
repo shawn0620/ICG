@@ -9,6 +9,7 @@ import numpy as np
 import imageio_ffmpeg
 import slime as s
 import night as n
+import wardrobe
 from night import (aim, phase, bell, seed, impact, light, trail, beam, splinters,
                    V, O, L, R, UP, F, I, X, Y, Z, unit, fit, blend, smooth, window,
                    line, arc, bolt, ring, seal, EMBER, AQUA, ICE, SUN, MAGENTA, BOLT, PEARL)
@@ -18,8 +19,17 @@ VIOLET='a147ff'
 GOLD='ffc15a'
 INDIGO='201738'
 original_geo=n.geometry
+original_split=n.split_actor
+
+def split_actor(g,t,p):
+    original_split(g,t,p)
+    wardrobe.dress_lower(g)
 
 def geo(name):
+    if name.startswith('robe_'):return wardrobe.mesh(name)
+    if name=='lock':
+        import quills
+        return quills.mesh()
     if name.startswith('general_'):
         import general
         return general.geometry(name)
@@ -63,18 +73,12 @@ def cast(g,t,j,p,*,stretch=1.,yaw=None,roll=0.,tilt=0.,shut=0.,anger=.91,mouth=.
     if j:g.ice=p
     else:g.flame=p
     b.add(O,1.,'2856ed' if j else 'eb1844',40+j,m='jelly')
+    wardrobe.dress(b,j,'upper' if j and t>=42.47 else 'whole')
     pause=.082*sin(5.68*t)+.184*flap+.289*(stretch-1)
     head=root.joint((0.,.779*sy,0.),X(-.127+pause*.52)@Z(pause*.331)@S(scale))
+    import quills
+    quills.crown(head,t,j,pause)
     if j:
-        # Crescent ice mantle, layered arctic quills and a hairline of snow.
-        for i in range(-5,6):
-            a=i*.233
-            q=head.joint((.67*sin(a),.101-.27*abs(sin(a))**2,.293*cos(a)-.061),
-                         Z(-a*.874+.104*sin(5*t+i))@X(-.726+.228*cos(i)+pause))
-            length=.297+.069*cos(i*2.635)
-            q.add((0,length*.436,0),(.127,length,.116),'74b9ff',3,m='bud')
-            q.add((0,length*.513,.038),(.112,length*.937,.106),'c8d2fe',1,m='bud')
-            q.add((-.034,length*.636,.12),(.025,.176,.014),'f7fbff',8,m='bud')
         for side in (-1,1):
             for i in range(3):
                 a=b.joint((side*(.743+.08*i),.315-.139*i,.048),Z(-side*(1.03+.412*i+pause)))
@@ -84,27 +88,6 @@ def cast(g,t,j,p,*,stretch=1.,yaw=None,roll=0.,tilt=0.,shut=0.,anger=.91,mouth=.
         jewel=b.joint((.0,.531,.849),X(-.456))
         crest(jewel,t,charge(t),.182,16.25<t<18.962)
         g.glyph=jewel.world((0,0,.032))
-    else:
-        # Two backward lacquer horns. The paired bands repeat the cheek motif.
-        for side in (-1,1):
-            horn=head.joint((side*.553,-.069,.065),Z(-side*(.584+pause))@X(-.231))
-            points=[V(0,0,0),V(0,.193,.0),V(-side*.037,.343,-.044),V(-side*.151,.569,-.111),V(-side*.314,.712,-.192)]
-            radii=[.172,.139,.106,.065,.015]
-            for k,(q,r) in enumerate(zip(points,radii)):
-                horn.add(q,r,INDIGO if k<3 else 'fbad47',1 if k<3 else 3,m='gem')
-                if k:
-                    horn.span(points[k-1],q,(r+radii[k-1])*.526,INDIGO if k<4 else GOLD,1 if k<4 else 3,'log')
-            for i in range(2):
-                horn.add((0,.101+.097*i,0),(.18-.016*i,.03,.18-.016*i),GOLD,3,m='gem')
-            for k in range(3):
-                a=b.joint((side*.789,.087-k*.086,-.134),Z(-side*(.877+.436*k+pause)))
-                a.add((0,.191,0),(.096,.324,.086),'3c1532',1,m='shard')
-                a.add((0,.201,.067),(.058,.221,.049),'ff664a',7,m='shard')
-        for i in range(-3,4):
-            a=i*.354
-            q=head.joint((.472*sin(a),.039,.327*cos(a)),Z(-a*.53-.227)@X(-.78+pause))
-            q.add((0,.117,0),(.11,.261+.052*sin(i*7.),.1),'6d1234',1,m='bud')
-            q.add((0,.149,.048),(.081,.21,.08),'ffa166' if not i else 'f9494b',7,m='bud')
     for side in (-1,1):
         lift=hands*(1. if (side>0)==(j==0) else .44)
         arm=root.joint((side*(.847-.244*lift)*sx,sy*(-.307+.769*lift+.046*sin(5.81*t+side)),sx*(.578+.187*lift)),Z(-side*(.97+lift*1.15)))
@@ -127,6 +110,13 @@ def abstract_lights(g,x,y,z,label,size,tint,vertical=False):
                 g.geom('block',p+d,V(.031*size,r*.641,.012),tint,108,Z(m))
 
 SURFACE=r"""
+    if(k>=117 && k<=119){
+        float rim=pow(1.-abs(dot(n,v)),3.);
+        h=C*(.66+.34*sh+.27*max(n.y,0.));
+        h+=vec3(.124,.148,.241)*rim;
+        if(k==119)h+=vec3(.87,.71,.44)*pow(spec,23.);
+        fog*=.31;
+    }
     if(k==111){
         vec2 plane=q.xy*vec2(1.74,1.);
         float a=atan(plane.y,plane.x);
@@ -172,19 +162,18 @@ SURFACE=r"""
 """
 MARKS=r"""
     if(who==0){
-        // Lacquered face markings and two smaller ember eyes under the lids.
-        float slash=abs(a.y-.434+.63*abs(a.x-.267));
-        float taper=1.-smoothstep(.166,.21,abs(a.x-.261));
-        float fork=max(1.-smoothstep(.022,.038,slash),1.-smoothstep(.017,.029,abs(slash-.093)));
-        col=mix(col,vec3(.081,.004,.061),fork*taper);
-        vec2 ridge=a-vec2(.471,-.213);
-        float edge=abs(ridge.y-.36*ridge.x);
-        float eye=(1.-smoothstep(.016,.062,edge))*(1.-smoothstep(.079,.157,abs(ridge.x)));
-        col=mix(col,vec3(.087,.0,.04),eye);
-        col+=vec3(1.6,.577,.041)*ellipse(ridge,vec2(.033,.042))*(1.-m.x);
-        float line=abs(a.x-.737-.14*a.y);
-        col=mix(col,ink,(1.-smoothstep(.017,.031,line))*(1.-smoothstep(.123,.281,abs(a.y+.081))));
-        col=mix(col,ink,ellipse(vec2(a.x,a.y-.491),vec2(.037,.122)));
+        // Chevron, axial mark, temple ticks and narrow bridge bar on the gel.
+        vec3 dye=vec3(.017,.004,.032);
+        float mid=a.y-.331;
+        float stem=hairline(a.x,.014)*(1.-smoothstep(.102,.139,abs(mid)));
+        float wing=hairline(a.x-.066-.42*mid,.016)*(1.-smoothstep(.060,.106,abs(mid-.01)));
+        float hook=hairline(a.x-.101+.43*(mid-.103),.014)*(1.-smoothstep(.015,.053,abs(mid-.122)));
+        float bridge=hairline(a.y+.041-.067*a.x,.018)*(1.-smoothstep(.083,.148,a.x));
+        float cheek1=hairline(a.y+.215-.415*(a.x-.435),.024)*(1.-smoothstep(.132,.183,abs(a.x-.453)));
+        float cheek2=hairline(a.y+.293-.54*(a.x-.453),.016)*(1.-smoothstep(.062,.116,abs(a.x-.505)));
+        float chin=hairline(a.x-.058+.146*(a.y+.41),.015)*(1.-smoothstep(.052,.089,abs(a.y+.42)));
+        float temple=hairline(a.x-.664+.191*a.y,.017)*(1.-smoothstep(.078,.166,abs(a.y-.024)));
+        col=mix(col,dye,max(max(max(wing,stem),max(hook,cheek1)),max(max(bridge,temple),max(cheek2,chin))));
     }else{
         float lower=exp(-abs(a.y+.236-.528*(a.x-.415))*137.)*smoothstep(.394,.478,a.x)*(1.-smoothstep(.537,.738,a.x));
         col=mix(col,vec3(.811,.931,1.),lower);
@@ -195,6 +184,7 @@ def install():
     n.metro._word=abstract_lights
     s.geometry=geo
     n.cast=cast
+    n.split_actor=split_actor
     s.animate=scene
     s.CUTS=tuple((i/60,r,dx,dy) for i,r,dx,dy in CUTS)
     f=s.FRAG
@@ -206,7 +196,9 @@ def install():
         ('23.25','38.25'),('23.32','38.32'),('24.12','39.12'),('24.27','39.27'),
         ('vec3(.195,.854,1.)','vec3(.114,.421,.958)'),('vec3(.999,.42,.104)','vec3(.969,.193,.043)')]:
         f=f.replace(a,b)
-    f=f.replace('float eyeH=who==1?.185:.214;',MARKS+'float eyeH=who==1?.189:.204;')
+    f=f.replace('float eyeH=who==1?.185:.214;',MARKS+'float eyeH=who==1?.163:.133;')
+    f=f.replace('float smile=m.w;','float smile=who==1?m.w+.14:m.w*.99;')
+    f=f.replace('vec2 sc=vec2(.147,irisH);','vec2 sc=vec2(.158,irisH);')
     f=f.replace('lens+=white*disc(e-vec2(-.254*side,.351),.26);',r"""
         if(who==1){
             float irisAngle=atan(off.y,off.x);

@@ -15,6 +15,9 @@ const assert=require('node:assert/strict');
   assert.deepEqual(table[0].slice(0,2),[0,5]);
   assert(table[0][3].includes('紅的雙眼'));
   assert(table[48][3].includes('2249')&&table[48][0]===2248);
+  assert.deepEqual(table[49].slice(0,3),[2322,2382,'瓦礫中的微笑']);
+  assert(table[48][3].includes('落地')&&table[49][3].includes('彩色'));
+  assert(html.includes('版本 16')&&html.includes('V.16')&&html.includes('舊結尾'));
   assert.equal(table[0][2],'200%「茈」發射');
   assert.equal(table[1][0],51);
   assert.equal(2400-table[45][0],273);
@@ -31,7 +34,7 @@ const assert=require('node:assert/strict');
   assert.deepEqual(JSON.parse(code.match(/const flashes=(\[.*?\]);/)[1]),flashTimes);
   for(const name of ['SlimeDuel','Compact','LastCut','Extended'])assert(html.includes('href="'+name+'.mp4"'));
   if(process.argv.includes('--check')){
-    console.log('PASS. V15 embedded JavaScript, 50 time ranges, four media links and 24 alert positions.');
+    console.log('PASS. V16 embedded JavaScript, 50 time ranges, four media links and 24 alert positions.');
     return;
   }
   const {chromium}=require('playwright');
@@ -56,7 +59,7 @@ const assert=require('node:assert/strict');
       await page.waitForFunction(n=>video.paused&&!video.seeking&&frame===n&&
           Math.floor(video.currentTime*60)===n,n,{timeout:5000});
     };
-    assert.match(await page.title(),/新宿斷層・引界 · 版本 15/);
+    assert.match(await page.title(),/新宿斷層・引界 · 版本 16/);
     await page.waitForFunction(()=>video.readyState>=2&&Array.from(document.images).every(x=>x.naturalWidth===480));
     assert.equal(await page.locator('.cut').count(),50);
     assert.equal(await page.locator('#progress button').count(),50);
@@ -97,8 +100,8 @@ const assert=require('node:assert/strict');
     assert.equal(await page.locator('#time').textContent(),'00:37:29');
     await page.getByLabel('播放速度').selectOption('1');
     await button('循環本段').click();
-    await page.waitForFunction(()=>!video.seeking&&video.currentTime>38.61);
-    await page.waitForFunction(()=>!video.seeking&&video.currentTime<38.27&&index===48,null,{timeout:5000});
+    await page.waitForFunction(()=>!video.seeking&&video.currentTime*60>2290);
+    await page.waitForFunction(()=>!video.seeking&&video.currentTime*60<2268&&index===48,null,{timeout:5000});
     await button('從頭播放').click();
     await page.waitForFunction(()=>!video.paused&&!video.seeking&&video.currentTime<1);
     assert.equal(await button('循環本段').getAttribute('aria-pressed'),'false');
@@ -111,8 +114,14 @@ const assert=require('node:assert/strict');
     await page.setViewportSize({width:390,height:844});
     await shot(49);
     assert.equal(await page.locator('#rowid').textContent(),'50 / 50');
-    assert.equal(await page.locator('#name').textContent(),'兩半落地');
+    assert.equal(await page.locator('#name').textContent(),'瓦礫中的微笑');
     await page.keyboard.press('Space');
+    await page.evaluate(()=>seek(2321));
+    await expected(2321);
+    await button('下一格').click();
+    await expected(2322);
+    assert.equal(await page.locator('#time').textContent(),'00:38:42');
+    assert.equal(await page.locator('#name').textContent(),'瓦礫中的微笑');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&
         document.querySelector('#error').hidden));
     await page.evaluate(()=>seek(2399));
@@ -121,7 +130,7 @@ const assert=require('node:assert/strict');
     await expected(2399);
     assert.equal(await page.locator('#time').textContent(),'00:39:59');
     assert.deepEqual(errors,[]);
-    console.log('PASS. V15, four local movies, 50 shots, eight chapters, flash indicators, playback speed, stepping, loop, restart and mobile layout.');
+    console.log('PASS. V16, four local movies, 50 shots, eight chapters, flash indicators, playback speed, stepping, loop, restart and mobile layout.');
   } finally {
     await browser.close();
   }

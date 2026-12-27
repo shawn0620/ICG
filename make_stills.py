@@ -1,4 +1,4 @@
-"""Extract V15 storyboard frames from the final SlimeDuel.mp4 in one pass."""
+"""Extract V16 storyboard frames from the final SlimeDuel.mp4 in one pass."""
 import argparse
 import json
 from pathlib import Path
@@ -50,6 +50,8 @@ def load_index():
         shot[1] = clean_poster(start, poster, stop, transitions)
     assert shots[0][1] == 5, 'Opening thumbnail must remain on frame 5'
     assert shots[48][0] < 2249 < shots[49][0] and '2249' in shots[48][3]
+    assert shots[49][:3] == [2322, 2382, '瓦礫中的微笑']
+    assert '落地' in shots[48][3] and '彩色' in shots[49][3]
     return shots
 
 

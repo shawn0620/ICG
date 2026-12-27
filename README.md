@@ -1,16 +1,16 @@
 # 史萊姆魔法大戰｜新宿斷層・引界
 
-第 15 版　·　無字幕 3D 動畫　·　1920 × 1080　·　60 fps　·　48 kHz 雙聲道
+第 16 版　·　無字幕 3D 動畫　·　1920 × 1080　·　60 fps　·　48 kHz 雙聲道
 
 **片中有快速明暗切換，短版速度更快。** 可先看[靜態分鏡](qa/storyboard.jpg)。
 
-[40 秒主版](https://github.com/shawn0620/ICG/raw/refs/heads/main/SlimeDuel.mp4)　·　[30 秒短版](https://github.com/shawn0620/ICG/raw/refs/heads/main/Compact.mp4)　·　[51 秒加長版](https://github.com/shawn0620/ICG/raw/refs/heads/main/Extended.mp4)　·　[最後 4.55 秒](https://github.com/shawn0620/ICG/raw/refs/heads/main/LastCut.mp4)　·　[片尾八格](qa/last.jpg)
+[40 秒主版](https://github.com/shawn0620/ICG/raw/refs/heads/main/SlimeDuel.mp4)　·　[30 秒短版](https://github.com/shawn0620/ICG/raw/refs/heads/main/Compact.mp4)　·　[51 秒舊版](https://github.com/shawn0620/ICG/raw/refs/heads/main/Extended.mp4)　·　[最後 4.55 秒](https://github.com/shawn0620/ICG/raw/refs/heads/main/LastCut.mp4)　·　[片尾八格](qa/last.jpg)
 
 ![從屋頂發射到引爆的十六個鏡頭](qa/showcase.jpg)
 
 第一格，紫球已經出手。最後一次出手卻只是一顆很小的紅球。能不能攔住它，取決於上一場交手後有誰還會受到引力影響。
 
-下載完整目錄後，用 Edge 或 Chrome 開啟 [storyboard.html](storyboard.html)。八章共 50 段，支援選段循環、慢放及逐格檢視。片內沒有字幕、招式字卡或旁白。
+下載完整目錄後，用 Edge 或 Chrome 開啟 [storyboard.html](storyboard.html)。另可開啟[精選鏡頭對照](selection.html)，從 15 組攻防段落跳回指定的參考影片。八章共 50 段，支援選段循環、慢放及逐格檢視。片內沒有字幕、招式字卡或旁白。
 
 ## 攻防與時間
 
@@ -18,15 +18,18 @@
 | --- | --- |
 | 0–3.25 | 200%「茈」穿過兩道法陣，飛越街區，在紅方眼中愈映愈大。紅方失去一隻手，身下的樓板跟著崩落。 |
 | 3.25–6.70 | 落地追擊。兩邊先壓縮身體，再藉回彈出拳。擊中的一瞬間有黑紅電弧。 |
-| 6.70–11.91 | 雙方同時展開領域。星空球殼把兩人罩住，伏魔御廚子的斬擊延伸到球殼外，再從外側破殼。 |
+| 6.70–11.91 | 藍方兩道光痕交叉，紅方左右符紋扣合，雙方同時展開領域。星空球殼把兩人罩住，伏魔御廚子的斬擊延伸到球殼外，再從外側破殼。 |
 | 11.91–16.13 | 藍方額心暗下。13.01 秒反打黑閃，額心逐步恢復，重新展開的球殼縮小，把兩人困在近距離。 |
 | 16.13–23.68 | 紅方近身牽制，魔虛羅揮刀夾攻。牠挨過一發「蒼」，法輪一轉，第二發就被接下。牠先示範世界斬，切過藍方的手與背後的大樓。 |
 | 23.68–26.83 | 「蒼」捲碎有翼召喚獸後仍留在半空。地面接連兩記重擊，藍方找出空檔，向上放出小顆「赫」。 |
 | 26.83–32.36 | 魔虛羅想攔截。藍方借「蒼」的吸力從旁超車，撞開魔虛羅。紅方改用細束狙擊「赫」，藍方讓留在原處的「蒼」恢復吸力，把細束引偏。 |
 | 32.36–35.45 | 兩球在空中相撞，「茈」往四周炸開，藍方自己也在爆心附近。 |
-| 35.45–40.00 | 雨聲重新浮現。紅方重現魔虛羅曾使出的斬擊，畫面停在分開落地的兩半。 |
+| 35.45–40.00 | 火光映出藍方的白髮和冰藍眼睛。紅方重現魔虛羅的斬擊，兩半落地。38.70 秒切到瓦礫間的彩色特寫，藍方慢慢闔眼。 |
 
 ## 製作方式
+
+- `quills.py` 以漸細的截面建立三層髮束。`wardrobe.py` 沿著身體輪廓縫合立領與交領，衣物在轉身與變形時跟著移動。`seals.py` 用浮空法陣完成結印，兩隻史萊姆保留圓形輪廓。
+- `afterglow.py` 負責爆炸後的火光與逆光輪廓。`coda.py` 以同一隻藍方模型、碎裂的多邊形路面、浮動碎屑與斜俯視鏡頭呈現最後 78 格。眼皮與表情隨曲面變形，片尾沒有使用圖片貼在鏡頭前。
 
 - `eventide.py` 為入口，場景採右手座標，Y 軸向上。以秒控制動作，成片影格從 0 開始。`pace.py` 以 19 個時間點調整速度，將 51 秒加長版剪為 40 秒。開場 1.5 秒和片尾 4.55 秒保留原速。每格重新計算模型、粒子和運鏡。從主版時間 `t` 追查動作時，用 `scene(to51(t) + HEAD)`，其中 `HEAD` 是省略的三秒預跑。
 - `ruins.py` 控制街區崩落。屋頂單片旋轉、下墜，斜切後的樓體分段滑開。主角、被吸走的碎片、攔截路徑和攝影機共用同一個空中座標 `ANCHOR`，因此換鏡後仍能辨認「蒼」的位置。
@@ -69,6 +72,8 @@ python -m venv .venv
 - [集英社第 26 卷](https://books.shueisha.co.jp/items/contents.html?isbn=9784088838847)與[第 235 話攻防整理](https://manga-games.com/jujutsukaisen-jump-235/)供招式與先後順序參考。領域攻防合併成兩輪。
 - [「新宿決戰」全彩](https://www.youtube.com/watch?v=dTOT3K7aqD0)為指定參考影片。成片及封裝不含該影片的影格、音樂或音效。
 - 街景取材自 [GO TOKYO 的新宿介紹](https://www.gotokyo.org/tc/destinations/western-tokyo/shinjuku/index.html)，街道配置另行設計。
+
+[第 15 版](https://github.com/shawn0620/ICG/tree/c177be65f88f37e45bcbeb2be2c921b55e4e68f5)保留先前的 40 秒剪輯與角色造型。[第 11 版《餘暉》](https://github.com/shawn0620/ICG/tree/f23c09dc6ee65afce61b698f38085a9e8213fbc0)也仍可取得。
 
 51 秒加長版沿用[第 14 版《引界》](https://github.com/shawn0620/ICG/tree/55d7464a6e27ed81b29e46750240eb9116710398)的主片。若要重建加長版，請使用該版的程式。
 

@@ -47,7 +47,7 @@ SOURCE_CUTS=[(k-180,span,x,y) for k,span,x,y in CUTS if k>180]
 # indexes use the nearest display frame.
 CAMERAS=tuple((to40(k/60.),(to40(k/60.+span)-to40(k/60.-span))*.5,x,y)
               for k,span,x,y in SOURCE_CUTS)
-CUTS=[(round(t*60),span,x,y) for t,span,x,y in CAMERAS]
+CUTS=[(round(t*60),span,x,y) for t,span,x,y in CAMERAS]+[(2322,0.,0.,0.)]
 KICKS=[(2.51,.043),(2.94,.118),(3.85,.263),(4.25,.103),(5.33,.051),(10.42,.197),
        (13.12,.117),(17.05,.039),(17.91,.087),(18.72,.064),(19.08,.182),(23.49,.183),
        (28.53,.11),(29.74,.089),(30.55,.08),(31.58,.043),(32.55,.088),(33.61,.14),
@@ -65,6 +65,8 @@ def master(y):
 def install():
     import ruins
     a.install()
+    import seals
+    seals.install()
     a.cast=n.cast=cast
     s.grove=ruins.city
     s.animate=lambda seconds:scene(master(seconds))
@@ -109,6 +111,8 @@ def install():
         }
         """+key)
     s.FRAG=f.replace('k==111||k==112)discard','k==111||k==112||k==114)discard')
+    import afterglow
+    afterglow.install()
     s.POST=s.POST.replace('pulse(2.752,9.)+pulse(16.08,8.)','pulse(1.68,12.)+pulse(2.20,13.)+pulse(16.08,8.)')
     fx=' + '.join('pulse(%.6f,%.3f)'%(stock(h),24. if h<34 else 46.) for h,_ in HITS)
     s.POST=s.POST.replace('    if(handoff!=0){',r"""
@@ -674,6 +678,10 @@ def tandem(g,real):
 # pull, intercept and camera target below is referenced to this same point.
 ANCHOR=V(.18,6.012,-.279)
 def small_red(t):
+    if 38.565<=t<39.31:
+        f=smooth(38.605,39.27,t)
+        origin=path(t,BLUE)+V(.095,.561,.826)
+        return blend(origin,V(-1.576,2.268,.678),f)+V(0,.439*sin(pi*f),0.)
     u=phase(t,39.31,45.929)
     k=.306*smooth(39.307,40.675,t)+.345*u+.349*phase(t,45.20,45.934)**2.
     return blend(V(-1.576,2.268,.678),ANCHOR,k)+V(-1.516*sin(k*pi),0.,.272*sin(k*pi))
@@ -766,7 +774,10 @@ def convergence(g,t):
          mouth=.076+.571*blackbeat+.327*beckon+.244*instant,
          smile=.17+.496*instant+.468*heal*(1.-beckon),anger=.974-.382*instant,
          up=.239-.37*blackbeat,shut=max(bell(t,36.061,.089),bell(t,43.849,.083)),
-         look=.668-.313*instant,flap=pull,hands=.736+.371*ghost+.512*beckon+.413*instant,stretch=1.-.179*blackbeat+.173*pull)
+         look=.668-.313*instant,flap=pull,hands=.736+.371*ghost-.644*beckon+.413*instant,stretch=1.-.179*blackbeat+.173*pull)
+    if 38.565<=t<40.35:
+        import seals
+        seals.raise_red(g,t,b)
     cast(g,t,0,r,yaw=-.806+.272*instant,tilt=-.154,roll=.188-.547*bell(t,38.112,.182),
          mouth=.278+.371*bell(t,43.113,.161),smile=.917-.799*smooth(43.175,44.528,t),
          hands=.625+.616*window(t,42.536,42.959,43.411,43.686),look=.672-.382*absorb,
@@ -817,8 +828,8 @@ def convergence(g,t):
         if t<39.729:
             ring(g,red_point,smooth(39.248,39.649,t)*1.217,EMBER,X(.849),113)
         for i in range(25):
-            pos=small_red(max(39.3,t-i*.025))
-            g.spark(pos,.083*(1.-i/28.),EMBER,.715,3,1.18,1.329)
+            pos=small_red(max(38.605,t-i*.025))
+            g.spark(pos,.083*(1.-i/28.),EMBER,.715*smooth(38.61,38.966,t),3,1.18,1.329)
     if 42.636<t<43.233:
         q0=r+V(-.746,.094,.214)
         g.spark(q0,.214,EMBER,smooth(42.661,43.114,t),1)
@@ -902,12 +913,19 @@ def scene(t):
     ruins.draw(g,t)
     if t<418/60:rig=highrise(g,t)
     elif t<12.1666666666:rig=n.melee(g,q)
+    elif t<13.12:
+        import seals
+        rig=seals.domain(g,t)
     elif t<24:rig=domains(g,t)
     elif t<1624/60:rig=n.melee(g,q-7.5,True)
     elif t<34.35:rig=tandem(g,t)
     elif t<46.:rig=convergence(g,t)
     elif t<49.45:rig=finale(g,t)
-    else:rig=n.ending(g,q-15.)
+    else:
+        rig=n.ending(g,q-15.)
+        if q<41.3:
+            import afterglow
+            rig=afterglow.shot(g,q)
     for stamp,j in HITS:
         if (stamp<11 or 24<stamp<27) and abs(t-stamp)<.282:
             pa,pb=n.fight_curve(n.FIGHTS if stamp<11 else n.DUEL2,stamp-(3. if stamp<11 else 10.5))
@@ -937,10 +955,19 @@ def render():
     args=ap.parse_args()
     install()
     app=s.Render(args.width)
+    coda=None
+    def capture(seconds,measure=False):
+        nonlocal coda
+        if seconds<38.7:
+            return app.frame(seconds,measure=measure)
+        if coda is None:
+            from coda import Ink
+            coda=Ink(app,ORIG_CAST)
+        return coda.frame(seconds-38.7),0
     if args.still:
         out=Image.new('RGB',(4*352,198*((len(args.still)+3)//4)))
         for i,t in enumerate(args.still):
-            raw,count=app.frame(t,measure=True)
+            raw,count=capture(t,measure=True)
             image=Image.frombytes('RGB',app.size,raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
             image.save(QA/('f%04d.jpg'%round(t*100)),quality=96)
             out.paste(image.resize((352,198),Image.Resampling.LANCZOS),(352*(i%4),198*(i//4)))
@@ -954,7 +981,7 @@ def render():
     enc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
     try:
         for j in range(args.first,args.end):
-            enc.stdin.write(app.frame(j/60.)[0])
+            enc.stdin.write(capture(j/60.)[0])
             if j%60==0:print('Frame',j,flush=True)
     finally:
         enc.stdin.close()

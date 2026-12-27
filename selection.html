@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>史萊姆魔法大戰 ｜ 15 段鏡頭比較</title>
+<style>
+:root{color-scheme:dark;--dim:#a3a9bb;--mint:#89f2e6;--lilac:#c9b0ff;--edge:#30333f;--panel:#181a22}
+*{box-sizing:border-box}
+body{margin:0;color:#f4f5fc;background:#0d0e14;font-family:system-ui,"Microsoft JhengHei",sans-serif;line-height:1.55}
+button,a,select,input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+a{text-decoration:none}a:hover{text-decoration:underline}button,select{border:1px solid var(--edge);background:var(--panel);border-radius:9px;padding:.46rem .78rem}
+button:hover,select:hover{background:#272b37}button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+[hidden]{display:none!important}
+.wrap{width:min(94%,1440px);margin:auto;padding:clamp(16px,2.4vw,40px) 0}
+header,nav,.controls,.guide,.byline,.clip,.row,.detail-head{display:flex;align-items:center;gap:10px}
+header,.guide,.byline,.detail-head{justify-content:space-between}
+header{padding:0 0 20px;border-bottom:1px solid var(--edge);flex-wrap:wrap;gap:12px}
+.brand{font-size:clamp(19px,1.95vw,29px);font-weight:800;letter-spacing:.045em;display:flex;align-items:center;gap:13px;margin:0}
+.logo{width:39px;height:39px;flex:none}
+nav{font-size:.875rem;color:var(--dim);gap:18px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(292px,28vw,392px);gap:clamp(16px,2.3vw,36px);margin:22px 0}
+article,aside{min-width:0}
+.byline{margin:0 0 13px}
+.num,time,output,.time{font:500 .86rem ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.num{color:var(--mint);letter-spacing:.04em}
+h2,h3,p{margin:0}
+h2{font-size:clamp(1.24rem,2vw,1.65rem)}
+.kind{font-size:.78rem;letter-spacing:.08em;color:var(--lilac)}
+video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#040509;border-radius:11px}
+.controls{flex-wrap:wrap;font-size:.91rem}
+.guide{gap:14px;margin:13px 0}
+input{min-width:0;flex:1;accent-color:var(--mint);margin:0}
+output{color:#dddfe9}
+#play{font-weight:700;color:#082826;border-color:var(--mint);background:var(--mint);min-width:6.8rem}
+#play:hover{background:#b1fff5}
+#source{color:var(--lilac);font-size:.87rem;font-weight:600}
+#status{color:#ffc284;font-size:.91rem;margin:.6rem 0}
+.flex{flex:1}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;padding:19px 0;border-block:1px solid var(--edge)}
+.notes h3{font-size:.94rem;letter-spacing:.045em;color:var(--mint)}
+.notes section:first-child h3{color:var(--lilac)}
+p{font-size:.96rem;line-height:1.78;color:#d2d5e1;margin-top:.46rem}
+.notes time{color:var(--dim);font-size:.8rem}
+aside{border:1px solid var(--edge);background:#111219;border-radius:13px;align-self:start;overflow:hidden}
+aside h2{font-size:1.04rem}
+aside .detail-head{padding:16px 16px 14px;border-bottom:1px solid var(--edge)}
+#list{padding:7px;display:grid;gap:3px;max-height:min(76vh,865px);overflow-y:auto;scrollbar-color:#474955 transparent;scrollbar-width:thin}
+.clip{background:transparent;border-color:transparent;text-align:left;width:100%;padding:9px 8px;gap:12px}
+.clip[aria-current=true]{background:#1b3035;border-color:#4f8784}
+.clip[aria-current=true] b{color:var(--mint)}
+.clip img{width:33%;max-width:113px;height:auto;aspect-ratio:16/9;border-radius:6px;background:#232532;object-fit:cover}
+.clip b{font-size:.96rem}
+.clip .time{display:block;color:var(--dim);font-size:.79rem;margin-top:4px}
+.clip .num{margin-right:.46rem;font-size:.8rem;color:#979daf}
+footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:.84rem}
+footer strong{color:#fac488;font-weight:500}
+@media(max-width:900px){main{grid-template-columns:1fr}#list{max-height:52vh;grid-template-columns:repeat(2,minmax(0,1fr))}.clip{gap:9px}.notes{margin-top:14px}.clip .time{font-size:.75rem}}
+@media(max-width:600px){.notes,#list{grid-template-columns:1fr}.notes{gap:14px}main{margin-top:16px}.controls{gap:6px}.controls button,.controls select{font-size:.84rem;padding:.52rem .62rem}.controls .flex{display:none}.byline .num{font-size:.79rem}.notes p{font-size:.9rem}header{padding-bottom:12px}.logo{width:30px;height:30px}.clip{padding:7px}nav{font-size:.81rem}.guide{gap:9px}output{font-size:.8rem}#list{max-height:46vh}footer span:last-child{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1 class="brand"><svg class="logo" viewBox="0 0 44 44" aria-hidden="true"><ellipse cx="22" cy="22" rx="20" ry="10" fill="none" stroke="#89f2e6" stroke-width="2.4" transform="rotate(-38 22 22)"/><ellipse cx="22" cy="22" rx="20" ry="10" fill="none" stroke="#c9b0ff" stroke-width="2.4" transform="rotate(38 22 22)"/><path d="m19 16 9 6-9 6z" fill="#fff"/></svg>史萊姆魔法大戰</h1>
+<nav><span>鏡頭比較</span><a href="SlimeDuel.mp4" target="_blank" rel="noopener">播放完整 40 秒 ↗</a></nav>
+</header>
+<main>
+<article>
+<div class="byline"><div class="row"><h2 id="title"></h2><span class="kind" id="category"></span></div><span class="num" id="counter"></span></div>
+<video id="movie" preload="metadata" playsinline src="SlimeDuel.mp4" poster="qa/01.jpg" aria-label="播放或暫停本機片段" tabindex="0"></video>
+<div class="guide"><input id="seek" type="range" min="0" max="1.24" value="0" step="0.001" aria-label="移至所選片段的時間"><output id="position" for="seek"></output></div>
+<div class="controls">
+<button id="prev" title="上一組（←）">‹ 上一組</button>
+<button id="play">▶ 播放</button>
+<button id="next" title="下一組（→）">下一組 ›</button>
+<span class="flex"></span>
+<button id="loop" aria-pressed="false">循環</button>
+<select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select>
+<button id="sound" aria-pressed="false">靜音</button>
+</div>
+<p role="status" id="status" hidden></p>
+<div class="notes">
+<section>
+<div class="detail-head"><h3>原片看點</h3><a id="source" target="_blank" rel="noopener noreferrer">前往 YouTube ↗</a></div>
+<time id="reference"></time>
+<p id="focus"></p>
+</section>
+<section>
+<div class="detail-head"><h3>40 秒版對照</h3><button id="tail" hidden>完整片尾</button></div>
+<time id="local"></time>
+<p id="contrast"></p>
+</section>
+</div>
+</article>
+<aside aria-label="依原片時間排序">
+<div class="detail-head"><h2>精選 15 組</h2><span class="kind">按縮圖播放本片</span></div>
+<div id="list"></div>
+</aside>
+</main>
+<footer><strong>片中有快速閃光，點選後才播放。</strong><span>空白鍵播放或暫停　← → 切換鏡頭</span></footer>
+</div>
+<script type="application/json" id="shots">
+[[33,37,"屋頂發射",0,1.24,1,"出手","原片從眼神與出手細節拉到城市的尺度。","40 秒版從出手開始，鏡頭跟紫球飛，接紅方瞳孔裡的倒影。"],
+[37,40,"近身拆招",3.25,4.99,7,"近戰","雙方貼近時，靠接觸點和重心判斷哪一方擋住攻擊。","可以看到身體壓扁、回彈和反打。首輪交鋒仍缺一個讓人看清格擋的近景。"],
+[40,46,"沿街追擊",5,6.7,9,"速度","角色離開畫面後，由路面、建築和煙塵繼續交代衝擊。","這裡有落地碎石和積水，飛行的距離感還可以加強。"],
+[46,50,"樓體移位",22.98,24.1,30,"場景","建築變形會直接改變兩人的空間關係。","改用魔虛羅的斜斬讓樓體滑移，連到藍方斷臂。"],
+[50,54,"領域相撞",6.7,9.43,13,"領域","先在黑暗中讀出對手的神情，再把兩種領域的規模放開。","雙方同時展開。球殼包住兩人，另一方的斬擊延伸到外側。"],
+[57,61,"斬線封鎖",9.43,12.34,15,"領域","強烈的明暗對比讓斬線的交叉方向很清楚。","球殼外有紅線包圍。畫面目前偏遠，外殼裂開後才切近。"],
+[63,66,"反擊破局",12.35,14.45,18,"反擊","把反擊動作放得很近，接觸瞬間再交代衝擊波擴散。","把反擊改成藍方的黑閃。看額心由暗到亮，確認術式復原。"],
+[69,75,"攻守逆轉",16.13,18.13,22,"近戰","交換攻守的最後一擊有明顯的節奏重音。","紅方先搶攻，藍方壓低身體回擊，黑紅電弧出現在接觸點。"],
+[75,79,"魔虛羅介入",18.13,20.61,25,"召喚","從兩人搏鬥轉到第三方介入，體積差一下子改變了勝算。","紅方召喚後仍留在畫面內，巨劍和紅方從不同方向封住藍方。"],
+[80,84,"垂直追擊",20.6,22.5,26,"高度","從高處望下去，再讓視線沿樓面移動，能看出角色正在急速改變高度。","主版主要是橫向掃擊。這裡缺垂直落差，是最值得補強的段落。"],
+[84,87,"引力反制",23.96,25.09,32,"引力","攻擊範圍先收束到一點，短暫的停頓讓觀眾看見結果。","晶獸被捲入「蒼」，藍方隨後恢復手臂。空中仍留著那顆藍球。"],
+[87,91,"合圍與突圍",25.09,26.83,34,"夾攻","對手從兩邊逼近，視線需要跟著破口轉移。","藍方連擊牽制兩個對手。兩個攻擊方向和突圍出口還可以更清楚。"],
+[91,97,"高空佈局",26.83,29.39,37,"空間","一顆很小的紅光改變了戰鬥焦點。用城市作比例尺，觀眾才看得出距離。","小顆「赫」升空，魔虛羅追上去，藍方借「蒼」超車。此段兩球與地面距離還能拉大。"],
+[97,102,"引爆",29.39,35.45,44,"決勝","讓觀眾先看清雙方的位置，強光才有衝擊力。","主版多保留了細針偏航的因果，在 34 秒向四面炸開。"],
+[102,109.981,"瓦礫中的微笑",38.7,40,50,"收束","參考片收在人物側臉。","40 秒版受到你提供的漫畫分格啟發，在世界斬之後，切到瓦礫中的 3D 彩色特寫。"]]
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const shots=JSON.parse($('shots').textContent),movie=$('movie'),seek=$('seek');
+const pad=n=>String(n).padStart(2,'0');
+function clock(t,precision=2){
+  const sec=(t%60).toFixed(precision).padStart(precision?precision+3:2,'0');
+  return pad(Math.floor(t/60))+':'+sec;
+}
+const range=(a,b)=>clock(a)+' – '+clock(b,b===109.981?3:2);
+const thumb=id=>'qa/'+pad(id)+'.jpg';
+let index=0,start=0,end=0,repeat=false,finished=false,run=0;
+const cards=shots.map((row,i)=>{
+  const button=document.createElement('button');
+  button.className='clip';
+  button.innerHTML='<img alt="" width="112" height="63"><span><b><span class="num"></span><span></span></b><span class="time"></span></span>';
+  button.querySelector('img').src=thumb(row[5]);
+  button.querySelector('.num').textContent=pad(i+1);
+  button.querySelector('b span:last-child').textContent=row[2];
+  button.querySelector('.time').textContent=range(row[3],row[4]);
+  button.onclick=()=>select(i,true);
+  $('list').append(button);
+  return button;
+});
+function display(t){
+  seek.value=Math.min(end,Math.max(start,t));
+  $('position').textContent=clock(+seek.value)+' / '+clock(end);
+  $('play').textContent=movie.paused?(finished?'↻ 重播':'▶ 播放'):'Ⅱ 暫停';
+}
+function error(text){$('status').textContent=text;$('status').hidden=false}
+function play(){
+  if(movie.error){error('找不到可播放的影片。請確認 SlimeDuel.mp4 與本頁放在同一資料夾。');return}
+  $('status').hidden=true;
+  if(finished||movie.currentTime<start-.001||movie.currentTime>=end-.003)movie.currentTime=start;
+  finished=false;
+  const ticket=++run;
+  movie.play().catch(e=>{if(ticket===run&&e.name!=='AbortError')error('無法開始播放。請按播放鍵再試，或開啟完整影片。')});
+}
+function toggle(){if(movie.paused)play();else movie.pause()}
+function select(i,autoplay,tail=false){
+  if(i<0||i>=shots.length)return;
+  run++;movie.pause();index=i;finished=false;
+  const [a,b,title,lo,hi,id,category,focus,diff]=shots[i];
+  start=tail?35.45:lo;end=hi;
+  $('title').textContent=title;$('category').textContent=category;
+  $('counter').textContent=pad(i+1)+' / '+shots.length;
+  $('source').href='https://www.youtube.com/watch?v=dTOT3K7aqD0&t='+a+'s';
+  $('reference').textContent=range(a,b);$('local').textContent=range(start,end);
+  $('focus').textContent=focus;$('contrast').textContent=diff;
+  $('tail').hidden=i!==shots.length-1;
+  $('tail').textContent=tail?'只看特寫':'完整片尾';
+  $('prev').disabled=i===0;$('next').disabled=i===shots.length-1;
+  cards.forEach((c,k)=>c.setAttribute('aria-current',String(i===k)));
+  const card=cards[i],list=$('list');
+  const rect=card.getBoundingClientRect(),container=list.getBoundingClientRect();
+  if(rect.top<container.top||rect.bottom>container.bottom)list.scrollTop+=rect.top-container.top-8;
+  movie.poster=thumb(tail?48:id);seek.min=start;seek.max=end;display(start);
+  if(autoplay){
+    movie.currentTime=start;play();
+    if(movie.getBoundingClientRect().top<0)movie.scrollIntoView({block:'center'});
+  }
+}
+function tick(){
+  if(movie.paused||movie.seeking)return;
+  const t=movie.currentTime;
+  if(t>=end-.004){
+    if(repeat){movie.currentTime=start;display(start)}
+    else{finished=true;movie.pause();movie.currentTime=Math.max(start,end-1/60);display(end)}
+  }else display(t);
+}
+let framePending=false;
+function animate(){
+  framePending=false;
+  tick();
+  if(!movie.paused)schedule();
+}
+function schedule(){
+  if(!framePending){framePending=true;requestAnimationFrame(animate)}
+}
+movie.addEventListener('playing',schedule);
+movie.addEventListener('timeupdate',tick);
+movie.addEventListener('pause',()=>display(finished?end:movie.currentTime));
+movie.addEventListener('ended',()=>{finished=true;display(end);if(repeat)play()});
+movie.addEventListener('error',()=>error('無法讀取本機影片，請確認同一資料夾中有 SlimeDuel.mp4。'));
+movie.onclick=$('play').onclick=toggle;
+$('prev').onclick=()=>select(index-1,true);
+$('next').onclick=()=>select(index+1,true);
+$('tail').onclick=()=>select(index,true,start!==35.45);
+$('loop').onclick=()=>{repeat=!repeat;$('loop').setAttribute('aria-pressed',String(repeat))};
+$('sound').onclick=()=>{movie.muted=!movie.muted;$('sound').setAttribute('aria-pressed',String(movie.muted))};
+$('speed').onchange=()=>{movie.playbackRate=+$('speed').value};
+seek.oninput=()=>{finished=false;movie.currentTime=Math.min(+seek.value,end-1/60);display(+seek.value)};
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||/INPUT|SELECT/.test(e.target.tagName))return;
+  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
+  if(e.key==='Enter'&&e.target===movie){e.preventDefault();toggle()}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();select(index+(e.key==='ArrowRight'?1:-1),true)}
+});
+select(0,false);
+</script>
+</body>
+</html>
