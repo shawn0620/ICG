@@ -1,0 +1,3 @@
+layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+layout(rg32f,binding=3) uniform writeonly image3D fieldImg; uniform vec3 lo,hi; uniform ivec3 dim;
+void main(){ivec3 c=ivec3(gl_GlobalInvocationID);if(any(greaterThanEqual(c,dim)))return;vec3 p=lo+(hi-lo)*vec3(c)/vec3(dim-1);imageStore(fieldImg,c,vec4(field(p,0),field(p,1),0,0));}

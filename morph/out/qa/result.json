@@ -1,0 +1,65 @@
+{
+ "container": {
+  "duration": "40.000000",
+  "video": {
+   "codec_name": "h264",
+   "codec_type": "video",
+   "width": 1280,
+   "height": 720,
+   "pix_fmt": "yuv420p",
+   "avg_frame_rate": "60/1",
+   "duration": "40.000000",
+   "nb_read_frames": "2400"
+  },
+  "audio": {
+   "codec_name": "aac",
+   "codec_type": "audio",
+   "sample_rate": "48000",
+   "channels": 2,
+   "avg_frame_rate": "0/0",
+   "duration": "40.000000",
+   "nb_read_frames": "1875"
+  }
+ },
+ "frames": 2400,
+ "black_before_39.9": [],
+ "black_at_end": [
+  2394,
+  2395,
+  2396,
+  2397,
+  2398,
+  2399
+ ],
+ "burnt_out": [],
+ "frozen": [],
+ "flicker": [],
+ "hidden_cuts": [
+  197,
+  198,
+  199,
+  603,
+  621,
+  1136,
+  1198,
+  1254,
+  1379,
+  1725,
+  1924,
+  1964,
+  2002
+ ],
+ "pass": {
+  "length": true,
+  "frames": true,
+  "fps": true,
+  "size": true,
+  "video": true,
+  "audio": true,
+  "black_end": true,
+  "no_black": true,
+  "no_burn": true,
+  "no_freeze": true,
+  "no_flicker": true
+ }
+}
