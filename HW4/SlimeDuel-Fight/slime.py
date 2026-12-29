@@ -142,7 +142,125 @@ def spell_mesh(shape):
     return np.dstack([p, normal]).astype("f"), idx.astype("i")
 
 
+def katana_mesh():
+    # A curved, single-edged blade: spine, ridge line and edge, tapering into the point (kissaki).
+    rows, verts = 48, []
+    def section(s):
+        w = 1.0 - 0.16 * s
+        tip = max(0.0, (s - 0.87) / 0.13)
+        edge = -w + 2.0 * w * np.sqrt(max(0.0, 1.0 - tip * tip))        # the edge sweeps up to the spine
+        spine = -w
+        ridge = spine + 0.42 * (edge - spine)
+        bend = -1.6 * s * s                                             # sori
+        thick = max(0.04, 1.0 - 0.75 * tip)
+        y = 2.0 * s - 1.0
+        return [(spine + bend, y, 0.65 * thick), (ridge + bend, y, thick), (edge + bend, y, 0.0),
+                (ridge + bend, y, -thick), (spine + bend, y, -0.65 * thick)]
+    stations = [section(s) for s in np.concatenate([np.linspace(0, 0.87, rows - 10), np.linspace(0.87, 1.0, 11)[1:]])]
+    for a, b in zip(stations[:-1], stations[1:]):
+        for k in range(5):
+            quad = [np.array(a[k]), np.array(a[(k + 1) % 5]), np.array(b[(k + 1) % 5]), np.array(b[k])]
+            for tri in ((0, 1, 2), (0, 2, 3)):
+                p = [quad[i] for i in tri]
+                n = np.cross(p[1] - p[0], p[2] - p[0])
+                length = np.linalg.norm(n)
+                if length < 1e-9:
+                    continue
+                n /= length
+                mid = sum(p) / 3
+                if np.dot(n, mid - np.array((-1.6 * ((mid[1] + 1) / 2) ** 2, mid[1], 0))) < 0:
+                    n = -n
+                verts.extend((*q, *n) for q in p)
+    return np.array(verts, "f4"), np.arange(len(verts), dtype="i4")
+
+
+def spire_mesh():
+    # A weathered pillar of rock: stepped strata with a jagged outline, y in [-1, 1], flat shaded.
+    rng = np.random.default_rng(12)
+    rows, sides = 34, 13
+    lump = rng.uniform(0.78, 1.16, (rows, sides))
+    ledge = np.repeat(rng.uniform(0.80, 1.20, rows // 2), 2)          # strata that stick out in pairs
+    pts = np.zeros((rows, sides, 3))
+    for i in range(rows):
+        s = i / (rows - 1)
+        taper = (1.18 - 0.42 * s) * (1.0 if s < 0.95 else 0.55)
+        for k in range(sides):
+            a = 2 * np.pi * (k + 0.35 * rng.uniform(-1, 1)) / sides
+            r = lump[i, k] * ledge[i] * taper
+            pts[i, k] = (np.cos(a) * r, 2 * s - 1 + 0.02 * rng.uniform(-1, 1), np.sin(a) * r)
+    verts = []
+    def face(p):
+        n = np.cross(p[1] - p[0], p[2] - p[0])
+        n /= max(np.linalg.norm(n), 1e-9)
+        mid = sum(p) / 3
+        if np.dot(n, mid - np.array((0, mid[1] * 0.97, 0))) < 0:
+            n = -n
+        verts.extend((*q, *n) for q in p)
+    for i in range(rows - 1):
+        for k in range(sides):
+            q = [pts[i, k], pts[i, (k + 1) % sides], pts[i + 1, (k + 1) % sides], pts[i + 1, k]]
+            face([q[0], q[1], q[2]])
+            face([q[0], q[2], q[3]])
+    for k in range(sides):
+        face([pts[-1, k], pts[-1, (k + 1) % sides], np.array((0.0, 1.06, 0.0))])
+    return np.array(verts, "f4"), np.arange(len(verts), dtype="i4")
+
+
+def plate_edge(u):
+    """Lower and upper elevation of the armour shell at azimuth u (-1..1): a pointed lower lip, a gentle brow."""
+    return -0.92 + 0.46 * np.abs(u) ** 1.3, 0.72 - 0.14 * u * u
+
+
+def plate_mesh(border):
+    """A curved, thick armour shell with a raised keel (or, with border=True, the round moulding along its edge)."""
+    def point(u, v, r):
+        lo, hi = plate_edge(u)
+        th, ph = 1.2 * u, lo + (hi - lo) * (v + 1) * 0.5
+        return np.stack([r * np.cos(ph) * np.sin(th), r * np.sin(ph), r * np.cos(ph) * np.cos(th)], -1)
+    verts, idx = [], []
+    def grid(p, flip=False):
+        du, dv = np.gradient(p, axis=(0, 1))
+        n = np.cross(du, dv)
+        n /= np.maximum(1e-8, np.linalg.norm(n, axis=-1, keepdims=True))
+        out = np.where(np.sum(n * p, -1, keepdims=True) < 0, -1.0, 1.0)
+        n = n * out * (-1.0 if flip else 1.0)
+        rows, cols = p.shape[:2]
+        base = sum(len(a) for a in verts)
+        verts.append(np.concatenate([p, n], -1).reshape(-1, 6))
+        cell = (np.arange(rows - 1)[:, None] * cols + np.arange(cols - 1)).reshape(-1, 1)
+        idx.append(base + cell + np.array([0, cols, 1, 1, cols, cols + 1]))
+    if not border:
+        v, u = np.meshgrid(np.linspace(-1, 1, 17), np.linspace(-1, 1, 41))
+        keel = 0.085 * np.maximum(0, 1 - np.abs(u) * 6) + 0.05 * np.maximum(0, 1 - np.abs(np.abs(u) - 0.56) * 14)
+        grid(point(u, v, 1.0 + keel))
+        grid(point(u, v, 0.9), True)
+    else:
+        a = np.linspace(-1, 1, 41)
+        loop = [(x, -1) for x in a] + [(1, y) for y in a] + [(x, 1) for x in a[::-1]] + [(-1, y) for y in a[::-1]]
+        uu, vv = np.array(loop).T
+        centre = point(uu, vv, 0.98)
+        tangent = np.gradient(centre, axis=0)
+        tangent /= np.maximum(1e-8, np.linalg.norm(tangent, axis=1, keepdims=True))
+        outward = centre / np.linalg.norm(centre, axis=1, keepdims=True)
+        side = np.cross(tangent, outward)
+        side /= np.maximum(1e-8, np.linalg.norm(side, axis=1, keepdims=True))
+        ang = np.linspace(0, 2 * np.pi, 9)
+        ring = centre[:, None] + 0.085 * (outward[:, None] * np.cos(ang)[None, :, None] + side[:, None] * np.sin(ang)[None, :, None])
+        nrm = outward[:, None] * np.cos(ang)[None, :, None] + side[:, None] * np.sin(ang)[None, :, None]
+        rows, cols = ring.shape[:2]
+        verts.append(np.concatenate([ring, nrm], -1).reshape(-1, 6))
+        cell = (np.arange(rows - 1)[:, None] * cols + np.arange(cols - 1)).reshape(-1, 1)
+        idx.append(cell + np.array([0, cols, 1, 1, cols, cols + 1]))
+    return np.concatenate(verts).astype("f"), np.concatenate(idx).ravel().astype("i")
+
+
 def geometry(shape):
+    if shape in ("plate", "moulding"):
+        return plate_mesh(shape == "moulding")
+    if shape == "spire":
+        return spire_mesh()
+    if shape == "katana":
+        return katana_mesh()
     if shape == "windfin":
         # Twisted crescent with double bevel, swept around the core in combat.py.
         v, u = np.meshgrid(np.linspace(-1, 1, 11), np.linspace(0, 1, 45))
@@ -371,6 +489,7 @@ class Scene:
     def __init__(self):
         self.parts = {}
         self.sparks = []
+        self.ribbons = []
         self.ripples = []
         self.actors = []
         self.mood = np.zeros((3, 4), "f")
@@ -380,6 +499,14 @@ class Scene:
     def geom(self, shape, pos, size, c, tag=0, R=I):
         A = R * size
         self.parts.setdefault(shape, []).append((*A[:, 0], *A[:, 1], *A[:, 2], *pos, *rgb(c), tag))
+
+    def ribbon(self, pts, sides, widths, c, alpha=1.0, seed=0.0, u=None):
+        """A strip of sword light along pts; sides point to its sharp edge, widths are half widths."""
+        u = np.linspace(0, 1, len(pts)) if u is None else u
+        col = rgb(c)
+        for i in range(len(pts) - 1):
+            self.ribbons.append((*pts[i], *pts[i + 1], *sides[i], *sides[i + 1],
+                                 widths[i], widths[i + 1], u[i], u[i + 1], *col, alpha, seed))
 
     def spark(self, p, size, c, power=1, mode=0, angle=0, ratio=1):
         self.sparks.append((*p, size, *rgb(c), power, mode, angle, ratio, 0.0, 0.0, 0.0, 0.0))
@@ -533,6 +660,7 @@ float fall(vec3 pos){return 1./(.7+dot(pos-P,pos-P));}
 // Coordinates are local to each deforming mesh. Mood contains blink, brow,
 // mouth opening and smile, while gaze contains aim, pupil radius and charge.
 uniform vec4 mood[3],gaze[3];
+uniform float seen;                 // how near the purple sphere is, as mirrored in the red one's eyes
 uniform sampler2D behind;
 uniform mat4 vp;
 uniform float eclipsed;
@@ -643,7 +771,7 @@ vec3 mascot(vec3 h,vec3 p,int who){
     uv.x-=reversePush*(.034+.019*sin(playhead*27.))*(1.-smoothstep(-.34,.15,uv.y));
     vec3 ink=vec3(.115,.038,.125);
     vec3 white=vec3(1.22,1.18,1.13);
-    vec3 iris=who==0?vec3(1.,.407,.055):(who==1?vec3(.016,.68,1.):vec3(1.,.28,.68));
+    vec3 iris=who==0?vec3(1.,.407,.055):(who==1?vec3(.016,.68,1.):C.b<.5?vec3(.06,.92,.42):vec3(1.,.28,.68));
     vec3 col=h;
     // A translucent milk-coloured belly and warm cheek markings.
     col=mix(col,vec3(1.,.89,.74),.49*(1.-smoothstep(.86,1.05,length(vec2(uv.x*1.4,(uv.y+.76)*2.36)))));
@@ -652,11 +780,12 @@ vec3 mascot(vec3 h,vec3 p,int who){
     // A neutral, downturned lid is independent of the smiling blink in the coda.
     col=mix(col,vec3(.054,.193,.467),.267*focus*smoothstep(-.114,.454,uv.y));
     vec2 cheek=(a-vec2(.487,-.258))*vec2(5.7,9.9);
-    col=mix(col,vec3(1.,.233,.361),.81*(1.-.855*focus)*exp(-dot(cheek,cheek)));
+    col=mix(col,vec3(1.,.233,.361),.81*(1.-.855*focus)*exp(-dot(cheek,cheek))*((who==2&&C.b<.5)?0.:1.));
     col+=(1.-focus)*vec3(.37,.23,.18)*ellipse(cheek-vec2(.12,.06),vec2(.447,.19));
     col+=.36*(1.-focus)*disc(a-vec2(.619,-.244),.022);
-    vec2 xy=a-vec2(.333,.017);
-    float eyeH=who==1?.185:.214;
+    bool titan=who==2&&C.b<.5;                       // the armoured guardian has small, narrow eyes
+    vec2 xy=(a-(titan?vec2(.29,.05):vec2(.333,.017)))/(titan?.56:1.);
+    float eyeH=who==1?.185:titan?.150:.214;
     float blink=m.x;
     float smile=max(m.w,0.);
     float pain=step(m.w,-.5);
@@ -723,6 +852,18 @@ vec3 mascot(vec3 h,vec3 p,int who){
             }
             lens+=reflection*shine;
         }
+        if(who==0 && seen>0.){
+            vec2 q=vec2(e.x*side,e.y)-mix(vec2(-.34,.20),vec2(0.,-.06),seen);
+            float R=.09+.60*seen*seen;
+            float d=length(q)/R, ang=atan(q.y,q.x);
+            float swirl=.5+.5*sin(ang*3.+d*9.-seen*38.);
+            vec3 ball=mix(vec3(2.6,1.9,3.2),vec3(.42,.04,1.35),smoothstep(.12,.78,d));
+            ball+=vec3(.9,.25,1.7)*swirl*smoothstep(.25,.6,d)*(1.-smoothstep(.8,1.,d));
+            lens=mix(lens,ball,1.-smoothstep(.9,1.06,d));
+            float halo=exp(-max(d-1.,0.)*3.2)*smoothstep(.9,1.05,d);
+            float bolt=pow(.5+.5*sin(ang*11.+noise(q*9.+seen*40.)*7.),14.);
+            lens+=vec3(.55,.10,1.5)*halo*(.55+1.4*bolt);
+        }
         col=mix(col,ink,ellipse(xy-vec2(0.,.008),sc+vec2(.009,.012))*mix(1.,lid,m.y));
         col=mix(col,lens,alive);
         col+=g.w*vec3(.037,.26,.46)*exp(-.34*dot(e,e));
@@ -739,7 +880,8 @@ vec3 mascot(vec3 h,vec3 p,int who){
     }
     float brow=xy.y-.274-.03*pain-.045*(1.-m.y)-.036*blink-m.y*.389*xy.x+xy.x*xy.x*1.88;
     brow=mix(brow,xy.y-.196+.068*blink-.465*xy.x+1.69*xy.x*xy.x,focus);
-    col=mix(col,ink,hairline(brow,.013+.006*focus)*(1.-smoothstep(.083,.134,abs(xy.x)))*(.17+.77*abs(m.y)));
+    float heavy=(who==2&&C.b<.5)?.020:0.;
+    col=mix(col,ink,hairline(brow,.013+.006*focus+heavy)*(1.-smoothstep(.083+heavy*2.,.134+heavy*2.,abs(xy.x)))*(.17+.77*abs(m.y)));
     if(who==0 && playhead>21.064 && playhead<22.52){
         vec2 nick=uv-vec2(.48,-.235);
         float line=abs(nick.y-.46*nick.x);
@@ -852,7 +994,7 @@ vec3 glassBody(vec3 n,vec3 v,float shadow){
             float foam=smoothstep(.488,.78,band);
             float lightPath=clamp(.47+.49*dot(-n,normalize(sun)),.0,1.);
             float scatter=lightPath*exp(-.764*chord)+.19*pow(1.-nv,1.6);
-            vec3 syrup=k==40?vec3(.999,.42,.104):k==41?vec3(.195,.854,1.):vec3(1.,.38,.981);
+            vec3 syrup=k==40?vec3(.999,.42,.104):k==41?vec3(.195,.854,1.):C.b<.5?vec3(1.,.70,.16):vec3(1.,.38,.981);
             vec3 transmit=exp(-chord*(1.-tint)*.92);
             vec3 back=textureLod(behind,clamp(grab+.012*vec2(shear,band-.5),.002,.998),0.).rgb;
             if(passid!=2)back=behindColor;
@@ -976,9 +1118,51 @@ void main(){
         h=mix(vec3(.041,.012,.078),C,.32+.16*dif+.52*f*f);
         h+=vec3(.99,.41,.21)*pow(spec,31.)+vec3(1.,.09,.008)*pow(f,2.8);
     }
+    if(k==94) {
+        // stretched slime: the body's colour, lit like the jelly it grows out of
+        h=C*(.78+.24*dif+.08*n.y)+vec3(.95,.55,.45)*pow(spec,24.)+(C*.5+vec3(.10,.02,.03))*pow(f,2.2);
+    }
     if(k==92) {
         float vein=exp(-22.*abs(q.x+.04*sin(8.*q.y)));
         h=C*(.8+.4*q.y)+vec3(.47,.23,.36)*(.72*f+vein+pow(spec,11.));
+    }
+    if(k==95){
+        // polished steel: mirrored sky, a wavy temper line, a bright edge and a glint running up the blade
+        float s=clamp(q.y*.5+.5,0.,1.), across=q.x+1.6*s*s;
+        vec3 r=reflect(-v,n);
+        vec3 env=mix(vec3(.035,.022,.075),vec3(.42,.30,.55),smoothstep(-.55,.25,r.y));
+        env=mix(env,vec3(1.25,.80,.82),smoothstep(.12,.62,r.y));
+        env+=vec3(.9,.8,1.)*pow(max(0.,1.-abs(r.x*.8+r.y-.35)*3.2),6.);
+        float wave=.22+.16*sin(s*41.)+.08*sin(s*97.+2.);
+        float temper=smoothstep(wave-.07,wave+.07,across);
+        h=mix(env*mix(vec3(.62,.58,.74),C,.18),env*.55+vec3(.88,.80,.96),temper*.82);
+        h+=C*(.20+1.7*smoothstep(.72,.97,across))+C*pow(f,3.)*1.4;
+        h+=vec3(1.,.93,.98)*pow(spec,60.)*2.2;
+        h+=vec3(1.3,1.0,1.15)*exp(-pow((s-fract(t*.62+P.x*.13))*16.,2.))*.9;
+        h+=vec3(.5,.45,.6)*smoothstep(.07,.0,abs(across+.24));
+    }
+    if(k==97){
+        // gilded armour: a mirrored sunset in the gold, engraved scrollwork and a travelling glint
+        vec3 rn=dot(n,v)<0.?-n:n;
+        vec3 r=reflect(-v,rn);
+        vec3 env=mix(vec3(.10,.045,.16),vec3(.55,.30,.34),smoothstep(-.6,.2,r.y));
+        env=mix(env,vec3(1.35,1.06,.70),smoothstep(.10,.70,r.y));
+        env+=vec3(1.2,.95,.65)*pow(max(0.,1.-abs(r.x*.7+r.y-.42)*3.),5.);
+        float scroll=sin(13.*q.x+3.2*sin(9.*q.y))*sin(11.*q.y+2.6*sin(8.*q.x));
+        float cut=smoothstep(.10,.02,abs(scroll))*smoothstep(.95,.55,abs(q.x));
+        h=C*(.22+.42*dif*sh+.62*env)+env*C*.35;
+        h*=1.-.42*cut;
+        h+=vec3(1.,.86,.55)*cut*pow(max(0.,r.y),2.)*.55;
+        h+=vec3(1.,.93,.78)*pow(max(0.,dot(rn,normalize(l+v))),70.)*1.7;
+        h+=vec3(.62,.50,1.)*pow(1.-abs(dot(rn,v)),3.)*.75;
+        h+=vec3(1.3,1.05,.7)*exp(-pow((fract(q.x*.35+q.y*.22-t*.55)-.5)*14.,2.))*.35;
+    }
+    if(k==96){
+        // silk-wrapped grip: dark braid with the pale diamonds showing through
+        float a_=atan(q.z,q.x)/6.2831853;
+        float u_=fract(q.y*4.5+a_*3.), w_=fract(q.y*4.5-a_*3.);
+        float diamond=step(.62,u_)*step(.62,w_);
+        h=mix(C*(.35+.45*dif),vec3(.86,.78,.70)*(.45+.6*dif),diamond)+pow(spec,30.)*.25+C*pow(f,2.)*.5;
     }
     if(k==7||k==26)h=C*(1.+.46*pow(f,1.4))+vec3(.18,.08,.005)*max(n.y,0.);
     if(k==8)h=C*(1.15+.35*abs(n.y))+vec3(.36,.81,1.)*pow(f,1.25)+pow(spec,28.);
@@ -1744,6 +1928,7 @@ class Render:
         m["playhead"] = t if seconds >= 36.0 else 1.71
         m["mood"].write(scene.mood)
         m["gaze"].write(scene.gaze)
+        m["seen"] = float(getattr(scene, "seen", 0.0))
         m["pockets"].write(gas_cells(t))
         m["bore"] = scene.bore
         if scene.spine is not None:
@@ -1887,6 +2072,7 @@ def jelly(
     gaze=(0.0, 0.0, 1.0, 0.0),
     hands=0.0,
     flap=0.0,
+    reach=None,
 ):
     # The determinant remains constant through squash, then the crown rocks on a delay.
     base = Rig(g, pos, Y(yaw) @ Z(roll) @ X(tilt))
@@ -2012,9 +2198,16 @@ def jelly(
             ),
             Z(-side * (0.97 + lift * 1.15)),
         )
+        show = 1.0
+        if reach:
+            # the slime has two paws only: an action carries these ones, it never draws more
+            target, weight, show = reach[side]
+            arm.p = arm.p + (target - arm.p) * weight
+        if show < 0.05:
+            continue
         arm.add(
             O,
-            V(0.158, 0.198, 0.157) * size,
+            V(0.158, 0.198, 0.157) * size * show,
             "ff7464" if who == 0 else "76ebff" if who == 1 else "e3b5ff",
             44,
             m="drop",
@@ -2089,8 +2282,28 @@ def seal(g, t, o, r, warm, R=I, complexity=10):
     arc(g, o, r, b, 0.55, m, 64, r * 0.082)
 
 
+VIEW = [np.array((0.0, 5.0, 20.0))]          # where the camera is, set by the director before the scene is built
+
+
 def streak(g, t, points, w, c, hot, fluid=False):
     # Tapers from a broad head to a pointed tail. End points are world positions.
+    # A jump in the path (a cut, where someone was moved off screen) ends the streak.
+    for n in range(1, len(points)):
+        if np.linalg.norm(points[n] - points[n - 1]) > 3.5:
+            points = points[:n]
+            break
+    if len(points) < 3:
+        return
+    if not fluid:
+        pts = np.array(points)
+        side = np.cross(np.gradient(pts, axis=0), VIEW[0][None] - pts)
+        side /= np.maximum(np.linalg.norm(side, axis=1)[:, None], 1e-6)
+        u = np.linspace(0, 1, len(pts))
+        wide = w * 1.9 * np.minimum(1, u * 7 + 0.08) * (1 - u) ** 0.8 + 0.001
+        g.ribbon(pts, side, wide, c, 0.8, float(pts[0][1]) * 3.1)
+        g.ribbon(pts, side, wide * 0.3, hot, 0.9, float(pts[0][0]) * 1.7)
+        g.spark(pts[0], w * 3.0, c, 0.35)
+        return
     for j, (a, b) in enumerate(zip(points, points[1:])):
         u = j / len(points)
         width = w * (1 - u) ** 0.77

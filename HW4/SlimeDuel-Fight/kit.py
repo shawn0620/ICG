@@ -98,18 +98,7 @@ def blade(g, t, p, H, size, frac=1, broken=False):
         return
     length = (1.03 if broken else 2.13) * frac
     width = 0.188 if broken else 0.103
-    h.add(
-        (0, 0.39 + 0.5 * length, 0),
-        (width, 0.5 * length, 0.045),
-        "a89cf9" if broken else "ffe6ec",
-        3,
-        m="log",
-    )
-    h.add((width * 0.83, 0.39 + length * 0.5, 0.014), (0.029, length * 0.51, 0.029), WHITE, 7, m="log")
-    h.add(
-        (0, 0.39 + length * 0.5, 0.04), (0.019, 0.5 * length, 0.014), CYAN if broken else ROSE, 7, m="log"
-    )
-    h.add((0.027, 0.39 + length, 0), (width * 0.8, 0.165, 0.039), WHITE, 7, Z(-0.27), "shard")
+    h.add((0, 0.39 + 0.5 * length, 0), (width * 1.15, 0.5 * length, 0.04), "a89cf9" if broken else "ffc4dd", 95, m="katana")
     if broken:
         for j in (-1, 1):
             h.add(
@@ -133,6 +122,5 @@ def fist(g, t, o, d, s, spin):
         r.add((x, 0.292 - 0.042 * abs(x), 0.073), (0.146, 0.27, 0.304), "c91a24", 91, Z(-x * 0.37), "orb")
         r.add((x, 0.30, -0.163), (0.084, 0.157, 0.096), "ff3627", 7, m="gem")
     r.add((-0.21, 0.036, 0.327), (0.189, 0.331, 0.172), "d91929", 91, Z(-0.987), "orb")
-    for y, c in ((-0.33, GOLD), (-0.43, FIRE)):
-        ring(g, r.world((0, y, 0)), 0.327 * s, c, r.r @ X(1.571) / s)
-    g.spark(o, 0.95 * s, FIRE, 0.58)
+    r.add((0, -0.34, 0), (0.27, 0.3, 0.25), "8a1022", 94, m="orb")     # the wrist swells into the glove
+    g.spark(o, 0.95 * s, FIRE, 0.4)

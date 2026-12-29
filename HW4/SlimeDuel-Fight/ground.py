@@ -7,11 +7,12 @@ and adds the slab sides and the dark bedrock that show through the cracks.
 """
 import numpy as np
 from math import pi
-from fx import NOISE
+from fx import NOISE, AERIAL
+import world
 
 # x, z (relative to the duel centre), radius, depth, time of impact
 CRATERS = [(0.0, 0.0, 4.4, .8, 2.62), (9.2, -.6, 3.8, 1.5, 6.86), (-10.0, .5, 3.4, 1.4, 9.60),
-           (-5.3, .25, 3.8, 1.7, 17.31), (-12.3, .4, 3.6, 1.5, 18.86), (15.6, -2.8, 4.4, 1.8, 99.),
+           (-5.3, .25, 3.8, 1.7, 17.31), (-12.3, .4, 3.6, 1.5, 99.), (15.6, -2.8, 4.4, 1.8, 99.),
            (1.0, .5, 10.5, 2.7, 35.23)]
 DEEPEST = 3.3
 AXES = (22.5, 13.5)                  # half axes of the island
@@ -25,9 +26,10 @@ def height(x, z, t, centre):
     """Smooth part of the surface at a world position; used to drop the fighters into the holes."""
     y = 0.
     fx_, fz_, fR, _, ft = CRATERS[-1]
+    here = world.place(t)
     for i, (cx, cz, R, deep, t0) in enumerate(CRATERS):
         a = t - t0
-        if a <= 0: continue
+        if a <= 0 or world.place(t0) != here: continue
         g = 1 - np.exp(-a * 18)
         if i < len(CRATERS) - 1 and t > ft:
             u = min(max((np.hypot(x - centre[0] - fx_, z - centre[2] - fz_) / fR - .5) / .5, 0.), 1.)
@@ -86,15 +88,16 @@ def grass(centre):
             out.append((x + rng.normal(0, .22), .03, z + rng.normal(0, .22), rng.uniform(0, 1)))
     return np.array(out, 'f4')
 
-def uniforms(prog, centre):
-    c = np.array([(centre[0] + x, centre[2] + z, R, t0) for x, z, R, d, t0 in CRATERS], 'f4')
+def uniforms(prog, centre, off=(0., 0., 0.), island=0):
+    """Craters of one island, at the place where that island is being drawn."""
+    c = np.array([(centre[0] + off[0] + x, centre[2] + off[2] + z, R, t0 if t0 < 99 and world.place(t0) == island else 1e9) for x, z, R, d, t0 in CRATERS], 'f4')
     prog['crat'].write(c.tobytes())
     if 'deep' in prog: prog['deep'].write(np.array([d for *_, d, t0 in CRATERS], 'f4').tobytes())
 
 NC = len(CRATERS)
 GROUND_VS = """#version 330
-in vec3 pos;in vec2 plate;in float seed;out vec3 vP;out vec2 vC;out float vS;
-void main(){vP=pos;vC=plate;vS=seed;}"""
+in vec3 pos;in vec2 plate;in float seed;out vec3 vP;out vec2 vC;out float vS;uniform vec3 off;
+void main(){vP=pos+off;vC=plate+off.xz;vS=seed;}"""
 
 GROUND_GS = """#version 330
 layout(triangles) in; layout(triangle_strip,max_vertices=18) out;
@@ -159,15 +162,17 @@ void main(){
 GROUND_FS = """#version 330
 in vec3 P,N;in float K,H;out vec4 o;
 uniform vec3 eye,sun;uniform vec4 glow;uniform float dark,t;uniform mat4 sunmap;uniform sampler2D shade,mirror;
-uniform vec2 res;uniform vec4 crat[%d];uniform vec3 bodies[2];
-""" % NC + NOISE + """
+uniform vec2 res;uniform vec4 crat[%d];uniform vec3 bodies[2];uniform vec3 off;uniform int kind;
+""" % NC + NOISE + AERIAL + """
 void main(){
  vec3 n=normalize(N);vec3 view=normalize(eye-P);if(dot(n,view)<0.)n=-n;
- float b=fbm(vec3(P.xz*1.3,P.y*2.));float e=.06;
- n=normalize(n-vec3(fbm(vec3((P.xz+vec2(e,0))*1.3,P.y*2.))-b,0.,fbm(vec3((P.xz+vec2(0,e))*1.3,P.y*2.))-b)*5.);
+ vec3 Q=P-off;Q.xz+=float(kind)*37.;float b=fbm(vec3(Q.xz*1.3,Q.y*2.));float e=.06;
+ n=normalize(n-vec3(fbm(vec3((Q.xz+vec2(e,0))*1.3,Q.y*2.))-b,0.,fbm(vec3((Q.xz+vec2(0,e))*1.3,Q.y*2.))-b)*5.);
  vec3 alb=mix(vec3(.17,.12,.17),vec3(.46,.31,.29),smoothstep(.3,.72,b));
- alb*=.8+.4*vn(vec3(P.xz*7.,P.y*7.));
- float moss=smoothstep(.52,.66,fbm(vec3(P.xz*.33,4.)));
+ if(kind==1)alb=mix(vec3(.075,.085,.11),vec3(.27,.25,.27),smoothstep(.3,.72,b));      // dark river stone
+ if(kind==2)alb=mix(vec3(.30,.11,.07),vec3(.72,.40,.22),smoothstep(.3,.72,b));        // red sandstone
+ alb*=.8+.4*vn(vec3(Q.xz*7.,P.y*7.));
+ float moss=smoothstep(.52,.66,fbm(vec3(Q.xz*.33,4.)))*(kind==2?0.:1.);
  if(K<.5)alb=mix(alb,vec3(.16,.23,.10)*(.6+b),moss*smoothstep(-.35,-.02,P.y));
  if(K>.5)alb*=vec3(.62,.5,.55)*(.75+.35*sin(P.y*14.+b*6.));
  if(K>1.5)alb*=.34;
@@ -182,17 +187,20 @@ void main(){
   vec2 r=P.xz-crat[i].xy;float d=length(r)/crat[i].z;
   float ray=abs(sin(atan(r.y,r.x)*9.+vn(vec3(r*.9,1.))*5.));
   float split=(1.-smoothstep(.0,.16,ray))*smoothstep(.5,.9,d)*(1.-smoothstep(1.2,2.5,d));
-  col*=1.-.75*split;col*=1.-.35*(1.-smoothstep(.1,1.0,d));
+  col*=1.-.75*split;col*=1.-.35*(1.-smoothstep(.1,1.0,d));if(crat[i].w>1e8)continue;
   col+=vec3(2.6,.75,.14)*(split+.5*(1.-smoothstep(.0,.55,d))*smoothstep(.55,.8,vn(vec3(P.xz*3.,2.))))*exp(-a*1.1);}
- if(K>.5)col+=vec3(2.0,.5,.12)*H*H*smoothstep(.55,.8,vn(P*4.));
+ if(K>.5)col+=vec3(2.0,.5,.12)*H*H*smoothstep(.55,.8,vn(Q*4.));
  if(K<.5){                                                             // rain pools mirror the fight
-  float wet=smoothstep(.50,.60,fbm(vec3(P.xz*.42,9.)))*smoothstep(.96,.99,N.y/max(length(N),1e-4))*step(-.12,P.y);
-  float f=.10+.9*pow(1.-max(dot(n,view),0.),4.);
-  vec3 ref=texture(mirror,gl_FragCoord.xy/res+vec2(sin(P.x*7.+t*3.),cos(P.z*8.+t*2.))*.003).rgb;
-  col=mix(col,col*.3+ref*(.35+.65*f),wet*.85);}
+  float lo=kind==0?.50:(kind==1?.40:.45);
+  float wet=smoothstep(lo,lo+.07,fbm(vec3(Q.xz*(kind==2?.16:.34),9.)))*smoothstep(.96,.99,N.y/max(length(N),1e-4))*step(-.12,P.y);
+  float damp=smoothstep(lo-.10,lo+.02,fbm(vec3(Q.xz*(kind==2?.16:.34),9.)));
+  col*=1.-.28*damp;                                                    // soaked stone is darker
+  float f=.20+.80*pow(1.-max(dot(n,view),0.),3.);
+  vec2 uv=gl_FragCoord.xy/res;uv.y=1.-uv.y;
+  vec3 ref=texture(mirror,uv+vec2(sin(Q.x*7.+t*3.),cos(Q.z*8.+t*2.))*.0025).rgb;
+  col=mix(col,col*.22+ref*(.45+.65*f),wet*.92);
+  col+=vec3(3.0,1.7,.8)*pow(max(dot(reflect(-view,vec3(0,1,0)),sun),0.),300.)*wet*lit;}
  vec3 l=glow.xyz-P;float d=length(l);
  col+=alb*vec3(.75,.2,1.6)*glow.w*max(dot(n,l/d),0.)*14./(2.+d*d*.25);
  col*=mix(1.,.42,dark);
- float fog=1.-exp(-distance(eye,P)*.012);
- col=mix(col,mix(vec3(.72,.40,.45),vec3(.13,.07,.24),dark),fog);
- o=vec4(col,1);}""".replace('%d', str(NC))
+ o=vec4(aerial(col,eye,P,P.y-off.y-22.*float(kind>0),sun,dark),1);}""".replace('%d', str(NC))

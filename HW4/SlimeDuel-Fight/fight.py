@@ -8,9 +8,11 @@ import sys, wave, argparse, subprocess, shutil
 from math import sin, cos, pi, exp, atan2, sqrt
 import numpy as np
 import film40
-import ground, combat
+import rockbreak
+import ground, combat, world
 from film40 import ROOT, FPS, SIZE, W0
-from slime import V, jelly
+import slime
+from slime import V, jelly, Rig, fit
 
 def W(x, y, z=0.): return W0 + V(x, y, z)
 def smooth(a, b, t):
@@ -34,15 +36,26 @@ film40.cam = far_cam
 # (time, weight 1-3, victim 0 red / 1 blue / 2 both / None, kind, ink colour)
 # "Film time" is seconds in the video, "story time" drives the action. The road roller lasts longer than the
 # stretch of story it replaces; Starburst Stream is played several times faster, one cut about every 0.1 s.
-CUTS_AT = (26.26, 26.38, 26.50, 26.62, 26.92, 27.04, 27.15, 27.26, 27.36, 27.46, 27.55, 27.64, 27.73, 27.82, 28.22)
-FILM_KEYS = (0., 16.60, 17.55, 20.16, 26.15, *CUTS_AT[:4], 26.68, *CUTS_AT[4:], 30.10, 40.)
-STORY_KEYS = (0., 16.60, 17.30, 17.96, 23.95, *combat.STRIKES[:4], 24.94, *combat.STRIKES[4:15], 30.10, 40.)
+Z = 50 / 30                    # seconds added in the middle: the pillar close-up, and the two shots of her at full length
+OPEN = 31 / 30                 # seconds the film starts into the timeline: the opening is one quick swoop
+INSERT = Z - .65               # the pillar close-up
+FLY = 1.387 / 1.30             # film seconds per story second while the blade flies
+HIT = 22.10                    # story time the blade goes through the pillar
+HIT_F = 24.683 + (HIT - 21.45) * FLY
+D = .55 + Z                    # seconds everything from the Starburst on is pushed back by
+CUTS_AT = tuple(round(c + D, 2) for c in (26.26, 26.38, 26.50, 26.62, 26.92, 27.04, 27.15, 27.26, 27.36, 27.46, 27.55, 27.64, 27.73, 27.82, 28.22))
+FILM_KEYS = (0., 16.60, 18.35, 20.96, 24.683, HIT_F, HIT_F + INSERT, 26.07 + INSERT, 26.15 + D, *CUTS_AT[:4], 26.68 + D, *CUTS_AT[4:], 30.10 + D, 32.14 + Z, 37.22 + Z, 37.221 + Z, 40. + Z)
+STORY_KEYS = (0., 16.60, 17.30, 17.96, 21.45, HIT, HIT + .09, 22.75, 23.95, *combat.STRIKES[:4], 24.94, *combat.STRIKES[4:15], 30.10, 30.94, 36.02, 37.22, 40.)
+# the picture runs at its own speed from start to end: screen time is film time
+def unscreen(o): return float(o) + OPEN        # the picture starts this far into the timeline
+def screen(T): return float(T)
 def story(T): return float(np.interp(T, FILM_KEYS, STORY_KEYS))
 def film(s): return float(np.interp(s, STORY_KEYS, FILM_KEYS))
 # all in film seconds
-GRAB, DIVE, SMASH, FLOOR_T, LAUNCH = 16.60, 17.15, 17.55, 17.68, 20.16
-MUDA = [17.98 + .08 * j for j in range(23)]
-FINAL = 19.96
+GRAB, DIVE, SMASH, FLOOR_T, LAUNCH = 17.20, 17.20, 18.35, 18.48, 20.96
+LEAP, GONE = 16.00, 16.74          # they shoot up out of sight, and are next seen at GRAB, coming down
+MUDA = [18.78 + .08 * j for j in range(23)]
+FINAL = 20.76
 HITS = []
 def H(t, level, who, kind, ink=None, at=None):
     HITS.append(dict(t=t, level=level, who=who, kind=kind, ink=ink, at=at))
@@ -50,7 +63,7 @@ RED, BLUEINK, VIOLET, GOLDINK, PINKINK = (1., .08, .16), (.1, .75, 1.), (.72, .2
 H(2.05, 2, 2, 'body'); H(2.60, 3, 2, 'boom', (1., 1., 1.))
 FIST = [4.30 + .13 * j for j in range(12)]
 for j, k in enumerate(FIST): H(k, 2 if j % 4 == 3 else 1, 1, 'punch')
-H(6.02, 3, 1, 'punch', RED); H(6.56, 3, 1, 'punch', RED); H(6.86, 3, 1, 'rock')
+H(6.02, 3, 1, 'punch', RED); H(6.86, 3, 1, 'rock')
 RAM = [8.46 + .115 * i for i in range(8)]
 for k in RAM: H(k, 1, 0, 'body')
 H(9.40, 3, 0, 'body', BLUEINK)
@@ -60,12 +73,12 @@ DEATH = CUTS3 + [12.22 + .055 * j for j in range(21)]
 for j, k in enumerate(DEATH): H(k, 2 if j < 3 else 1, None, 'slice', PINKINK if j == 0 else None, at='clone%d' % j)
 H(13.47, 3, 1, 'slice', PINKINK)
 PIN_T = story(SMASH)
-H(PIN_T, 3, 0, 'body', GOLDINK); H(17.97, 3, 0, 'boom', GOLDINK); H(18.50, 3, 0, 'punch', BLUEINK); H(18.86, 3, 0, 'rock')
+H(PIN_T, 3, 0, 'body', GOLDINK); H(17.97, 3, 0, 'boom', GOLDINK); H(18.40, 3, 0, 'punch', GOLDINK)   # the guardian punches her across the map
 STRIKES = combat.STRIKES
 for j, k in enumerate(STRIKES[:4]): H(k, 2, None, 'sword', BLUEINK if j == 3 else None, at='cut%d' % j)
 H(24.94, 3, 2, 'boom', BLUEINK, at='disc')
 for j, k in enumerate(STRIKES[4:15], 4): H(k, 3 if j == 14 else 2, 1, 'sword', RED if j in (4, 14) else None, at='cut%d' % j)
-PIERCE = (28.62, 28.98, 29.34)                 # blue bursts through three mountains (film s)
+PIERCE = tuple(round(k + D, 2) for k in (28.62, 28.98, 29.34))                 # blue bursts through three mountains (film s)
 for k in PIERCE: H(story(k), 3, 1, 'rock')
 H(34.07, 3, None, 'sword', VIOLET, at='cut15'); H(35.22, 3, 2, 'boom', VIOLET, at='void')
 HITS.sort(key=lambda h: h['t'])
@@ -79,10 +92,9 @@ def steps(t, times, size):
     return sum(size * (1 - exp(-(t - k) * 22)) for k in times if t > k)
 _red = path([
     (0, -30, 6, -1), (1.3, -17, 4.4, -.7), (1.7, -8, 2.5, .1), (2.05, -1.08, 2.2, 0), (2.33, -1.02, 2.2, 0), (2.60, -1.08, 2.2, 0), (2.84, -6.4, 6.6, .3), (3.20, -10.8, .7, .8), (3.45, -11.8, 1.9, .9),
-    (3.8, -10.4, 1.3, .4), (4.3, -9.6, 1.6, 0), (6.1, -9.4, 1.7, 0), (6.24, -4.0, 9.0, 0), (6.44, 4.6, 17.4, -.6), (6.58, 6.4, 17.6, -.8), (6.9, 2.0, 12, 0), (7.3, -5.6, 2.6, 0), (8.4, -6.4, 2.2, 0),
+    (3.8, -10.4, 1.3, .4), (4.3, -9.6, 1.6, 0), (6.1, -9.4, 1.7, 0), (6.3, -9.2, 1.9, 0), (6.55, -6.6, 5.0, 0), (6.9, -5.6, 3.4, 0), (7.3, -5.6, 2.6, 0), (8.4, -6.4, 2.2, 0),
     (9.38, -6.4, 2.2, 0), (9.75, -10.4, 1.3, .5), (10.3, -10.4, 2.6, .2), (11.4, -10.0, 2.4, .2), (13.0, -8.6, 2.4, .3),
-    (14.0, -6.4, 2.5, .25), (14.77, -5.3, 2.51, .24), (17.96, -5.3, 2.51, .24), (18.14, -7.8, 9.6, .2),
-    (18.34, -10.0, 16.6, 0), (18.50, -10.6, 17.6, 0), (18.66, -11.4, 10, .2), (18.86, -12.2, .55, .4), (19.05, -12.6, 2.6, .4), (19.3, -13.0, .7, .4), (19.9, -14.0, 1.0, .2), (22.4, -13.8, 1.6, .3),
+    (14.0, -6.4, 2.5, .25), (14.77, -5.3, 2.51, .24), (17.96, -5.3, 2.51, .24), (18.14, -6.4, 5.6, .2), (18.40, -7.6, 6.6, .2), (18.75, -12.0, 6.6, 0), (19.2, -12.6, 6.7, -1.3), (19.7, -13.0, 6.2, 1.0), (20.3, -13.2, 6.5, -1.3), (20.9, -13.0, 6.2, .8), (21.35, -13.4, 4.6, .5), (21.9, -13.8, 1.8, .3), (22.4, -13.8, 1.6, .3),
     (23.56, -14.0, 1.8, .3), (24.08, -13.4, 2.5, .28), (24.87, -12.7, 2.7, .13), (25.05, -13.6, 2.8, .2),
     (25.31, -3.0, 2.4, .3), (25.67, -2.2, 3.4, .5), (26.03, -1.4, 5.0, -.2), (26.43, -.6, 6.2, .3),
     (27.13, .9, 8.4, .35), (27.46, 1.8, 10.0, .1), (27.79, 2.7, 11.6, -.2), (28.15, 3.6, 13.2, -.4), (28.53, 4.5, 14.8, -.3),
@@ -91,10 +103,10 @@ _red = path([
     (34.93, -1.02, 3.68, .18), (35.31, -.7, 3.75, .28), (36.0, -3.0, .62, 1.2), (40, -2.9, .62, 1.2)])
 _blue = path([
     (0, 30, 6, -1), (1.3, 17, 4.4, -.7), (1.7, 8, 2.5, .1), (2.05, 1.08, 2.2, 0), (2.33, 1.02, 2.2, 0), (2.60, 1.08, 2.2, 0), (2.84, 6.0, 6.0, -.2), (3.20, 6.8, .7, -.6), (3.45, 6.0, 2.0, -.5),
-    (3.8, 4.6, 1.3, -.2), (4.3, 4.2, 1.8, 0), (6.02, 4.2, 1.8, 0), (6.20, 5.4, 9.4, 0), (6.40, 6.4, 17.0, -.3), (6.56, 6.8, 17.2, -.4), (6.70, 8.0, 9, -.6),
+    (3.8, 4.6, 1.3, -.2), (4.3, 4.2, 1.8, 0), (6.02, 4.2, 1.8, 0), (6.22, 8.2, 2.8, -.2), (6.45, 10.8, 3.2, -.4), (6.66, 10.2, 2.2, -.5),
     (6.86, 9.2, .55, -.6), (7.02, 9.4, 3.6, -.4), (7.30, 8.0, 3.2, -.2), (7.65, 7.2, 4.4, 0), (9.0, 7.2, 4.2, 0), (10.2, 8.6, 3.6, 0), (13.42, 6.8, 3.0, .3), (13.47, 6.8, 3.0, .3),
     (13.68, 10.4, 8.6, .5), (13.86, 11.4, 9.2, .6), (14.10, 11.0, 2.2, .9), (14.3, 10.6, 3.4, 1.0), (14.77, 9.91, 2.53, 1.26), (15.64, 9.27, 3.26, 1.5), (16.41, 5.21, 1.16, 2.14),
-    (17.89, 3.11, 3.68, 1.63), (18.16, -2.0, 9.0, 1.2), (18.38, -9.0, 19.0, .6), (18.50, -9.7, 18.7, .3), (18.80, -6.0, 15, .5), (19.2, 4.0, 9, .8), (19.65, 11.0, 5.0, .14), (21.37, 12.4, 7.8, -.2),
+    (17.89, 3.11, 3.68, 1.63), (18.14, -.2, 7.4, 1.4), (18.40, .8, 6.8, 1.0), (18.75, .2, 6.6, .6), (19.2, -2.0, 6.4, .5), (19.8, -2.4, 6.2, -.8), (20.4, -2.2, 6.6, -.6), (21.0, 1.6, 7.4, -.2), (21.37, 9.0, 7.8, -.2),
     (22.2, 10.4, 7.2, .15), (23.2, 8.4, 2.4, .5), (24.87, 6.6, 2.2, .8), (25.05, 3.2, 2.2, .4), (25.31, -.4, 2.4, .3),
     (25.67, .4, 3.4, .5), (26.03, 1.2, 5.0, -.2), (26.43, 2.0, 6.2, .3), (27.13, 3.5, 8.4, .35), (27.46, 4.4, 10.0, .1),
     (27.79, 5.3, 11.6, -.2), (28.15, 6.2, 13.2, -.4), (28.53, 7.1, 14.8, -.3), (28.88, 7.9, 16.2, 0), (29.27, 8.8, 17.4, .3),
@@ -133,7 +145,7 @@ def blue(t):
         p += V(steps(t, FIST, .50), .025 * steps(t, FIST, 1.), 0)
         for j, k in enumerate(FIST):                     # each fist knocks the head a different way
             p = p + kick(t, k, V(.35, sin(j * 2.3 + .6), .7 * cos(j * 1.9)), 1.15, 10)
-    elif 6.02 <= t < 6.20: p += V(6.0, .3, 0) * (1 - smooth(6.02, 6.20, t))
+    elif 6.02 <= t < 6.5: p += V(6.0, .3, 0) * (1 - smooth(6.02, 6.5, t))
     if 25.2 < t < 29.6:
         for j, k in enumerate(STRIKES[4:15], 4): p = p + kick(t, k, swing_dir(j), 1.7, 7)
     return p
@@ -157,11 +169,16 @@ def flatness(T):
     if T < FLOOR_T: return 1. - .74 * smooth(SMASH, FLOOR_T, T) * .93
     a = T - FLOOR_T
     return .31 - .1 * exp(-a * 9) * cos(a * 34) - .0024 * landed(T) + .05 * pulse(T)
+def fall_height(T):
+    u = min(max((T - GRAB) / (SMASH - GRAB), 0.), 1.)
+    return 3.4 + 31. * (1 - u ** 1.5)
+def lift(T):
+    """Height gained since the take-off."""
+    return 46. * min(max((T - LEAP) / (GONE - LEAP), 0.), 1.) ** 2.1 - .55 * window(T, LEAP - .12, LEAP - .02, LEAP, LEAP + .08)
 def roller_frame(T):
     """Position and rotation of the road roller."""
     tilt = TILT * smooth(DIVE, SMASH, T)
-    if T < DIVE: bottom = 14.6 + .25 * sin((T - GRAB) * 7)
-    elif T < SMASH: bottom = 14.6 - 11.2 * ((T - DIVE) / (SMASH - DIVE)) ** 2.0
+    if T < SMASH: bottom = fall_height(T)
     elif T < FLOOR_T: bottom = 3.4 + (PIN_FLOOR + .55 - 3.4) * smooth(SMASH, FLOOR_T, T)
     else:
         n = landed(T)
@@ -179,6 +196,11 @@ def rider(T):
     hop = .55 * sin(pi * min(u, 1.))
     wind = 1.3 * window(T, MUDA[-1] + .02, MUDA[-1] + .12, FINAL - .05, FINAL)     # rears back for the last blow
     return on_roller(T, -1.35, 3.55, .45) + UP * (hop + wind)
+def guardian_shout(t):
+    """Mouth wide for the cry over the first punch and on every beat of the barrage."""
+    T = film(t)
+    return max([window(T, 21.0, 21.12, 21.55, 21.75)] + [1 - (T - k) / .09 for k in MUDA if 0 <= T - k < .09])
+combat.SHOUT[0] = guardian_shout
 def guardian_at(T):
     lift = .5 * sin(pi * min(max((T - MUDA[-1]) / (FINAL - MUDA[-1]), 0), 1))
     return on_roller(T, .35, 4.0, -2.7) + UP * lift
@@ -197,6 +219,10 @@ def blue(t):
     p = grounded(_blue_path(t), t)
     T = film(t)
     if GRAB <= T < LAUNCH: p = rider(T)
+    elif LEAP - .12 <= T < GRAB:
+        join = smooth(LEAP - .12, LEAP + .3, T)
+        p = p * (1 - join) + (V(red(14.77)[0] + 7.0, 4.7, -.6) + V(-2.0, -1.2, 2.6)) * join + UP * lift(T)
+        if T >= GONE: p = V(p[0], 500., p[2])
     elif t >= 35.9: p = p + UP * .3 * smooth(35.9, 36.3, t)
     elif LAUNCH <= T and t < 18.22:
         u = smooth(17.96, 18.22, t); p = rider(LAUNCH - .01) * (1 - u) + p * u + UP * 3 * sin(pi * u)
@@ -211,13 +237,13 @@ FAR = W(55, 14.5, -2.)
 FLY0 = []
 def flight(T):
     if not FLY0: FLY0.append(_near_blue(29.27).copy())
-    keys = (28.22, 28.30, *PIERCE, 29.50, 29.80)
+    keys = (28.22 + D, 28.30 + D, *PIERCE, 29.50 + D, 29.80 + D)
     pts = [FLY0[0], FLY0[0] + V(1.0, .1, 0), *[W(*p) for p in PEAKS], W(51.5, 14.7, -1.9), FAR]
     return V(*[np.interp(T, keys, [p[i] for p in pts]) for i in range(3)]) + UP * .16 * sin(3 * T) * smooth(29.6, 30.0, T)
 _near_blue = blue
 def blue(t):
     T = film(t)
-    if T < 28.22 or t >= 35.9: return _near_blue(t)
+    if T < 28.22 + D or t >= 35.9: return _near_blue(t)
     if t < 35.22: return flight(T)
     u = smooth(35.22, 35.9, t)                          # blown back to the island by the last explosion
     return flight(T) * (1 - u) + _near_blue(t) * u
@@ -225,13 +251,29 @@ combat.blue = blue
 _hands2 = combat.hands
 def hands(t, p, who, side, d):
     if who == 1 and 30.11 <= t < 32.75:                   # one hand under each orb, then both together
-        c = combat.void_center(t)
-        return p + (c + combat.orb_offset(t, side) - p) * .72 + V(0, -.25, 0)
+        held = V(-.3, -.38, 1.14 * side)                  # at its sides, below the eyes: never across the face
+        joined = V(-.8, -.46, .46 + .42 * side)
+        return p + combat.blend(held, joined, smooth(31.67, 32.44, t))
     return _hands2(t, p, who, side, d)
+combat.hands = hands
+_hands3 = combat.hands
+def hands(t, p, who, side, d):
+    if who == 1 and 21.45 < t < 22.4:                    # its paws make the same push as ever; only the blade goes elsewhere
+        flying, combat.disc = combat.disc, _disc_path
+        try: return _hands3(t, p, who, side, d)
+        finally: combat.disc = flying
+    return _hands3(t, p, who, side, d)
 combat.hands = hands
 def guardian_hold(t):
     """Rotation and wrist positions of the guardian while it carries and pounds the roller."""
     T = film(t)
+    if 17.96 <= t < 19.2:
+        p, hit = sentinel(t), red(PUNCH)
+        ready = smooth(17.98, 18.25, t); strike = smooth(18.32, 18.405, t); through = smooth(18.405, 18.52, t)
+        back = p + V(2.6, .1, 1.7)
+        fist = (p + V(.2, -1.4, 2.2)) * (1 - ready) + back * ready
+        fist = fist * (1 - strike) + (hit + V(1.25, 0, .15)) * strike + V(-1.6, 0, 0) * through
+        return combat.Y(-pi / 2 + .25) @ combat.X(.14), {1: fist, -1: p + V(-.4, -1.2, -2.6)}
     if not GRAB <= T < LAUNCH: return None
     rot = combat.Y(.05) @ combat.X(.32 + .06 * pulse(T))
     if T < SMASH: return rot, {-1: on_roller(T, -1.9, 2.5, -1.25), 1: on_roller(T, 1.9, 3.0, -1.2)}
@@ -250,6 +292,7 @@ combat.holder = guardian_hold
 _hands = combat.hands
 def hands(t, p, who, side, d):
     T = film(t)
+    if who == 1 and LEAP - .12 <= T < GRAB: return d            # arms stay by the body as she flies off
     if who == 1 and GRAB <= T < LAUNCH:
         if T < SMASH: return on_roller(T, -1.35 + side * .75, 2.55, .75)
         n = landed(T); u = max([0.] + [(T - k) / .08 for k in MUDA if 0 <= T - k < .08])
@@ -283,26 +326,32 @@ def deform(g, start, c, k, n):
             a = np.array(parts[i], 'f4'); A = a[:9].reshape(3, 3).T
             a[:9] = (M @ A).T.ravel(); a[9:12] = c + M @ (a[9:12] - c)
             parts[i] = tuple(a)
+PISTOL_SIDE = 1
 def actor(g, t, who, p, yaw, tilt, roll, mood, size=1.0, squash=1.0, axis=SIDE, hands=True):
     start = {n: len(v) for n, v in g.parts.items()}
-    base = jelly(g, t, who, p, yaw, tilt, roll, 1 + .04 * sin(t * 7 + who * 2), size, mood, (0, 0, 1, 0))
+    frame = Rig(g, p, combat.Y(yaw) @ combat.Z(roll) @ combat.X(tilt))
+    reach = None
     if hands:
+        reach = {}
         for s in (-1, 1):
-            d = base.world(V(s * .97, -.18, .54))
-            d = combat.hands(t, p, who, s, d)
-            if np.linalg.norm(d - p) > 1.4:
-                combat.line(g, p + unit(d - p) * .8, d, .085, 'ff7464' if who == 0 else '76ebff', 3)
-                g.geom('drop', d, V(.19, .23, .19), 'ff7464' if who == 0 else '76ebff', 44)
+            rest = frame.world(V(s * .97, -.18, .54))
+            d = combat.hands(t, p, who, s, rest)
+            g.__dict__.setdefault('paws', {})[who, s] = d
+            reach[s] = [d, smooth(0, .45, np.linalg.norm(d - rest)), 1.]
+        if who == 0:                                  # both paws are the fists while the rubber arms are out
+            for s in (-1, 1): reach[s][2] = 1 - window(t, 3.76, 3.86, *((6.40, 6.52) if s == PISTOL_SIDE else (5.76, 5.88)))
+    jelly(g, t, who, p, yaw, tilt, roll, 1 + .04 * sin(t * 7 + who * 2), size, mood, (0, 0, 1, 0), reach=reach)
     deform(g, start, p, squash, axis)
 
 TUMBLES = ((2.62, 3.45, 2, 2), (6.04, 6.44, 1, 2), (6.58, 6.86, 1, 1), (6.88, 7.14, 1, 1), (8.46, 9.38, 0, 3), (9.42, 9.75, 0, 1),
-           (13.5, 14.3, 1, 2), (18.0, 18.46, 0, 2), (18.52, 18.86, 0, 1), (18.88, 19.3, 0, 1), (29.3, 29.92, 1, 2))
+           (13.5, 14.3, 1, 2), (18.0, 18.40, 0, 2), (18.44, 19.5, 0, 3), (29.3, 29.92, 1, 2))
 FLIGHTS = ((2.60, 3.30, 2), (6.02, 6.44, 1), (6.56, 7.10, 1), (8.46, 9.75, 0), (13.47, 14.15, 1),
-           (17.97, 18.40, 0), (18.50, 19.20, 0), (29.27, 30.10, 1), (35.22, 35.9, 2))
+           (17.97, 18.40, 0), (18.42, 21.4, 0), (29.27, 30.10, 1), (35.22, 35.9, 2))
 def hurting(i, t):
     if any(who in (i, 2) and a <= t < b for a, b, who in FLIGHTS): return True
     if i == 0 and SMASH <= film(t) < LAUNCH: return True
     return any(h['who'] in (i, 2) and 0 <= t - h['t'] < (0, .14, .3, .45)[h['level']] for h in HITS)
+EYE = (33.12, 33.66)
 def cast(g, t):
     for i, move in enumerate((red, blue)):
         h = STOPPED[0] if i == 0 and STOPPED[0] < t < STOPPED[1] else t
@@ -311,6 +360,7 @@ def cast(g, t):
         if np.linalg.norm(vel) > 60: vel = vel * 60 / np.linalg.norm(vel)
         s = 1 - 2 * i
         yaw = s * (.82 + .1 * sin(3 * h))
+        if i == 0: yaw += (1.45 - yaw) * window(h, 3.3, 3.7, 6.3, 6.7)        # square up to punch: a paw on each side of the face
         tilt = float(.22 * np.tanh(vel[2] * .2)); lean = float(-.45 * np.tanh(vel[0] * .12))
         speed = float(np.linalg.norm(vel))
         spin = 0.
@@ -326,7 +376,7 @@ def cast(g, t):
         spin += roll_hit; tilt += .6 * roll_hit
         k, shut = squash_args(i, h)
         if 2.05 <= NOW_[0] < 2.60: k, shut = .8 - .04 * smooth(2.05, 2.60, NOW_[0]), 0.
-        daze = window(h, 7.08, 7.14, 7.2, 7.3) * i + window(h, 19.3, 19.4, 19.6, 19.9) * (1 - i) + window(h, 29.92, 30.0, 30.1, 30.3) * i
+        daze = window(h, 7.08, 7.14, 7.2, 7.3) * i + window(h, 29.92, 30.0, 30.1, 30.3) * i
         rest = smooth(35.9, 36.4, h)
         mood = (max(shut, daze, rest * (1 - smooth(37.7, 37.95, h)), smooth(39.15, 39.35, h)), 0., (.95 - .8 * rest) * (1 - shut) + .3 * window(h, 37.9, 38.1, 38.4, 38.6), .55 * (1 - rest) + .85 * smooth(38.45, 38.8, h))
         if rest: yaw, tilt, lean = yaw * (1 - rest * .5), 0., s * .22 * rest; k = 1 - .2 * rest * (1 - smooth(38.2, 39.4, h) * .6)
@@ -341,8 +391,8 @@ def cast(g, t):
         axis = UP if rest else unit(other - p)
         T = film(t)
         pinned = i == 0 and SMASH <= T < LAUNCH
-        if i == 0 and GRAB <= T < SMASH:                    # frozen, staring up at what is coming
-            mood, yaw, tilt = (0., 0., .95, 0.), .25, -.25 * smooth(DIVE, SMASH, T)
+        if i == 0 and GONE - .1 <= T < SMASH:               # frozen, searching the sky, then seeing what is coming
+            mood, yaw, tilt = (0., 0., .95, 0.), .35, -.55 * smooth(GONE - .1, GONE + .25, T)
         if pinned:                                          # flattened under the drum, face peeking out
             k, axis, yaw, tilt, lean, spin = flatness(T), UP, .12, -.45, 0., 0.
         if i == 0 and LAUNCH <= T < LAUNCH + .3:            # springs back into shape as she is thrown
@@ -355,6 +405,9 @@ def cast(g, t):
             lean, spin = .12, 0.
         if not rest and speed > 14 and not pinned and not riding:                           # smear along the direction of flight
             axis = unit(vel); k = 1 + min((speed - 14) / 70, .55)
+        seeing = i == 0 and EYE[0] <= h < EYE[1]
+        if seeing:                                          # she watches it come
+            axis, yaw, tilt, lean, spin, k = UP, .82, 0., 0., 0., 1.
         mark = {name: len(v) for name, v in g.parts.items()}
         actor(g, h, i, p, yaw, tilt, spin + lean, mood, 1.0, k, axis)
         hurt = hurting(i, t if i == 0 else h)
@@ -365,13 +418,21 @@ def cast(g, t):
             actor(g, h, i, p, yaw, tilt, spin + lean, mood, 1.0, k, axis)
         g.mood[i][:] = mood
         g.gaze[i][:] = (0., 0., 1. - .45 * power, .85 * power)
-        if i == 0 and GRAB <= film(t) < SMASH: g.gaze[i][:] = (0., .6, 1.15, 0.)
+        if i == 0 and GONE - .1 <= film(t) < SMASH: g.gaze[i][:] = (0., 1.1, 1.15, 0.)
         if rest and i < 2: g.gaze[i][:] = (.0, .55 * window(h, 37.8, 38.0, 38.5, 38.8), 1.05, 0.)
+        if i == 0:
+            g.seen = 0.
+            if seeing:
+                u = (h - EYE[0]) / (EYE[1] - EYE[0])
+                g.seen = .2 + .8 * u ** 1.15
+                g.mood[i][:] = (0., .22, .9, 0.)
+                g.gaze[i][:] = (0., .02, 1.0 - .38 * smooth(0, .55, u), 0.)     # pupils shrink
+                power = 0.
         if power > 0:                                         # the glint as the eyes light
             for side in (-1, 1):
                 q = p + V(sin(yaw), 0, cos(yaw)) * 1.02 + V(cos(yaw), 0, -sin(yaw)) * side * .33 + UP * .05
                 g.spark(q, .42 * power, 'ffd9a0' if i == 0 else 'b8f4ff', .55 * power, 1)
-        if speed > 7 and h < 35.9: combat.speed(g, h, move, p, vel, i)
+        if speed > 7 and h < 35.9 and not seeing: combat.speed(g, h, move, p, vel, i)
         if daze > .1:
             for j in range(5):
                 a = t * 6 + j * 1.26
@@ -411,14 +472,22 @@ def smoke(g, p, a, scale=1.):
         g.spark(p + d * (.25 + 1.15 * grow) * scale * (.4 + (i * .37) % 1) + UP * a * .9, (.34 + .3 * ((i * .71) % 1)) * scale * (1 + a),
                 'f4efff' if i % 3 else 'b9b2d8', .95 * (1 - smooth(.18, .65, a)), 6)
 def slash_line(g, p, a, angle, color, length=2.6):
-    if not -.02 <= a < .22: return
-    d = V(cos(angle), sin(angle), .15)
-    grow = smooth(-.02, .05, a); fade = 1 - smooth(.09, .22, a)
-    l = length * grow
-    combat.line(g, p - d * l, p + d * l, .075 * fade, 'ffffff', 7, 'log')
-    for i in range(14):
-        q = p + d * l * (i / 6.5 - 1)
-        g.spark(q, .2 * fade, color, 1.4 * fade, 1)
+    """The cut of an unseen blade: a curved edge of light, its echo, a glint and flying splinters."""
+    if not -.02 <= a < .3: return
+    eye = camera(NOW_[0])[0]
+    d = unit(V(cos(angle), sin(angle), .15)); out = unit(V(-sin(angle), cos(angle), 0))
+    head = smooth(-.02, .045, a); tail = .82 * smooth(.05, .28, a); fade = 1 - smooth(.12, .3, a)
+    slash(g, eye, p - out * .12, d, out, length * 1.12, length * .115, length * .30, color, fade * .92, p[0] * 3.7 + angle, tail, head)
+    slash(g, eye, p - out * .42, d, out, length * .84, length * .055, length * .34, 'fff0fa', fade * .8, p[2] * 5.1 + 3, tail * .7, smooth(0., .07, a))
+    slash(g, eye, p + out * .34, d, out, length * .6, length * .04, length * .18, color, fade * .7, p[1] * 2.3 + 9, tail * .9, head)
+    if a < .09:                                             # the instant of contact
+        f = 1 - a / .09
+        needle(g, eye, p - d * length * 1.9, p + d * length * 1.9, .07 * f, 'ffffff', f)
+        g.spark(p, length * .26, 'ffffff', 1.4 * f, 1)
+    for i in range(16):                                     # splinters carried along the stroke
+        s = (i * .618) % 1
+        q = p + d * length * (2 * s - 1) + out * (length * .26 * (.34 - (2 * s - 1) ** 2) + (i % 5 - 2) * .1) + d * a * (4 + i % 4)
+        needle(g, eye, q, q + d * (.25 + .5 * (i % 3)) * fade, .03 * fade, color, fade)
 def petal_stream(g, a, b, t, t0, t1, lift, seed):
     """A ribbon of blade petals that flies from a to b and arrives at t1."""
     head = (t - t0) / (t1 - t0)
@@ -469,10 +538,27 @@ def siege(g, t, A, B):
         petal_stream(g, W(-8 + 4 * i, 6.5, 6 * (-1) ** i), blue(13.47) + V(0, dx * .3, 0), t, 12.85, 13.47, 2.5, i)
     slash_line(g, blue(13.47), t - 13.47, .7, 'ff7ab8', 4.0); slash_line(g, blue(13.47), t - 13.51, -.55, 'ff7ab8', 3.6)
 combat.siege = siege
+def blade_in_the_way(o, t):
+    """In the three close-ups of clones being cut, no blade may stand between the lens and the cut."""
+    if not 10.95 <= t < 12.20: return False
+    star = 0 if t < 11.34 else 1 if t < 11.77 else 2
+    eye = camera(t)[0]; aim = clone_pos(star, DEATH[star])
+    ab = (aim - eye) * V(1, 0, 1); ao = (o - eye) * V(1, 0, 1)
+    u = min(max(float(np.dot(ao, ab) / np.dot(ab, ab)), 0.), 1.15)
+    return float(np.linalg.norm(ao - ab * u)) < 2.4
+combat.HIDE_BLADE[0] = blade_in_the_way
+PUNCH = 18.40
 def sentinel(t):
     if GRAB <= film(t) < LAUNCH: return guardian_at(film(t))
+    if 17.96 <= t < 19.2:                                    # leaps to meet her in the air and swings
+        hit = red(PUNCH)
+        u = smooth(17.96, 18.30, t); p = guardian_at(LAUNCH - .01) * (1 - u) + (hit + V(3.6, .2, -1.2)) * u
+        return p + V(-1.7, 0, 0) * smooth(18.32, 18.46, t) + UP * 2.2 * sin(pi * u)
     home = V(red(14.77)[0] + 7.0, 4.7, -.6)
-    return home - UP * 7.5 * (1 - smooth(14.12, 14.76, t)) + UP * .14 * sin(9 * t)
+    p = home - UP * 7.5 * (1 - smooth(14.12, 14.76, t)) + UP * .14 * sin(9 * t)
+    T = film(t)
+    if LEAP - .12 <= T < GRAB: p = V(p[0], 500., p[2]) if T >= GONE else p + UP * lift(T)
+    return p
 combat.sentinel = sentinel
 
 # ------------------------------------------------------------------ what every blow leaves behind
@@ -497,7 +583,7 @@ def burst(g, t):
             for i in range(7 * L):
                 ang = i * 2.39996 + n
                 d = V(cos(ang), sin(ang), .35 * sin(i * 3.1)); r0 = .35 + a * 14 * L ** .5
-                combat.line(g, p + d * r0, p + d * (r0 + (.5 + .45 * L) * (1 - a * 5) * (1 + (i % 3) * .5)), .045 * L ** .5 * (1 - a * 5), 'ffffff', 7, 'log')
+                needle(g, camera(NOW_[0])[0], p + d * r0, p + d * (r0 + (.9 + .8 * L) * (1 - a * 5) * (1 + (i % 3) * .5)), .065 * L ** .5 * (1 - a * 5), 'fff4ec', 1 - a * 5)
         for i in range(16 * L):
             d = unit(V(sin(i * 8.3 + n), sin(i * 2.9) + .25, cos(i * 6.1 + n)))
             g.launch(p, d * (4 + (i % 7) * 1.4 * L ** .5), a, .05 + .02 * L, col, 1.25, 5)
@@ -534,9 +620,10 @@ def holds(time):
     for k, hold in film40.HOLDS:
         if k <= time < k + hold: return k
     return time
-DOMAINS = [(10.40, 13.95, (1.0, .10, .36), .55), (14.77, 17.96, (.85, .62, .20), .30), (19.25, 22.9, (.05, .72, .95), .5),
+DOMAINS = [(10.40, 13.95, (1.0, .10, .36), .42), (14.77, 17.96, (.85, .62, .20), .30), (21.45, 22.9, (.05, .72, .95), .42),
            (25.31, 29.12, (.18, .30, 1.0), .48), (30.10, 36.0, (.62, .12, 1.0), .6)]
-CLOUD = 11.5
+CLOUD = 12.6                                              # middle of the cloud layer
+THICK = 6.4
 def crossings():
     """Where and when somebody bursts through the cloud layer: each leaves a widening hole."""
     out = []
@@ -551,13 +638,13 @@ CROSS = []
 def sky_clouds(t):
     """(amount, height, holes, tint) of the cloud layer at time t."""
     if not CROSS: CROSS.extend(crossings() or [(99, 0, 0)])
-    holes = np.zeros((4, 4), 'f4'); alt = CLOUD
+    holes = np.zeros((4, 4), 'f4'); alt = CLOUD; thick = THICK
     if t < 2.0:                                            # the sea of clouds under the opening view
-        amount = 1. - smooth(1.5, 1.9, t); alt = 30.
-        holes[0] = (W0[0] - 1.5, 5.5, 5 + 9 * smooth(.55, 1.3, t), smooth(.55, .9, t))
+        amount = .55 * (1. - smooth(1.3, 1.8, t)); alt = 40.; thick = 9.
+        holes[0] = (W0[0] - 8., 45., 85 + 40 * smooth(.2, 1.3, t), 1.)
     else:
         high = max(red(t)[1], blue(t)[1])
-        amount = smooth(5.0, 8.5, high)
+        amount = smooth(7.0, 11.0, high)
         live = [c for c in CROSS if -0.02 <= t - c[0] < 2.2 and c[0] < 35.][-4:]
         for i, (k, x, z) in enumerate(live):
             a = max(t - k, 0)
@@ -565,11 +652,12 @@ def sky_clouds(t):
     if 35.22 <= t < 35.98:
         a = t - 35.22; amount = 1.; holes[:] = 0
         holes[0] = (W0[0] + 1, .5, 3 + 46 * (1 - exp(-a * 2.6)), 1.)
-    if 30.0 <= t < 35.22: amount = smooth(10.8, 12.8, camera(t)[0][1])
+    if 30.0 <= t < 35.22: amount = smooth(13.5, 16.5, camera(t)[0][1])
+    if LEAP <= film(t) < GONE + .3: amount *= smooth(GONE - .2, GONE + .3, film(t))     # watch them climb into a clear sky
     tint = (1., 1., 1.)
     for a, b, col, _ in DOMAINS:
         if a + .2 <= t < b: tint = tuple(float(.45 + .55 * c) for c in col)
-    return (amount, alt, holes, tint)
+    return (amount, alt, thick, holes, tint)
 def punch_through(g, t):
     """Puffs thrown up and a ring where the layer is broken, and streaks behind whoever is flying."""
     for k, x, z in CROSS:
@@ -602,7 +690,7 @@ def atmosphere(t):
         if a <= t < b + .3:
             d['domk'] = smooth(a, a + .55, t) * (1 - smooth(b, b + .3, t)); d['domc'] = col
             d['world'] = (*col, k * smooth(a, a + .35, t) * (1 - smooth(b, b + .3, t)))
-    d['white'] = max(.9 * (1 - smooth(0, .25, t)), window(t, 35.62, 36.0, 36.05, 36.7))
+    d['white'] = max(.9 * (1 - smooth(OPEN, OPEN + .2, t)), window(film(t) - Z, 36.82, 37.20, 37.25, 37.90))        # one quick flash hides the skip to the aftermath
     d['clouds'] = sky_clouds(t)
     if t >= 36: d['world'] = (.34, .46, .72, .55 * (1 - smooth(38.2, 39.6, t)))
     bs = window(t, 2.05, 2.12, 2.54, 2.61)
@@ -610,7 +698,7 @@ def atmosphere(t):
     return d
 # (start, end, who, colour): the quiet pull before each big move
 CHARGES = [(3.50, 4.22, 0, 'ff8a50'), (7.22, 7.64, 1, '7fe6ff'), (9.78, 10.40, 0, 'ff7ab8'), (14.02, 14.75, 1, 'ffd76a'),
-           (22.72, 23.45, 0, 'b9f6ff'), (31.55, 32.45, 1, 'c58bff'), (33.45, 34.02, 0, 'ffffff')]
+           (23.28, 23.72, 0, 'b9f6ff'), (31.55, 32.45, 1, 'c58bff'), (33.45, 34.02, 0, 'ffffff')]
 def anticipation(g, t):
     for n, (a, b, who, col) in enumerate(CHARGES):
         if not a <= t < b + .15: continue
@@ -634,7 +722,7 @@ def anticipation(g, t):
 def dust_waves(g, t):
     for h in HITS:
         a = film(t) - film(h['t'])
-        if h['level'] < 3 or not 0 <= a < .9 or h['kind'] == 'slice': continue
+        if h['level'] < 3 or not 0 <= a < .9 or h['kind'] == 'slice' or h['t'] in (18.40, 18.96): continue   # those two are in mid air
         p = where(h, h['t']); grow = 1 - exp(-a * 4.5)
         for i in range(56):
             ang = i * 2 * pi / 56
@@ -714,9 +802,28 @@ def roller_parts():
         add('orb', (-2.95, 2.36, z * .8), (.13, .17, .17), 'fff4b0', k=8)
     return out
 ROLLER = []
+_speed = combat.speed
+def speed(g, t, path, p, v, i):
+    if i == 1 and LEAP - .2 <= film(t) < GRAB + .1: return   # no ribbons stretched from the ground to the sky
+    _speed(g, t, path, p, v, i)
+combat.speed = speed
 def road_roller(g, t):
     T = film(t)
-    if not GRAB <= T < 21.7: return
+    if LEAP <= T < GONE + .35:                                # the ground bursts where they took off
+        a = T - LEAP; foot = V(red(14.77)[0] + 6.0, 1.0, .8)
+        for j in range(3):
+            if a - .07 * j < .34: combat.ring(g, foot + UP * .2 * j, .6 + (a - .07 * j) * (13 - 2 * j), 'ffd76a' if j != 1 else 'ffffff', combat.X(1.5708))
+        for i in range(34):
+            d = unit(V(cos(i * 2.4), .15, sin(i * 2.4)))
+            g.spark(foot + d * (1.0 + a * (6 + i % 5)) + UP * a * 1.5 * (i % 3), .5 + a * 1.5, 'd9c2a8', .6 * max(1 - a / 1.0, 0), 2)
+        if LEAP <= T < GONE:                                  # smoke torn upwards behind them
+            top = 2.5 + lift(T)
+            for i in range(90):
+                s = (i + .5) / 90
+                off = V(sin(i * 12.9), 0, cos(i * 7.7)) * (.25 + 1.1 * (1 - s))
+                g.spark(V(foot[0], 1. + (top - 1.) * s, foot[2]) + off, .35 + .9 * (1 - s) * ((i * .618) % 1 + .4),
+                        'e9cdb4' if i % 3 else 'ffd9a0', .2 * (.3 + .7 * s) * (1 - smooth(GONE - .2, GONE, T)), 2)
+    if not GRAB <= T < 22.5: return
     if not ROLLER: ROLLER.extend(roller_parts())
     boomed = max(T - LAUNCH, 0.)
     base, R = roller_frame(min(T, LAUNCH))
@@ -728,7 +835,7 @@ def road_roller(g, t):
             fly = (1 - exp(-boomed * 2.2)) / 2.2
             q = q + d * (11 + 12 * h1) * fly + UP * (4 * fly - 5.5 * boomed * boomed)
             M = combat.Z(boomed * (6 * h2 - 3)) @ combat.X(boomed * (7 * h3 - 3.5)) @ M
-            sz = size * (1 - .8 * smooth(.8, 1.4, boomed))
+            sz = size * (1 - smooth(.42, .72, boomed))                  # gone before she lands: no slabs in front of the lens
             if q[1] < -1.2: q[1] = -1.2
         g.geom(shape, q, sz, c, kind, M)
     if boomed:
@@ -736,7 +843,7 @@ def road_roller(g, t):
         for i in range(70):
             d = unit(V(sin(i * 9.1), abs(sin(i * 3.3)) + .2, cos(i * 5.7)))
             q = c0 + d * (6 + 12 * ((i * .618) % 1)) * (1 - exp(-boomed * 2)) / 2 - UP * 4 * boomed * boomed
-            r = (.09 + .12 * ((i * .41) % 1)) * (1 - smooth(.8, 1.4, boomed))
+            r = (.09 + .12 * ((i * .41) % 1)) * (1 - smooth(.5, .9, boomed))
             g.geom('stone', q, V(r * 1.4, r * .5, r), 'f7b21a' if i % 3 else '2a2233', 3, combat.Z(i + 9 * boomed) @ combat.Y(i + 7 * boomed))
         for i in range(36):
             d = unit(V(sin(i * 2.4), .2 + .8 * ((i * .37) % 1), cos(i * 2.4)))
@@ -744,9 +851,15 @@ def road_roller(g, t):
         return
     if T < SMASH:                                             # air torn by the fall
         fall = smooth(DIVE, DIVE + .12, T)
-        for i in range(44):
+        glint = 1 - smooth(GRAB, GRAB + .3, T)                # a glint in the empty sky: there they are
+        if glint > 0:
+            c = base + UP * 1.8
+            g.spark(c, 9.0 * glint, 'fff6cc', 1.6 * glint, 1)
+            for d in ((1, 0, 0), (0, 1, 0)):
+                combat.line(g, c - V(*d) * 9 * glint, c + V(*d) * 9 * glint, .12 * glint, 'ffffff', 7, 'log')
+        for i in range(22):
             q = base + V(-3.0 + 6.0 * ((i * .618) % 1), 1.5 + 6 * ((T * 9 + i * .19) % 1), -2.0 + 4.0 * ((i * .37) % 1))
-            combat.line(g, q, q + UP * (1.2 + 2.8 * fall), .022 * (.35 + fall), 'ffffff', 7, 'log')
+            combat.line(g, q, q + UP * (.7 + 1.4 * fall), .011 * (.35 + fall), 'ffffff', 7, 'log')
     for n, k in enumerate(MUDA + [FINAL]):                    # every blow: ghost fists, a flash and a ring
         a = T - k; big = k == FINAL
         hit = on_roller(T, -1.5 + 2.6 * ((n * .618) % 1), 2.75 + .5 * ((n * .414) % 1), .5 - 1.3 * ((n * .732) % 1))
@@ -766,7 +879,7 @@ def road_roller(g, t):
             for i in range(30 if big else 9):
                 d = unit(V(sin(i * 3.7 + n), abs(sin(i * 5.1)), cos(i * 2.2 + n)))
                 g.launch(hit, d * (5 + i % 5), a, .09 if big else .06, 'ffe9a0', 1.3, 5)
-    for j, k in enumerate((FLOOR_T, FLOOR_T + .12, 18.6, 19.3, FINAL)):      # dust squeezed out as it sinks
+    for j, k in enumerate((FLOOR_T, FLOOR_T + .12, 19.4, 20.1, FINAL)):      # dust squeezed out as it sinks
         a = T - k
         if 0 <= a < .6:
             for i in range(24):
@@ -796,10 +909,45 @@ def mountain_cut(g, t):
         for i in range(60):
             x = cx - 13 + 26 * ((i * .618) % 1)
             g.spark(edge(x, sin(i * 4.1) * a * 4), .6 + 2.2 * a * ((i * .37) % 1), 'ffd9c0' if i % 3 else 'ffffff', 1 - a / .7, 6 if i % 4 else 1)
+def slash(g, eye, c, along, out, length, width, curve, colour, alpha, seed, tail, head, n=30):
+    """One crescent of sword light: centre c, stroke direction `along`, bowed towards `out`."""
+    if head - tail < .03 or alpha < .01: return
+    k = np.linspace(0, 1, n); s = 2 * (tail + (head - tail) * k) - 1
+    pts = c + along[None] * (length * s)[:, None] + out[None] * (curve * (.34 - s * s))[:, None]
+    side = np.cross(np.gradient(pts, axis=0), eye[None] - pts)
+    side /= np.maximum(np.linalg.norm(side, axis=1)[:, None], 1e-6)
+    if np.dot(side[n // 2], out) < 0: side = -side
+    w = k ** .8 * (1 - k) ** .45 + .0001                    # heavy behind the leading point, thin at both ends
+    g.ribbon(pts, side, width * w / w.max(), colour, alpha, seed)
+def needle(g, eye, a, b, width, colour, alpha):
+    pts = np.array([a, a + (b - a) * .3, b])
+    side = unit(np.cross(b - a, eye - a))
+    g.ribbon(pts, np.array([side] * 3), np.array([.001, width, .001]), colour, alpha, a[0])
+def final_star(g, eye, b, right, up, front, when, a, fade):
+    """The sixteenth cut: a star of long crossed sword waves, blue and violet, every arc bellied towards the blue slime."""
+    to = blue(when) - red(when)
+    to = right * np.dot(to, right) + up * np.dot(to, up)     # from the red one to the blue one, as seen on screen
+    to = unit(to); across = unit(np.cross(front, to))
+    c = b + front * 1.15 - to * (2.3 - 1.7 * smooth(0., .22, a))   # driving from the red side into the blue one
+    head = smooth(-.014, .045, a); tail = .72 * smooth(.04, .50, a)
+    for m, ang in enumerate((pi / 2, .66, -.66, 1.12, -1.12)):
+        along = unit(to * cos(ang) + across * sin(ang))
+        out = unit(np.cross(front, along))
+        if np.dot(out, to) < 0: out = -out                   # never bulging back at the one who swings
+        blue_one = m % 2 == 0
+        col, col2 = ('1fb4ff', 'bfefff') if blue_one else ('8a22ff', 'd9b0ff')
+        l = (6.8, 6.6, 6.6, 5.6, 5.6)[m]; bow = (2.3, 1.7, 1.7, 2.0, 2.0)[m]
+        slash(g, eye, c, along, out, l, .56, bow, col, fade, m * 7.13 + 3, tail, head)
+        slash(g, eye, c - out * .65 - front * .1, along, out, l * .8, .20, bow * 1.2,
+              '8a22ff' if blue_one else '1fb4ff', fade * .7, m * 3.31 + 20, tail * .8, smooth(0., .07, a))
+        u = 2 * head - 1
+        g.spark(c + along * l * u + out * bow * (.34 - u * u), .8 * fade, col, 1.2 * fade, 1)
+        u = 2 * tail - 1
+        g.spark(c + along * l * u + out * bow * (.34 - u * u), .4 * fade, col2, fade, 1)
 def starburst(g, t):
-    """Every cut leaves a long arc of light; sixteen of them and the ones between pile up into a star."""
+    """Every cut leaves a crescent of light; sixteen of them and the ones between pile up into a star."""
     T = film(t)
-    if not 26.9 <= T < 28.75: return
+    if not 26.9 + D <= T < 28.75 + D: return
     eye, at, *_ = camera(t)
     right = unit(np.cross(at - eye, UP)); up = unit(np.cross(right, at - eye)); front = unit(eye - at)
     main = CUTS_AT[4:]
@@ -808,26 +956,34 @@ def starburst(g, t):
     for n, k in enumerate(times):
         a = T - k
         last = k == main[-1]
-        if not 0 <= a < (.5 if last else .34): continue
-        fade = 1 - smooth(.16 if last else .08, .5 if last else .34, a)
-        col = ('46eeff', 'a763ff', 'bfefff')[n % 3]
-        for m, ang in enumerate((.62, -.62, 1.57, 0.) if last else (n * 2.39996,)):
-            d = right * cos(ang) + up * sin(ang)
-            side = unit(np.cross(d, front))
-            c = b + front * 1.15 + side * (0 if last else .5 * sin(n * 5.1))
-            l = (7.5 if last else 3.0 + 1.6 * ((n * .618) % 1)) * smooth(-.01, .045, a)
-            combat.line(g, c - d * l, c + d * l, (.24 if last else .075) * fade, 'ffffff', 7, 'log')
-            for e in (-1, 1):
-                w = side * e * (.3 if last else .13)
-                combat.line(g, c - d * l * .86 + w, c + d * l * .86 + w, (.09 if last else .032) * fade, col, 7, 'log')
-            tip = c + d * l * (min(a / .05, 1.) * 2 - 1)
-            g.spark(tip, (1.5 if last else .7) * fade, col, 1.7 * fade, 1)
-        if a < .1:                                        # short rays thrown out in every direction
+        if not -.014 <= a < (.55 if last else .30): continue
+        fade = (1 - smooth(.18 if last else .08, .55 if last else .30, a)) * (1.0 if last or k in main else .7)
+        col, col2 = (('35d8ff', 'b6f4ff'), ('9a55ff', 'd9b8ff'), ('4a9bff', 'c4e4ff'))[n % 3]
+        head = smooth(-.014, .045, a); tail = .72 * smooth(.04, .50 if last else .34, a)
+        if last:
+            final_star(g, eye, b, right, up, front, story(k), a, fade)
+        for m, ang in enumerate(() if last else (n * 2.39996,)):
+            along = right * cos(ang) + up * sin(ang)
+            side = unit(np.cross(along, front))
+            out = side if np.dot(side, blue(story(k)) - red(story(k))) >= 0 else -side   # bellied towards the blue one
+            c = b + front * 1.15 + side * (.5 * sin(n * 5.1))
+            frac = (n * .618) % 1
+            l = 3.2 + 1.6 * frac
+            wide = .30 + .11 * frac
+            bow = .9 + .7 * frac
+            slash(g, eye, c, along, out, l, wide, bow, col, fade, n * 7.13 + m, tail, head)
+            slash(g, eye, c - out * (.45 + .3 * frac) - front * .1, along, out, l * .78, wide * .34, bow * 1.25,
+                  col2, fade * .55, n * 3.31 + m + 20, tail * .8, smooth(0., .07, a))
+            u = 2 * head - 1
+            tip = c + along * l * u + out * bow * (.34 - u * u)
+            g.spark(tip, .32 * fade, col, 1.2 * fade, 1)
+        if 0 <= a < .1:                                     # short rays thrown out in every direction
             for i in range(28 if last else 9):
                 ang = i * 2.39996 + n
-                d = right * cos(ang) + up * sin(ang)
+                along = right * cos(ang) + up * sin(ang)
                 r0 = 1.2 + a * 16
-                combat.line(g, b + front + d * r0, b + front + d * (r0 + (3.4 if last else 1.3) * (1 - a * 9)), (.05 if last else .025) * (1 - a * 9), col, 7, 'log')
+                reach_ = (3.6 if last else 1.7) * (1 - a * 9)
+                needle(g, eye, b + front + along * r0, b + front + along * (r0 + reach_), (.11 if last else .065) * (1 - a * 9), col2, 1 - a * 9)
 def red_charge(g, t):
     """The red one goes to meet it head on."""
     if not 33.2 <= t < 34.12: return
@@ -894,13 +1050,82 @@ def pierce_fx(g, t):
             d = unit(V(sin(i * 3.7) * .5, abs(sin(i * 5.1)) - .2, cos(i * 2.2)))
             q = p + d * (4 + (i * .618 % 1) * 10) * (1 - exp(-a * 4))
             combat.line(g, q, q - d * (2.2 * (1 - a)), .09 * (1 - a / .6), 'c45cff' if i % 3 else 'ffffff', 7, 'log')
-    if 28.3 <= T < 29.75:
+    if 28.3 + D <= T < 29.75 + D:
         b = blue(t)
         g.spark(b, 3.2, '7fe6ff', .55, 6)
         for n in range(1, 18):
             g.spark(flight(T - n * .014), .7 - .035 * n, 'bfefff', .7 * (1 - n / 18), 1)
+def pistol(g, t):
+    """The last blow of the barrage: one arm drawn far back, then a single giant rubber fist."""
+    if not 5.74 <= t < 6.42: return
+    a = red(t); side = PISTOL_SIDE
+    paw = g.__dict__.get('paws', {}).get((0, side), a + V(.3, -.2, .9))
+    root = paw + V(.05, 0, 0)
+    hit = blue(6.02) + V(-.85, 0, .1)
+    back = a + V(-5.4, .7, 2.0)
+    pull = smooth(5.76, 5.95, t); shoot = smooth(5.975, 6.025, t); push = smooth(6.025, 6.13, t); home = smooth(6.16, 6.40, t)
+    fist = root * (1 - pull) + back * pull + UP * .16 * sin(t * 70) * pull * (1 - shoot)
+    fist = fist * (1 - shoot) + hit * shoot
+    fist = fist + unit(hit - back) * 2.6 * push
+    fist = fist * (1 - home) + root * home
+    size = (.6 + .5 * pull + .95 * shoot) * (1 - .55 * home)
+    bend = root + (fist - root) * .5 + V(0, -.5, 1.6) * (1 - shoot) * pull
+    d = unit(hit - back)
+    last = root; n_ = 44
+    for n in range(1, n_ + 1):
+        u = n / n_
+        q = root * (1 - u) ** 2 + bend * 2 * u * (1 - u) + fist * u * u
+        c = combat.blend(combat.rgb_(combat.ARM_NEAR), combat.rgb_(combat.ARM_FAR), smooth(.08, .9, u))
+        radius = .24 * (1 - u) + .21 * size * u - .05 * size * sin(u * pi)
+        combat.line(g, last - (q - last) * .04, q, radius, '%02x%02x%02x' % tuple(int(x + .5) for x in c), 94, 'cyl')
+        last = q
+    combat.fist(g, t, fist, d, size, side * 2.04 + 9 * push)
+    if 5.99 <= t < 6.16:
+        for j in range(3):
+            combat.ring(g, fist - d * (.8 + j * 1.3), (1.6 + 9 * (t - 5.99)) * (1 - .22 * j), 'ffffff', fit(d) @ combat.X(1.57))
+        for i in range(40):                              # the air split by the punch
+            off = unit(V(0, sin(i * 4.1), cos(i * 7.7))) * (1.0 + 2.2 * ((i * .618) % 1))
+            q = fist + off - d * (1 + 5 * ((i * .37 + t * 9) % 1))
+            needle(g, camera(t)[0], q, q - d * 2.6, .05, 'ffd9c8', .9)
+def world_speed(t):
+    return (world.offset(t + .02) - world.offset(t - .02)) / .04
+def slipstream(g, t):
+    """Grit and light streaks fixed in the world: they rush past whenever the action crosses the map."""
+    vel = world_speed(t); sp = float(np.linalg.norm(vel))
+    if sp < 8: return
+    w = min(1., (sp - 8) / 20); d = vel / sp; off = world.offset(t)
+    box = np.array((44., 15., 18.)); mid = W0 + V(-6, 7, 0)
+    for i in range(150):
+        seed = np.array(((i * .618034) % 1, (i * .414214) % 1, (i * .732051) % 1))
+        q = mid + (seed * box - off) % box - box / 2
+        if np.linalg.norm(q - red(t)) < 1.6 or np.linalg.norm(q - blue(t)) < 1.6: continue
+        if i % 3 == 0:
+            needle(g, camera(t)[0], q, q - d * (1.2 + sp * .05) * w, .030, 'fff0e0' if i % 2 else 'ffc8a0', .75 * w)
+        else:
+            g.spark(q, .05 + .06 * ((i * .37) % 1), 'ffe2c0', 1.0 * w, 1)
+    if 18.42 <= t < 21.4:                                  # the trail she leaves, and the burst where it began
+        for n in range(1, 26):
+            k = max(18.42, t - n * .014)
+            q = red(k) - (world.offset(t) - world.offset(k))
+            g.spark(q, .8 - .028 * n, 'ffb070' if n % 2 else 'ff6a5a', .55 * (1 - n / 26) * w, 6)
+def launch_burst(g, t):
+    """The guardian's blow throws out a shell of black debris and white light."""
+    a = t - PUNCH
+    if not 0 <= a < .6: return
+    c = red(PUNCH) - (world.offset(t) - world.offset(PUNCH)) * .25
+    for i in range(110):
+        d = unit(V(sin(i * 12.9) * .8 - .15, sin(i * 4.1 + 1), cos(i * 7.7)))
+        q = c + d * (1.4 + (7 + 16 * ((i * .618) % 1)) * (1 - exp(-a * 5)) / 2)
+        sz = (.08 + .22 * ((i * .37) % 1) ** 2) * (1 - smooth(.3, .6, a))
+        g.geom('cube' if 'cube' in g.parts else 'stone', q, V(sz, sz, sz), '241a30', 6, combat.Z(i + 9 * a) @ combat.Y(i - 7 * a))
+        if i % 3 == 0:
+            needle(g, camera(t)[0], c + d * (1 + 14 * a), c + d * (1 + 14 * a + 4.5 * (1 - a / .6)), .085 * (1 - a / .6), 'ffffff', 1 - a / .6)
+    g.spark(c, 2.5 + 16 * a, 'ffe0b0', 1.8 * exp(-a * 8), 1)
+    for j in range(3):
+        combat.ring(g, c + V(-j * 1.4, 0, 0), 1.0 + a * (20 - 4 * j), 'ffffff' if j != 1 else 'ffc870', combat.Z(1.5708))
 def extras(g, t):
-    pierce_fx(g, t)
+    pistol(g, t); slipstream(g, t); launch_burst(g, t)
+    pierce_fx(g, t); disc_trail(g, t); throw_burst(g, t); pillar_cut(g, t); charge_fx(g, t)
     road_roller(g, t); starburst(g, t); red_charge(g, t); purple_wake(g, t); anticipation(g, t); dust_waves(g, t); sky_clouds(t); punch_through(g, t); homecoming(g, t)
     if 2.02 < t < 2.2:                                       # grit hanging in the frozen instant
         for i in range(90):
@@ -927,7 +1152,7 @@ def extras(g, t):
 # ------------------------------------------------------------------ camera
 SHOTS = []
 def shot(t0, t1, anchor, a, b, fov=(40, 40), roll=(0, 0), look=(0, 0, 0), ease='out', dof=0.):
-    SHOTS.append((t0, t1, anchor, V(*a), V(*b), fov, roll, V(*look), ease, dof))
+    SHOTS.append((t0, t1, anchor, V(*a), V(*b), fov, roll, look if callable(look) else V(*look), ease, dof))
 R = red; B = blue
 def M(t): return (red(t) + blue(t)) / 2
 def fixed(x, y, z=0.): return lambda t: W(x, y, z)
@@ -937,9 +1162,17 @@ def lag(f, n=6, span=.32):
 def high_low(t0, t1, a, b):
     return lambda t: a + (b - a) * smooth(t0, t1, t)
 # the whole world from above the cloud sea, a dive through it, then down to the two of them
-shot(0.00, .80, fixed(0, 0), (-70, 74, 150), (-30, 52, 96), (56, 52), (.06, -.02), (0, 14, -40))
-shot(.80, 1.40, fixed(0, 1), (-9, 52, 46), (-3, 13, 24), (60, 66), (-.28, .1), ease='in')
-shot(1.40, 2.05, fixed(0, 2.2), (-1, 4.5, 22), (0, -1.5, 8.5), (64, 54), (.1, 0))
+_DIVE = ((OPEN, (-70, 74, 150), (0, 12, -40)), (1.30, (-36, 46, 88), (0, 9, -20)), (1.55, (-12, 21, 44), (0, 5, -6)),
+         (1.78, (-3.5, 7.0, 22), (0, 2.6, 0)), (2.05, (.4, .7, 11.5), (0, 2.0, 0)))
+def _dive(t, part):
+    ts = [k[0] for k in _DIVE]; pts = np.array([k[part] for k in _DIVE], float)
+    m = np.gradient(pts, ts, axis=0); m[-1] *= .35                      # settles as it arrives
+    t = min(max(t, ts[0]), ts[-1]); i = min(max(int(np.searchsorted(ts, t, 'right')) - 1, 0), len(ts) - 2)
+    h = ts[i + 1] - ts[i]; u = (t - ts[i]) / h
+    return ((2 * u ** 3 - 3 * u * u + 1) * pts[i] + (u ** 3 - 2 * u * u + u) * h * m[i]
+            + (-2 * u ** 3 + 3 * u * u) * pts[i + 1] + (u ** 3 - u * u) * h * m[i + 1])
+shot(0.00, 2.05, lambda t: W(0, 0) + _dive(t, 1), (0, 0, 0), (0, 0, 0), (58, 56), (-.26, .09),
+     lambda t: W(0, 0) + _dive(t, 2) - (W(0, 0) + _dive(t, 1)))
 shot(2.05, 2.60, fixed(0, 2.2), (2.6, .5, 9.5), (.5, .05, 6.4), (36, 30), (.14, .02), ease='in', dof=.9)
 shot(2.60, 2.90, fixed(0, 2.8), (-.3, -1.4, 9), (-1, 1.0, 17), (48, 62), (-.16, .08))
 shot(2.90, 3.45, fixed(-2.0, 3.0), (-2, 1.5, 20), (-5, 2.5, 17), (56, 50), (.1, -.04))
@@ -948,13 +1181,12 @@ shot(3.45, 4.22, R, (4.6, .3, 4.0), (2.3, -.1, 2.1), (36, 29), (.04, .2), ease='
 shot(4.22, 4.42, B, (-9, .7, 4.5), (-5, .4, 3.4), (44, 36), (.08, .02))
 shot(4.42, 4.95, B, (-2.6, .3, 4.3), (-2.2, .2, 3.9), (40, 37), (-.14, -.1), (-.3, 0, 0))
 shot(4.95, 5.45, M, (-1, 2.2, 14), (1, 1.6, 12.5), (48, 46), (.06, .12))
-shot(5.45, 5.80, B, (1.4, -.7, 3.8), (.8, -.6, 3.3), (44, 40), (.22, .28), (-.5, .2, 0))
-shot(5.80, 6.02, R, (-2.8, .5, 2.4), (-2.4, .4, 2.1), (48, 44), (-.2, -.26), (3, 0, 0))
-# launched through the clouds, met above them, driven back down into the lake
-shot(6.02, 6.14, B, (-2.6, -.2, 3.4), (-2.0, -.3, 2.6), (40, 34), (.2, .3))
-shot(6.14, 6.44, lag(B, 4, .10), (-5, -5.5, 10), (-4, -4.0, 11), (58, 52), (-.2, .05), (0, 1.2, 0))
-shot(6.44, 6.64, fixed(5.6, 16.6), (1.5, 2.2, 11), (-.5, 1.2, 9), (46, 40), (.18, .08))
-shot(6.64, 6.86, lag(B, 3, .06), (-1.5, 5.5, 7.5), (-3, 3.5, 9), (56, 62), (.2, -.2))
+shot(5.45, 5.74, B, (1.4, -.7, 3.8), (.8, -.6, 3.3), (44, 40), (.22, .28), (-.5, .2, 0))
+# one arm drawn back, one rubber fist, and down into the valley
+shot(5.74, 5.98, R, (-.6, 1.3, 11.5), (-1.6, 1.0, 10.0), (50, 46), (-.10, -.04), (-1.8, .2, 0), ease='in')
+shot(5.98, 6.16, lag(B, 2, .03), (1.0, 1.4, 12.5), (1.8, .9, 10.0), (52, 44), (.14, .06), (-2.6, 0, 0))
+shot(6.16, 6.52, lag(B, 3, .05), (-6.5, 4.2, 7.5), (-5.0, 5.6, 8.6), (56, 64), (.24, -.10))
+shot(6.52, 6.86, fixed(9.2, 1.4, -.6), (5.6, 3.4, 12.5), (4.6, 2.2, 10.5), (56, 50), (-.12, -.04), (-1.2, 1.2, 0))
 shot(6.86, 7.22, fixed(9.2, 2.2, -.6), (-8, .2, 9), (-6.5, 1.8, 12), (48, 56), (-.18, -.02))
 # clones: seal close-up, the swarm, rammed from every side
 shot(7.22, 7.64, B, (-4.4, -.3, 4.1), (-2.0, -.1, 1.9), (36, 28), (.02, .18), ease='in', dof=1.)
@@ -976,53 +1208,278 @@ shot(14.02, 14.40, lag(B, 4, .14), (-4.4, -.5, 4.6), (-2.6, -.6, 2.9), (40, 32),
 shot(14.40, 14.77, R, (-2.2, -1.9, 6.4), (-1.6, -2.0, 5.4), (62, 57), (.16, .1), (7.0, 4.4, 0))
 shot(14.77, 15.55, fixed(0, 4.2), (-3, -.5, 21), (3, 2.0, 18), (50, 46), (0, -.14))
 shot(15.55, 16.00, R, (2.8, .2, 3.0), (2.2, .15, 2.2), (34, 29), (.1, .06), ease='in', dof=1.)
-shot(16.00, 16.60, R, (-7, -.8, 8), (-4, -1.4, 8.5), (54, 50), (-.14, -.06), (4.0, 1.8, 0))
 # the road roller, timed in film seconds
 def film_shot(T0, T1, anchor, a, b, **kw): shot(story(T0), story(T1), anchor, a, b, **kw)
-film_shot(16.60, 17.15, fixed(-4.2, 17.0, -1.2), (-7.5, 1.0, 17), (-5.0, .2, 14), fov=(46, 42), roll=(-.14, -.06))
-film_shot(17.15, 17.60, fixed(-4.8, 3.4, .0), (4.5, -1.6, 13), (3.6, -1.9, 11.5), fov=(62, 68), roll=(.1, .2), look=(0, 2.0, 0))
-film_shot(17.60, 17.96, fixed(-4.4, .2, -.4), (-3.6, 5.4, 14), (-2.8, 4.6, 12), fov=(52, 46), roll=(-.1, -.04))
-film_shot(17.96, 18.48, fixed(-5.3, -.2, 1.0), (1.6, 3.9, 6.6), (1.0, 3.3, 5.4), fov=(46, 40), roll=(.12, .08), look=(0, .1, .5))
-film_shot(18.48, 19.02, fixed(-4.2, 1.5, -.6), (-6.0, 2.6, 12.5), (-4.4, 2.2, 11), fov=(52, 48), roll=(-.14, -.08), look=(0, .5, 0))
-film_shot(19.02, 19.40, B, (-3.2, .5, 5.4), (-2.6, .3, 4.6), fov=(44, 40), roll=(.2, .12), look=(.1, -.25, 0))
-film_shot(19.40, 19.74, fixed(-5.6, -.3, .9), (-1.4, 5.0, 5.6), (-1.0, 4.2, 4.8), fov=(48, 44), roll=(-.2, -.26))
-film_shot(19.74, 20.16, fixed(-4.2, 1.6, -.4), (6.0, 2.6, 11), (8.5, 4.4, 17), fov=(50, 54), roll=(.08, -.04), look=(0, .4, 0))
-shot(17.96, 18.08, R, (2.4, -.2, 3.2), (1.8, -.3, 2.6), (40, 34), (-.2, -.3))
-shot(18.08, 18.40, lag(R, 4, .10), (5, -8, 11), (4, -8.5, 12), (60, 54), (.18, -.05), (0, 1.2, 0))
-shot(18.40, 18.60, fixed(-10.2, 17.4), (-1.5, 2.0, 10), (.5, 1.0, 8.5), (46, 40), (-.18, -.08))
-shot(18.60, 18.86, lag(R, 3, .06), (2.5, 5.5, 8), (4, 3.0, 9.5), (56, 62), (-.2, .2))
-shot(18.86, 19.16, fixed(-12.4, 2.2, .4), (8, .3, 9), (6.5, 1.8, 12), (48, 56), (.18, .02))
-shot(19.16, 20.30, B, (-6.6, -.6, 1.6), (-8.2, -1.0, 2.2), (40, 52), (-.1, .06), (0, 1.0, 0))
-shot(20.30, 21.55, B, (-3, -3.2, 9), (3, -2.6, 11), (54, 50), (.14, -.04), (-.3, 1.8, 0))
-shot(21.55, 22.20, B, (-7.5, 2.2, 3), (-6, 2.6, 4), (50, 46), (.2, .1), (-1.5, .5, 0))
-shot(22.20, 22.75, lambda t: combat.disc(t), (6.5, 1, 6), (5, .6, 5), (48, 44), (-.18, -.3), (-1, 0, 0))
-shot(22.75, 23.45, R, (4.2, -.2, 4.3), (2.0, -.3, 2.0), (38, 28), (.02, .2), ease='in', dof=1.)
-shot(23.45, 24.08, R, (-4.4, 1.2, 4.6), (-3.6, .9, 4.0), (48, 44), (-.08, -.14), (2.6, 0, 0))
+film_shot(16.00, 16.74, lambda t: W(.4, 3.5 + min(lift(film(t)), 26.) * .32, 0), (-3.5, -1.8, 19), (-4.5, -6.0, 17), fov=(52, 60), roll=(-.1, -.02))
+film_shot(16.74, 17.20, R, (3.6, -.7, 2.8), (3.1, -.7, 2.4), fov=(42, 36), roll=(.16, .1), look=(0, .55, 0))
+film_shot(17.20, 17.95, lambda t: W(-3.8, 3.0 + fall_height(film(t)) * .82, -1.0), (-4.0, -8.5, 20), (-3.0, -6.0, 17), fov=(56, 50), roll=(-.16, -.06))
+film_shot(17.95, 18.40, fixed(-4.8, 3.4, .0), (4.5, -1.6, 13), (3.6, -1.9, 11.5), fov=(62, 68), roll=(.1, .2), look=(0, 2.0, 0))
+film_shot(18.40, 18.76, fixed(-4.4, .2, -.4), (-3.6, 5.4, 14), (-2.8, 4.6, 12), fov=(52, 46), roll=(-.1, -.04))
+film_shot(18.76, 19.28, fixed(-5.3, -.2, 1.0), (1.6, 3.9, 6.6), (1.0, 3.3, 5.4), fov=(46, 40), roll=(.12, .08), look=(0, .1, .5))
+film_shot(19.28, 19.82, fixed(-4.2, 1.5, -.6), (-6.0, 2.6, 12.5), (-4.4, 2.2, 11), fov=(52, 48), roll=(-.14, -.08), look=(0, .5, 0))
+film_shot(19.82, 20.20, B, (-3.2, .5, 5.4), (-2.6, .3, 4.6), fov=(44, 40), roll=(.2, .12), look=(.1, -.25, 0))
+film_shot(20.20, 20.54, fixed(-5.6, -.3, .9), (-1.4, 5.0, 5.6), (-1.0, 4.2, 4.8), fov=(48, 44), roll=(-.2, -.26))
+film_shot(20.54, 20.96, fixed(-4.2, 1.6, -.4), (6.0, 2.6, 11), (8.5, 4.4, 17), fov=(50, 54), roll=(.08, -.04), look=(0, .4, 0))
+# the wind shuriken as the red one sees it: off the blue one's head, out to the upper left, then curving round into her
+THROW = (21.45, 22.75)                                      # held aloft ... on top of her
+RELEASE = 21.70
+ARC_LENS = 42
+ARC_OFF = V(1.45, .85, .45)                                 # her eye, seen from her centre
+PIVOT = blue(21.95) + V(0, 1.1, 0)                   # the view stays on the thrower instead of chasing the blade
+_disc_path = combat.disc
+def _pov(t):
+    eye = red(t) + ARC_OFF; f = unit(PIVOT - eye); r = unit(np.cross(f, UP))
+    return eye, f, r, np.cross(r, f)
+def _project(t, p):
+    eye, f, r, u_ = _pov(t); d = p - eye; th = np.tan(np.radians(ARC_LENS) / 2); z = float(np.dot(d, f))
+    return np.array((np.dot(d, r) / (z * th * 16 / 9), np.dot(d, u_) / (z * th), z))
+# (time, screen x, screen y, distance): one great loop round the thrower, up, left, under and back at her
+ARC_KEYS = [(21.45, *_project(21.45, _disc_path(21.45))), (RELEASE, -.03, .47, 21.5),
+            (21.86, -.36, .60, 20.0), (HIT, -.57, .36, 17.5), (22.19, -.76, .10, 16.0), (22.32, -.56, -.34, 14.0),
+            (22.47, -.10, -.47, 13.5), (22.61, .23, -.24, 9.5), (22.75, .02, -.02, 3.6)]
+def _spline(t):
+    ts = [k[0] for k in ARC_KEYS]; v = [np.array(k[1:], float) for k in ARC_KEYS]
+    i = min(max(int(np.searchsorted(ts, t, 'right')) - 1, 0), len(ts) - 2)
+    def slope(j):
+        a, b = max(j - 1, 0), min(j + 1, len(ts) - 1)
+        return (v[b] - v[a]) / (ts[b] - ts[a])
+    h = ts[i + 1] - ts[i]; x = min(max((t - ts[i]) / h, 0.), 1.)
+    return ((2 * x**3 - 3 * x**2 + 1) * v[i] + (x**3 - 2 * x**2 + x) * h * slope(i)
+            + (-2 * x**3 + 3 * x**2) * v[i + 1] + (x**3 - x**2) * h * slope(i + 1))
+def disc_seen(t):
+    eye, f, r, u_ = _pov(t); sx, sy, z = _spline(t); th = np.tan(np.radians(ARC_LENS) / 2)
+    return eye + (f + r * (sx * th * 16 / 9) + u_ * (sy * th)) * z
+CHARGE = 23.45                                              # her close-up ends and it comes in across the whole gap
+def disc_arc(t):
+    if t <= THROW[0] or t >= 24.08: return _disc_path(t)
+    if t <= THROW[1]: return disc_seen(t)
+    if t < CHARGE:                                          # out of frame: its light swells on her
+        k = (t - THROW[1]) / (CHARGE - THROW[1])
+        return red(t) + V(11.0, 1.0, 1.5) * (1 - k) + V(4.5, .7, 1.0) * k
+    x = (t - CHARGE) / (24.08 - CHARGE); e = .62 * x + .38 * x ** 3          # fast, and faster as it arrives
+    start = red(CHARGE) + V(18.0, 5.6, -3.0)                                 # high over the blue one, diving in
+    return start * (1 - e) + _disc_path(24.08) * e + V(0, -1.6, 2.6) * sin(pi * e)
+combat.disc = disc_arc
+combat.DISC_SIZE[0] = lambda t: 1 - .24 * window(t, 21.50, 21.75, 22.55, 22.75) * (0 if _insert(t) else 1) - .08 * _insert(t)   # smaller while it flies, so its path reads
+INSERT_T = (story(HIT_F - .13), HIT + .09)                  # the close-up of the pillar
+def _insert(t): return INSERT_T[0] <= t < INSERT_T[1]
+_cut_at = disc_seen(HIT)                                    # where the blade meets the stone, as her eye sees it
+_f = unit((_cut_at - (red(HIT) + ARC_OFF)) * V(1, 0, 1)); _r = unit(np.cross(_f, UP))
+INS_EYE = _cut_at - _f * 12.5 + _r * 1.0 - UP * 1.9        # low and close, looking up at the stroke against the sky
+_view = unit(_cut_at - INS_EYE)
+BLADE = unit(-_r - UP * .40)                               # in from the right, out low on the left
+_n = unit(np.cross(BLADE, _view)); _n = _n if _n[1] > 0 else -_n
+_n = unit(_n - unit(_view * V(1, 0, 1)) * .62)              # the sawn face leans towards us
+def _make_wreck(gl, ctx):
+    o = world.offset(HIT)
+    pillar = rockbreak.Pillar(o + _cut_at, _n, radius=1.75, base=float(world.LOW) - 3.6, above=5.6)
+    return rockbreak.Wreck(gl, ctx, pillar, BLADE, _view)
+film40.MAKE_WRECK = _make_wreck
+film40.WRECK_TIME = lambda t: film(t) - HIT_F if THROW[0] <= t < 24.08 else None
+def _pass(a):
+    """Distance along the stroke: it bites, hangs for a few frames, then tears through."""
+    if a < 0: return 40 * a
+    if a < .09: return 7 * a
+    return .63 + 46 * (a - .09)
+_flying = combat.disc
+def disc_cut(t):
+    if not _insert(t): return _flying(t)
+    return _cut_at + BLADE * _pass(film(t) - HIT_F) - _view * 2.0
+combat.disc = disc_cut
+combat.SPIN[0] = lambda t: 30. * (film(t) - HIT_F) if _insert(t) else 0.
+def pillar_cut(g, t):
+    """The stroke of light through the stone, the blade's wake, and the shock as the mass gives way."""
+    if not THROW[0] <= t < THROW[1]: return
+    a = film(t) - HIT_F
+    if not -.14 <= a < .95: return
+    eye = camera(t)[0]; c = _cut_at
+    view = unit(c - eye); r = unit(np.cross(view, UP)); u_ = np.cross(r, view)
+    line = unit(BLADE - view * np.dot(BLADE, view))
+    face = np.column_stack((r, u_, -view))
+    if _insert(t) and a < .36:                              # the wake of the blade itself
+        p = disc_cut(t); back = min(_pass(a) + 5.2, 9.0)
+        if back > .2:
+            pts = np.array([p - BLADE * back * q for q in np.linspace(0, 1, 20)])
+            side = unit(np.cross(BLADE, p - eye)); taper = np.linspace(1, 0, 20) ** .7 + .001
+            fade = 1 - smooth(.22, .36, a)
+            for shift, wide, col, al in ((0., .95, '1a9cff', .9), (0., .30, 'ffffff', 1.0), (.95, .10, 'bff2ff', .8), (-.95, .10, '5a7dff', .8)):
+                g.ribbon(pts + side[None] * (shift * taper)[:, None], np.array([side] * 20), wide * taper, col, al * fade, 71.0 + shift)
+    if -.005 <= a < .46:                                    # the white stroke that stays where it went
+        grow = smooth(-.005, .045, a); fade = 1 - smooth(.20, .46, a)
+        for half, width, col, al in ((9.5, .34, '2fb6ff', .85), (8.5, .09, 'ffffff', 1.0)):
+            q = np.linspace(-1, 1, 30)
+            pts = np.array([c - view * 2.2 + line * half * (-1 + grow * (x + 1)) for x in q])
+            g.ribbon(pts, np.array([np.cross(line, view)] * 30), width * fade * (1 - q ** 2) + .001, col, al * fade, 71.0)
+    if 0 <= a < .22:
+        fade = 1 - a / .22
+        g.spark(c - view * 2.3, 2.2 + 6 * a, 'eaf8ff', 1.7 * fade * fade, 1)
+        for i in range(44):                                 # lines bursting from the bite
+            ang = i * 2.39996
+            d = r * cos(ang) + u_ * sin(ang) * .8
+            r0 = 1.6 + a * 26 + (i % 3) * .7
+            needle(g, eye, c - view * 2 + d * r0, c - view * 2 + d * (r0 + (1.6 + (i % 5)) * fade), .075 * fade, 'eefaff', fade)
+    for start, col, speed_, width in ((0., 'cfeeff', 24., .2), (rockbreak.BURST, 'ffd9b0', 17., .2)):
+        q = a - start
+        if 0 <= q < .2: combat.ring(g, c + u_ * (.9 if start else 0) - view * 1.5, .9 + q * speed_, col, face)
+    if 0 <= a < .5:                                         # grit and hot chips flung along the stroke
+        for i in range(110):
+            ang = i * 1.9 + .3; k = (i * .618) % 1
+            v_ = BLADE * (6 + 16 * k) + (r * cos(ang) + u_ * sin(ang)) * (2 + 7 * ((i * .41) % 1)) - view * 3 * ((i * .29) % 1)
+            g.launch(c - view * 1.8, v_, a, .03 + .05 * ((i * .29) % 1), 'd8f4ff' if i % 3 == 0 else 'ffb46a', 1.5 * (1 - a / .5), 5)
+    if rockbreak.BURST <= a < rockbreak.BURST + .2:
+        q = (a - rockbreak.BURST) / .2
+        g.spark(c + u_ * 1.2 - view * 2.0, 3.0 + 3 * q, 'ffc98a', 1.1 * (1 - q), 1)
+def disc_trail(g, t):
+    """The sweep of light that shows where it has flown, with the wind corkscrewing round it."""
+    start = CHARGE if t >= CHARGE else RELEASE
+    if not (RELEASE < t < THROW[1] or CHARGE < t < 24.08) or _insert(t): return
+    eye = camera(t)[0]
+    ages = [k * .0125 for k in range(56) if t - k * .0125 >= start]
+    if len(ages) < 3: return
+    when = t - np.array(ages)
+    pts = np.array([combat.disc(x) for x in when])
+    u_ = np.linspace(0, 1, len(pts))
+    dp = np.gradient(pts, axis=0)
+    side = np.cross(dp, eye[None] - pts)
+    side /= np.maximum(np.linalg.norm(side, axis=1)[:, None], 1e-6)
+    near = np.cross(side, dp); near /= np.maximum(np.linalg.norm(near, axis=1)[:, None], 1e-6)
+    z = np.linalg.norm(pts - eye, axis=1)                    # the same thickness on screen near or far
+    taper = (np.minimum(1, u_ * 8 + .2) * (1 - u_) ** .55 + .001) * np.clip(z / 20, .40, 1.1)
+    ramp = smooth(start, start + .10, t)
+    if t >= CHARGE: taper = taper * 1.7                      # a fatter wake for the dive
+    for shift, wide, col, a in ((0., .95, '1a9cff', .95), (0., .32, 'ffffff', .9), (1.15, .13, 'bff2ff', .7), (-1.15, .13, '3a8bff', .7)):
+        g.ribbon(pts + side * (shift * taper)[:, None], side, wide * taper, col, a * ramp, shift * 9 + 3)
+    turn = when * 17.                                        # the twist is fixed in the air, so it reads as spin
+    swell = np.minimum(1, u_ * 4) * taper * (1.5 + 1.1 * u_)
+    for j, col in enumerate(('eafcff', '4fb4ff', '9a7dff')):
+        ph = turn + j * 2 * pi / 3
+        off = side * np.cos(ph)[:, None] + near * np.sin(ph)[:, None]
+        gust = np.clip(np.sin(when * 11. + j * 2.1) * .75 + .55, 0, 1)   # torn into streaks of wind, not a wire coil
+        g.ribbon(pts + off * swell[:, None], side, .34 * taper * gust + 1e-4, col, .6 * a * ramp, j * 13 + 7)
+def charge_fx(g, t):
+    """The last run at her: the wind rising in her close-up, then the air breaking along the blade's way in."""
+    if 22.85 <= t < CHARGE:
+        eye = camera(t)[0]; k = smooth(22.85, CHARGE, t)
+        flow = unit(V(-1, -.04, -.16)); a_ = unit(np.cross(flow, UP)); b_ = np.cross(a_, flow)
+        for i in range(int(8 + 46 * k)):
+            h1, h2, h3 = (i * .618) % 1, (i * .414) % 1, (i * .732) % 1
+            ang = i * 2.39996; rad = 1.5 + 2.8 * h1
+            u = (t * (3.0 + 2.5 * h2) + h3) % 1
+            p = red(t) + (a_ * cos(ang) + b_ * sin(ang)) * rad + flow * (u - .5) * 13
+            needle(g, eye, p, p + flow * (1.2 + 2.4 * k), .032 + .055 * k * h2, 'bfeaff' if i % 3 else 'ffffff', (.45 + .55 * k) * sin(pi * u))
+        return
+    if not CHARGE <= t < 24.08: return
+    eye = camera(t)[0]; p = disc_arc(t)
+    way = unit(disc_arc(min(t + .012, 24.079)) - disc_arc(max(t - .012, CHARGE)))
+    a_ = unit(np.cross(way, UP)); b_ = np.cross(a_, way)
+    face = np.column_stack((a_, b_, way))
+    for when, size in ((23.47, 1.5), (23.66, 1.2), (23.84, 1.0)):            # it punches through the air, ring after ring
+        q = t - when
+        if 0 <= q < .2: combat.ring(g, disc_arc(when), .9 + q * 15 * size, 'ffffff' if when < 23.6 else '8fe8ff', face)
+    k = smooth(CHARGE, CHARGE + .08, t)
+    for i in range(46):                                                      # air torn back off it
+        h1, h2 = (i * .618) % 1, (i * .414) % 1
+        ang = i * 2.39996; rad = 1.1 + 2.6 * h1
+        u = (t * (7 + 5 * h2) + i * .732) % 1
+        q = p + (a_ * cos(ang) + b_ * sin(ang)) * rad - way * (u * 9 - 1.5)
+        needle(g, eye, q, q - way * (1.4 + 3.0 * h2), .022 + .035 * h2, 'dff6ff' if i % 3 else '5fc8ff', k * sin(pi * u))
+    for j in range(16):                                                      # grit and water thrown off the ground under it
+        when = CHARGE + j * .038; age = t - when
+        if not 0 <= age < .45: continue
+        base = combat.lake(disc_arc(when))
+        for i in range(12):
+            ang = i * .5236 + j
+            v_ = V(cos(ang) * (2 + i % 4), 4 + 5 * ((i * .618 + j * .31) % 1), sin(ang) * (2 + i % 3)) + way * V(1, 0, 1) * 4
+            g.launch(base, v_, age, .05 + .07 * ((i * .29) % 1), 'd8f4ff' if i % 3 else '8fb8d8', 1.3 * (1 - age / .45), 5)
+def charge_shake(t):
+    if t < CHARGE: amp = .035 * smooth(23.0, CHARGE, t)
+    else: amp = .05 + .22 * smooth(CHARGE, 24.08, t) ** 2
+    return V(0, sin(t * 131), cos(t * 97)) * amp
+def throw_burst(g, t):
+    """The air breaks where it leaves her: rings, a flash and lines thrown outwards."""
+    a = t - RELEASE
+    if not -.02 <= a < .42: return
+    eye = camera(t)[0]; p = disc_seen(RELEASE)
+    f = unit(p - eye); r = unit(np.cross(f, UP)); u_ = np.cross(r, f)
+    face = np.column_stack((r, u_, -f))                      # the rings face the lens
+    fade = 1 - smooth(.10, .42, a)
+    for j, (delay, col) in enumerate(((0., 'ffffff'), (.06, '7fe6ff'), (.13, 'ffffff'))):
+        if delay < a < delay + .17:                          # gone before they can cross the whole frame
+            combat.ring(g, p + f * .5 * j, .8 + (a - delay) * (20 - 4 * j), col, face)
+    g.spark(p, 2.0 + 14 * max(a, 0), 'e6fbff', 1.6 * exp(-max(a, 0) * 14), 1)
+    if 0 <= a < .2:
+        for i in range(34):
+            ang = i * 2.39996
+            d = r * cos(ang) + u_ * sin(ang)
+            r0 = 1.6 + a * 34 + (i % 3) * .5
+            needle(g, eye, p + d * r0, p + d * (r0 + (2.6 + (i % 4)) * (1 - a * 5)), .09 * (1 - a * 5), 'dff8ff', 1 - a * 5)
+def throw_shake(t):
+    a = t - RELEASE
+    jolt = V(0, 0, 0)
+    if 0 <= a < .35: jolt = V(0, sin(a * 95), cos(a * 77)) * .55 * exp(-a * 11)
+    return jolt
+
+# off the roller, punched across the map, chased, and the wind shuriken seen through her eyes
+shot(17.96, 18.22, lag(R, 4, .06), (3.6, -2.2, 9.5), (2.8, -1.6, 8.0), (56, 48), (.14, .02), (0, .5, 0))
+shot(18.22, 18.52, fixed(-7.0, 6.6, .2), (1.2, .2, 11.5), (.4, .1, 9.0), (50, 42), (-.15, -.09))
+shot(18.52, 19.05, R, (1.5, .8, 4.8), (2.6, 1.3, 7.0), (72, 60), (.20, .05), (-1.6, 0, 0), ease='out')
+shot(19.05, 19.95, R, (2.2, 1.0, 14.5), (-.8, .6, 12.5), (48, 42), (-.08, .05), (0, .15, 0))
+shot(19.95, 21.05, B, (5.6, 1.5, 7.2), (4.8, 1.2, 6.6), (44, 40), (.07, -.05), (-9.0, -.1, -1.0))
+shot(21.05, 21.45, B, (-4.6, -1.7, 4.6), (-3.6, -1.1, 3.8), (50, 44), (.22, .10), (0, 1.0, 0))
+def _follow(t):
+    """Her eyes go after the blade a little, so the loop swings the whole view."""
+    w = window(t, RELEASE, RELEASE + .2, 22.55, 22.75)
+    near = V(0, sin(t * 140), cos(t * 113)) * .16 * smooth(22.5, 22.75, t)        # the lens shudders as it closes in
+    return PIVOT - red(t) + (disc_seen(t) - PIVOT) * .16 * w + throw_shake(t) + near
+shot(21.45, INSERT_T[0], R, tuple(ARC_OFF), tuple(ARC_OFF), (ARC_LENS + 2, ARC_LENS - 3), (.10, -.06), _follow)
+def _ins_shake(t):
+    a = film(t) - HIT_F; j = V(0, 0, 0)
+    for start, amp, decay in ((0., .34, 9), (rockbreak.BURST, .22, 7)):
+        b = a - start
+        if b >= 0: j = j + (UP * sin(b * 93) + _r * cos(b * 71)) * amp * exp(-b * decay)
+    return j
+def _ins_cam(t):
+    k = smooth(HIT_F - .13, HIT_F + INSERT, film(t))
+    return INS_EYE + _view * 1.7 * k - UP * .2 * k + _ins_shake(t)
+def _ins_look(t):
+    k = smooth(HIT_F + .25, HIT_F + INSERT, film(t))
+    return _cut_at + UP * (1.1 + .3 * k) - _r * .8 * k + _ins_shake(t) * 1.4
+shot(INSERT_T[0], INSERT_T[1], _ins_cam, (0, 0, 0), (0, 0, 0), (50, 45), (-.15, -.05), lambda t: _ins_look(t) - _ins_cam(t))
+shot(HIT + .09, THROW[1], R, tuple(ARC_OFF), tuple(ARC_OFF), (ARC_LENS - 3, ARC_LENS - 6), (-.02, .15), _follow)
+shot(22.75, 23.45, R, (3.4, 1.7, 4.8), (1.8, .3, 2.2), (38, 28), (.02, .2), charge_shake, ease='in', dof=1.)
+combat.HIDE_DISC[0] = lambda t: THROW[1] <= t < 23.45        # her close-up is hers alone
+shot(23.45, 24.08, R, (-4.4, 1.2, 4.6), (-3.6, .9, 4.0), (48, 44), (-.08, -.14), lambda t: V(2.6, 0, 0) + charge_shake(t))
 shot(24.08, 24.55, lambda t: combat.disc(t), (-3, .6, 8), (-1.8, .4, 7), (44, 40), (.2, .3), (-1, 0, 0))
 shot(24.55, 24.94, lambda t: combat.disc(t), (-4.6, -1.8, 4.6), (-3.6, -1.4, 4), (46, 40), (-.26, -.16), (-1, 0, 0))
 shot(24.94, 25.31, M, (0, 2, 19), (0, 1.5, 16), (50, 46), (0, .08))
 # starburst: a new angle every second blow
 # Starburst: two sweeping angles while the cuts pour in, then the sixteenth
-film_shot(26.92, 27.44, lag(M, 4, .2), (-1.8, .3, 8.4), (.6, .1, 6.8), fov=(46, 42), roll=(.16, -.06))
-film_shot(27.44, 27.90, lag(M, 4, .2), (2.4, -2.4, 8.4), (-.4, -2.0, 7.4), fov=(52, 46), roll=(-.14, -.26))
-film_shot(27.90, 28.36, B, (-3.0, .4, 6.4), (-4.0, 1.0, 8.6), fov=(46, 56), roll=(.2, .08))
+film_shot(26.92 + D, 27.44 + D, lag(M, 4, .2), (-1.8, .3, 8.4), (.6, .1, 6.8), fov=(46, 42), roll=(.16, -.06))
+film_shot(27.44 + D, 27.90 + D, lag(M, 4, .2), (2.4, -2.4, 8.4), (-.4, -2.0, 7.4), fov=(52, 46), roll=(-.14, -.26))
+film_shot(27.90 + D, 28.36 + D, B, (-3.0, .4, 6.4), (-4.0, 1.0, 8.6), fov=(46, 56), roll=(.2, .08))
 # smashed through three mountains
-film_shot(28.36, 29.44, B, (-3.4, .6, 14.0), (-1.4, .2, 12.5), fov=(58, 62), roll=(-.12, .08), look=(1.8, .2, 0))
-film_shot(29.44, 29.86, fixed(50.5, 14.6, -2.0), (10.5, -.6, 8.0), (8.0, .2, 6.8), fov=(58, 50), roll=(.18, .06), look=(-3.0, .2, 0))
-shot(story(29.86), 30.45, at_time(B, 30.6), (-8.4, 5.6, 8.6), (-6.0, 4.2, 6.2), (40, 34), (-.16, -.08))
+film_shot(28.36 + D, 29.44 + D, B, (-3.4, .6, 14.0), (-1.4, .2, 12.5), fov=(58, 62), roll=(-.12, .08), look=(1.8, .2, 0))
+film_shot(29.44 + D, 29.86 + D, fixed(50.5, 14.6, -2.0), (10.5, -.6, 8.0), (8.0, .2, 6.8), fov=(58, 50), roll=(.18, .06), look=(-3.0, .2, 0))
+shot(story(29.86 + D), 30.45, at_time(B, 30.6), (-8.4, 5.6, 8.6), (-6.0, 4.2, 6.2), (40, 34), (-.16, -.08))
 shot(30.45, 31.60, B, (-6.4, -.8, 6.4), (-5.0, -.4, 5.6), (46, 42), (.1, -.06), (-1, 0, 0))
 shot(31.60, 32.50, B, (-6.0, .2, 4.4), (-2.9, 0, 2.2), (42, 30), (0, .18), (-1.1, 0, .2), ease='in', dof=.8)
 shot(32.50, 32.82, R, (3.0, .2, 2.8), (2.4, .2, 2.2), (34, 29), (-.14, -.2))
-shot(32.82, 33.40, fixed(36, 10.0, 0), (-5, 4.0, 24), (-9, 1.5, 20), fov=(56, 52), roll=(-.12, .06))       # it tears the mountains apart
-shot(33.40, 33.66, lag(R, 3, .05), (-6.0, 2.0, 3.6), (-4.4, 1.3, 2.8), fov=(54, 66), roll=(.1, .24), look=(6.0, 1.0, 0))  # red charges
-shot(33.66, 34.07, fixed(0, 3.6), (-1, -1.6, 15), (0, -.8, 10.5), fov=(54, 42), roll=(-.08, .06))
+shot(32.82, 33.12, fixed(36, 10.0, 0), (-5, 4.0, 24), (-9, 1.5, 20), fov=(56, 52), roll=(-.12, .06))       # it tears the mountains apart
+FACE, ACROSS = V(sin(.82), 0, cos(.82)), V(cos(.82), 0, -sin(.82))
+def eye_point(t):
+    "Between her eyes at first, then closing in on one of them."
+    u = smooth(EYE[0] + .08, EYE[1] - .12, t)
+    return red(t) + FACE * .93 + ACROSS * .31 * u + UP * .02
+shot(EYE[0], EYE[1], eye_point, FACE * 1.9, FACE * 1.7, fov=(28, 14), roll=(.06, -.02))
+shot(33.66, 33.86, lag(R, 3, .05), (-6.0, 2.0, 3.6), (-4.4, 1.3, 2.8), fov=(54, 66), roll=(.1, .24), look=(6.0, 1.0, 0))  # red charges
+shot(33.86, 34.07, fixed(0, 3.6), (-1, -1.6, 15), (0, -.8, 10.5), fov=(54, 42), roll=(-.08, .06))
 shot(34.07, 34.55, lambda t: cutpoint(15, t), (-1.6, -.5, 5.8), (-1.2, -.4, 5), (44, 40), (.22, .14))
 shot(34.55, 35.22, fixed(1, 3.6), (-3, 1, 13), (3, .6, 12), (46, 44), (-.16, .1))
 shot(35.22, 35.98, fixed(1, 4), (4, 20, 30), (-2, 34, 52), (50, 58), (.1, -.02))
 # afterwards: cold, quiet, a slow rise
 DIP = ground.height(W0[0] - .6, .3, 37., W0)
-shot(35.98, 37.50, fixed(-.6, 1.0 + DIP), (-4, 2.0, 6.5), (-2.4, 2.1, 7.6), (36, 38), (.08, .02), dof=.7)
-shot(37.50, 40.01, fixed(-1.9, 1.5 + DIP, .8), (.2, 1.5, 8.4), (.4, 2.9, 10.4), (40, 40), ease='in')
+shot(35.98, 36.50, fixed(-.6, 1.0 + DIP), (-4, 2.0, 6.5), (-2.4, 2.1, 7.6), (36, 38), (.08, .02), dof=.7)
+shot(36.50, 40.01, fixed(-1.9, 1.5 + DIP, .8), (.2, 1.5, 8.4), (.4, 2.9, 10.4), (40, 40))
 def camera(t):
     eye, *rest_ = camera_(t)
     floor = ground.height(eye[0], eye[2], t, W0) + .9
@@ -1034,7 +1491,7 @@ def camera_(t):
     u = min(max((t - t0) / (t1 - t0), 0), 1)
     e = u ** 1.9 if ease == 'in' else 1 - (1 - u) ** 2.4                  # creep then rush, or snap then drift
     base = anchor(holds(t))
-    eye = base + a * (1 - e) + b * e; at = base + look
+    eye = base + a * (1 - e) + b * e; at = base + (look(holds(t)) if callable(look) else look)
     lens = fov[0] * (1 - e) + fov[1] * e; bank = roll[0] * (1 - e) + roll[1] * e
     for h in HITS:                                       # camera is thrown by every blow
         d = film(t) - film(h['t'])
@@ -1051,6 +1508,7 @@ def camera_(t):
 _stage = combat.stage
 def stage(t):
     NOW_[0] = story(film40.NOW)
+    slime.VIEW[0] = camera(NOW_[0])[0]
     if t < 35.98:
         g, eye, at, lens, bank, focus, ap = _stage(t)
     else:
@@ -1062,13 +1520,16 @@ def stage(t):
     film40.LOOK.clear(); film40.LOOK.update(atmosphere(now), dof=s[9])
     return g, eye, at, lens, bank, focus, ap
 combat.stage = stage
-combat.CUTS = [(s[0],) for s in SHOTS]
+combat.CUTS = [(s[0],) for s in SHOTS] + [(37.73 + Z,)]      # the jump into the quiet ending is a cut too
 
 # ------------------------------------------------------------------ film hooks
-film40.HOLDS = [(h['t'] + .034, .03 if 29.2 < h['t'] < 30.1 else HOLD[h['level']]) for h in HITS if h['level'] > 1 and not STOPPED[0] < h['t'] < STOPPED[1] and h['t'] not in CUTS3[1:] and h['t'] != 2.05]
+# the air punch and the mountain have shorter freezes, so the flight between them is still seen
+film40.OCCLUDERS[:] = [(19.30, -13.0, 7.0, 2.6, 12.), (19.74, -12.9, 7.4, 2.0, 10.), (20.34, -7.8, 3.0, 1.2, 12.), (20.78, -8.2, 4.7, 1.2, 11.)]
+film40.HOLDS = [(h['t'] + .034, {18.40: .11, 18.96: .12}.get(h['t'], .03 if 29.2 < h['t'] < 30.1 else HOLD[h['level']])) for h in HITS if h['level'] > 1 and not STOPPED[0] < h['t'] < STOPPED[1] and h['t'] not in CUTS3[1:] and h['t'] != 2.05]
 film40.WARP = warp
 film40.MOUNTAINS = MOUNTAINS + LOW
 film40.FILM = film
+film40.WORLD_SPEED = lambda t: float(np.linalg.norm(world_speed(t)))
 film40.BLASTS = [((*W(*p), k), r) for p, k, r in zip(PEAKS, PIERCE, (8.0, 8.0, 8.5))]
 def passing(x):
     """When Hollow Purple reaches a given distance from the centre."""
@@ -1079,16 +1540,20 @@ PASS = [passing(x) for x in (40.5, 29.5, 22.0)]
 film40.BLASTS += [((*combat.void_center(k), film(k)), 9.0) for k in PASS]                  # the last one is the island's edge
 film40.IMPACTS = [(film(h['t']), h['ink']) for h in HITS if h['ink']] + [(FINAL, GOLDINK)]
 film40.SHOCKS = ([(film(h['t']), (0, .012, .026, .055)[h['level']]) for h in HITS if h['level'] > 1] + [(14.77, .06), (FLOOR_T, .06)]
-                 + [(k, .014) for k in MUDA[::2]] + [(FINAL, .05), (28.22, .045)] + [(k, .035) for k in PIERCE])
-film40.RUSH = [(film(h['t']), (0, .012, .034, .075)[h['level']]) for h in HITS] + [(k, .014) for k in MUDA] + [(FINAL, .07)]
+                 + [(k, .014) for k in MUDA[::2]] + [(FINAL, .05), (28.22 + D, .045)] + [(k, .035) for k in PIERCE])
+film40.RUSH = [(film(RELEASE), .04)] + [(film(h['t']), (0, .012, .034, .075)[h['level']]) for h in HITS] + [(k, .014) for k in MUDA] + [(FINAL, .07)]
+film40.RUSH += [(film(22.19), .03), (HIT_F, .035), (film(22.66), .04), (film(23.46), .035), (film(23.62), .045)]
+film40.IMPACTS += [(HIT_F, (.55, .86, 1.15))]
+film40.SHOCKS += [(HIT_F + .07, .05), (HIT_F + rockbreak.BURST, .03)]
 
 # ------------------------------------------------------------------ sound
 SR = 48000
 def soundtrack(out='mix.wav'):
     rng = np.random.default_rng(5)
-    bus = np.zeros((SR * 40, 2))
+    LEN = SR * 43
+    bus = np.zeros((LEN, 2))
     def put(at, x, pan=0.):
-        i = int(film(at) * SR); n = min(len(bus) - i, len(x))
+        i = int(screen(film(at)) * SR); n = min(len(bus) - i, len(x))
         pan = max(-1., min(1., pan))
         if n > 0 and i >= 0: bus[i:i + n] += x[:n, None] * np.array([sqrt(.5 - .5 * pan), sqrt(.5 + .5 * pan)])
     def tm(d): return np.arange(int(SR * d)) / SR
@@ -1115,7 +1580,7 @@ def soundtrack(out='mix.wav'):
         t = tm(d); put(at, (noise(t, 30, 140) * .3 + tone(t, 36) * .4) * np.exp(-2.6 * t / d * 1.4) * (1 - np.exp(-t * 60)) * v)
     if not CROSS: CROSS.extend(crossings())
     st = story                                                                        # the road roller
-    whoosh(st(16.56), .3, .9, .2, 6000); rumble(st(GRAB), .6, .6)
+    whoosh(st(LEAP), .5, 1.6, .2, 6000); thump(st(LEAP), .6, .2, 52); clang(st(GRAB), .35, 0, 880); rumble(st(GRAB), .6, .6)
     whoosh(st(DIVE), .45, 1.9, -.2, 2400); rumble(st(DIVE), .4, .9)
     clang(st(SMASH), .8, 0, 96); thump(st(SMASH), 1.0, 0, 34)
     thump(st(FLOOR_T), 1.35, 0, 26); clang(st(FLOOR_T), .8, .3, 233); rumble(st(FLOOR_T), .9, 1.2); rubble_(st(FLOOR_T), .5, .8)
@@ -1128,7 +1593,7 @@ def soundtrack(out='mix.wav'):
     for n, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):
         k = (a + b) / 2
         whoosh(st(k - .05), .07, .9, .4 * (-1) ** n, 9000); clang(st(k), .22, .5 * (-1) ** n, 2100 + 170 * (n % 5))
-    thump(st(28.22), 1.4, 0, 30); clang(st(28.22), 1.0, 0, 760); whoosh(st(28.3), .35, 1.8, .2, 7000)
+    thump(st(28.22 + D), 1.4, 0, 30); clang(st(28.22 + D), 1.0, 0, 760); whoosh(st(28.3 + D), .35, 1.8, .2, 7000)
     for k in PIERCE: thump(st(k), 1.2, .2, 26); rumble(st(k), .8, 1.1); rubble_(st(k + .03), 1.0, .2)
     for k in PASS: rumble(k, .6, 1.2); rubble_(k + .03, .9, .5); thump(k, .9, .3, 30)
     whoosh(33.3, .75, 1.9, -.3, 6000); thump(33.36, 1.0, -.3, 38); thump(33.7, .7, -.2, 46)
@@ -1158,12 +1623,12 @@ def soundtrack(out='mix.wav'):
             q = tm(.3); put(t - .3, noise(q, 800, 7000) * (q / .3) ** 3 * .12, 0)
     q = tm(.53); put(2.07, (tone(q, 1900 + 700 * q) * .05 + tone(q, 52) * .18) * (.4 + q) * .8, 0)          # ringing tension
     for k in (2.16, 2.40): thump(k, .42, 0, 36)
-    whoosh(0.0, 1.9, 1.5, 0, 3200); rumble(0.0, 1.9, .5); whoosh(.55, .7, 1.1, 0, 7000)      # the dive
+    whoosh(OPEN, 1.0, 1.6, 0, 3400); rumble(OPEN, 1.1, .5); whoosh(OPEN + .4, .55, 1.1, 0, 7000)      # the dive
     for a, b, who in FLIGHTS[:-1]:
         whoosh(a + .03, max(b - a - .06, .2), 1.25, -.3 if who == 0 else .3, 5200)
     for k, x, z in CROSS:
         if k < 35: whoosh(k - .08, .34, 1.3, 0, 8000); thump(k, .5, 0, 48)
-    for j, k in enumerate((36.75, 36.93, 37.08, 37.22)): clang(k, .08, .25 * (-1) ** j, 1400 + 260 * j)
+    for j, k in enumerate((37.72, 37.90, 38.05, 38.19)): clang(k, .08, .25 * (-1) ** j, 1400 + 260 * j)
     q = tm(.14); put(38.47, tone(q, 420 + 900 * q / .14) * np.sin(pi * q / .14) * .16, 0)     # landing chirp
     q = tm(.2); put(38.75, tone(q, 900 + 500 * np.sin(pi * q / .2)) * np.sin(pi * q / .2) * .09, 0)
     for a, b, who, col in CHARGES:
@@ -1178,6 +1643,22 @@ def soundtrack(out='mix.wav'):
         q = tm(.22); put(7.66 + .012 * j, noise(q, 250, 2600) * np.exp(-20 * q) * .09, float(sin(j)))
     for j in range(16): clang(10.44 + j * .05, .12, .5 * (-1) ** j, 700 + 90 * j)     # blades rising
     clang(14.77, .8, 0, 390); rumble(14.77, 1.6, .7)
+    thump(st(18.40), 1.4, 0, 30); clang(st(18.40), .5, 0, 180)                               # the punch in mid air
+    whoosh(st(18.54), .4, 2.0, -.4, 8000)
+    thump(18.40, 1.3, -.2, 26); rumble(18.41, 1.3, 1.3)
+    whoosh(18.5, 2.9, 1.1, -.2, 3200); rumble(18.5, 2.8, .45)                              # wind of the chase
+    for k in (19.28, 19.68, 20.30, 20.72): whoosh(k - .09, .22, 2.2, .5, 5200); thump(k, .35, .4, 40)   # rocks flashing by
+    whoosh(RELEASE - .06, .4, 2.4, 1.0, 4200); thump(RELEASE, .7, .7, 46); whoosh(22.20, .5, 2.2, -.8, 5200); whoosh(22.7, .7, 2.0, .6, 3000)   # release, the turn, the dive
+    whoosh(22.62, .2, 3.2, 0, 9000); thump(23.46, .7, .5, 48)                          # it rips past the lens, then in from far off
+    q = tm(.68); u = q / .68                                                           # a roar rising all the way to her swords
+    put(CHARGE, (noise(q, 300, 7000) * .22 + tone(q, 110 + 480 * u ** 2.2) * .13) * (.15 + u ** 2) * np.clip((.68 - q) * 30, 0, 1) * 2.0, .4)
+    def when(a): return story(HIT_F + a)                                              # the pillar: the stroke, the grind, the burst
+    whoosh(when(-.2), .26, 3.0, -.2, 9000); clang(when(0.), 1.0, .1, 2900); clang(when(.01), .7, -.1, 1870); thump(when(0.), 1.3, 0, 40)
+    rumble(when(.09), .5, 1.0); thump(when(rockbreak.BURST), 1.45, -.2, 27); clang(when(rockbreak.BURST), .45, -.3, 140)
+    rumble(when(rockbreak.BURST), 1.3, 1.35); rubble_(when(rockbreak.BURST + .02), 1.5, -.3); rubble_(when(rockbreak.BURST + .45), .9, -.4)
+    whoosh(5.76, .24, 1.2, -.3, 1800); thump(6.02, 1.5, .2, 28); whoosh(6.12, .7, 1.8, .4, 6000)       # the rubber pistol
+    for k in (21.9,): rumble(k, .7, .8); whoosh(k - .1, .5, 1.1, -.3, 2400)
+    clang(EYE[0], .3, 0, 2400); thump(EYE[0] + .1, .5, 0, 40); thump(EYE[0] + .36, .7, 0, 40)     # heartbeats
     for j in range(5): clang(15.0 + .45 * j, .2, .3 * (-1) ** j, 3100)                 # clock
     for a, d, hz, v in ((19.4, 2.5, 190, .3), (22.2, 2.6, 260, .3), (30.1, 2.4, 110, .35), (32.45, 1.6, 72, .6), (34.2, 1.0, 95, .6)):
         t = tm(d); u = t / d
@@ -1185,28 +1666,46 @@ def soundtrack(out='mix.wav'):
     def load(name, ch):
         with wave.open(str(ROOT / name)) as f:
             return np.frombuffer(f.readframes(f.getnframes()), '<i2').reshape(-1, ch) / 32768.0
-    score = load('score.wav', 2)[:len(bus)].copy()
-    src = load('shouts.wav', 1)[:, 0]; voice = np.zeros_like(src)
-    n = int(16.55 * SR); voice[:n] = src[:n]; voice[n - 4800:n] *= np.linspace(1, 0, 4800)
-    for a, b, at in ((19.85, 22.20, film(19.85)), (29.22, 33.62, 29.22)):   # later calls, placed on the picture
-        i, j, k = int(a * SR), int(b * SR), int(at * SR); voice[k:k + j - i] = src[i:j]
-    tail = score[int(2.6 * SR):int(6.4 * SR)] * np.clip(np.arange(int(3.8 * SR)) / SR, 0, 1)[:, None] * .6
-    score[int(36.2 * SR):] = tail                          # quiet music under the aftermath
+    score = np.zeros((LEN, 2)); _s = load('score.wav', 2); a = int(round(OPEN * SR))      # the music starts with the picture
+    n = min(len(_s), LEN - a); score[a:a + n] = _s[:n]
+    src = load('shouts.wav', 1)[:, 0]; voice = np.zeros(LEN)
+    n = int(16.90 * SR); voice[:n] = src[:n]; voice[n - 4800:n] *= np.linspace(1, 0, 4800)
+    i, j, k = int(6.45 * SR), int(7.95 * SR), int(7.45 * SR)                  # the shadow clone call waits for the clones
+    call = voice[i:j].copy(); voice[i:j] = 0; voice[k:k + j - i] = call
+    for a, b, at in ((19.85, 22.20, film(19.56)),):   # later calls, placed on the picture
+        i, j, k = int(a * SR), int(b * SR), int(screen(at) * SR); voice[k:k + j - i] = src[i:j]
     for t, hz, p in ((36.3, 587, -.3), (37.1, 784, .3), (38.3, 880, -.1), (38.75, 1175, .2), (39.2, 988, 0)):
         clang(t, .09, p, hz)
-    call = load('starburst.wav', 1)[:, 0]; a = int(film(22.30) * SR)      # the Starburst call has its own clip
-    voice[a:a + len(call)] = call
+    call = load('starburst.wav', 1)[:, 0]; a = int((film(22.75) + .04) * SR)      # the Starburst call has its own clip
+    voice[a:a + len(call)] = call * 1.3
     if (ROOT / 'roller.wav').exists():                     # road-roller line and the barrage of shouts
-        line = load('roller.wav', 1)[:, 0]; a = int(15.75 * SR); n = min(len(line), len(voice) - a)
-        voice[a - 4800:a] *= np.linspace(1, 0, 4800); voice[a:int(20.25 * SR)] = 0       # nothing else talks over it
+        line = load('roller.wav', 1)[:, 0]; a = int(16.72 * SR); n = min(len(line), len(voice) - a)
+        voice[a - 4800:a] *= np.linspace(1, 0, 4800); voice[a:int(21.05 * SR)] = 0       # nothing else talks over it
         voice[a:a + n] = line[:n]
-    bus *= .115 / max(bus.std(), 1e-4); score *= .10 / max(score.std(), 1e-4)
+    def place(x, at):                                      # a shout dropped onto the picture at this video second
+        x = x.copy(); r = min(480, len(x) // 4); x[:r] *= np.linspace(0, 1, r); x[-r:] *= np.linspace(1, 0, r)
+        k = int(at * SR); n = min(len(x), len(voice) - k); voice[k:k + n] = x[:n]
+    # Hollow Purple, phrase by phrase: each word lands on what it names
+    for name, at in (('gojo1.wav', film(30.11) - .05),         # "Lapse: Blue"    - "Blue" lands as the blue orb fills out
+                     ('gojo2.wav', film(30.94) + .20),         # "Reversal: Red"  - "Red" lands on the red orb
+                     ('gojo3.wav', 33.95 + Z),         # "Hollow ..."     - the two have become one
+                     ('gojo4.wav', 34.50 + Z)):        # "... Purple"     - it flies at her
+        place(load(name, 1)[:, 0], at)
+    cry = load('wryyy.wav', 1)[:, 0][:int(1.62 * SR)].copy()           # the guardian's cry over the punch
+    cry[-int(.3 * SR):] *= np.linspace(1, 0, int(.3 * SR))
+    place(cry * (.92 / max(np.abs(cry).max(), 1e-4)), 21.03)
+    bus *= .108 / max(bus.std(), 1e-4); score *= .21 / max(score.std(), 1e-4)
     env = np.sqrt(np.convolve(voice ** 2, np.ones(4800) / 4800, 'same'))
     duck = 1 - .45 * np.clip(env * 10, 0, 1)
+    hit = np.sqrt(np.convolve(bus.mean(1) ** 2, np.ones(4800) / 4800, 'same'))       # big blows push the music down a little
+    under = (1 - .38 * np.clip(env * 10, 0, 1)) * (1 - .2 * np.clip((hit - .15) / .25, 0, 1))
     x = np.arange(len(bus)) / SR
-    hush = 1 - .8 * np.clip((x - 2.07) / .04, 0, 1) * np.clip((2.60 - x) / .02, 0, 1) - .9 * np.clip((x - 14.77) / .05, 0, 1) * np.clip((16.55 - x) / .05, 0, 1) - .85 * np.clip((x - 33.85) / .08, 0, 1) * np.clip((34.06 - x) / .01, 0, 1)
-    mix = .62 * np.tanh((bus * (duck * .5 + .5)[:, None] + score * (duck * hush)[:, None] + voice[:, None] * 1.15) * 1.15)
-    mix *= (np.clip((40 - x) * 2, 0, 1) * np.clip(x * 54, 0, 1))[:, None]
+    hush = 1 - .8 * np.clip((x - 2.07) / .04, 0, 1) * np.clip((2.60 - x) / .02, 0, 1) - .9 * np.clip((x - 14.77) / .05, 0, 1) * np.clip((16.55 - x) / .05, 0, 1) - .85 * np.clip((x - film(33.85)) / .08, 0, 1) * np.clip((film(34.06) - x) / .01, 0, 1)
+    for s0, s1 in ((21.03, 22.65), (film(22.75), film(22.75) + 3.3)):        # the two quieter calls get more room
+        under *= 1 - .35 * np.clip((x - s0) / .1, 0, 1) * np.clip((s1 - x) / .2, 0, 1)
+    mix = .62 * np.tanh((bus * (duck * .5 + .5)[:, None] + score * (under * hush)[:, None] + voice[:, None] * 1.15) * 1.15)
+    mix *= (np.clip((40 + OPEN - x) * 2, 0, 1) * np.clip((x - OPEN) * 54, 0, 1))[:, None]
+    mix = mix[int(round(OPEN * SR)):][:SR * 40]
     with wave.open(str(ROOT / out), 'wb') as f:
         f.setparams((2, 2, SR, len(mix), 'NONE', 'NONE')); f.writeframes((mix * 32767).astype('<i2').tobytes())
 
@@ -1220,12 +1719,12 @@ if __name__ == '__main__':
     app = film40.Theatre()
     if o.still:
         (ROOT / 'qa').mkdir(exist_ok=True)
-        for t in o.still: app.frame40(t).save(ROOT / 'qa' / ('t%05d.png' % round(t * 100)))
+        for t in o.still: app.frame40(unscreen(t)).save(ROOT / 'qa' / ('t%05d.png' % round(t * 100)))
     else:
         a, b = o.range or (0, 40)
         enc = subprocess.Popen([shutil.which('ffmpeg'), '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % SIZE, '-r', str(FPS),
                                 '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', o.out], stdin=subprocess.PIPE)
         for i in range(round(a * FPS), round(b * FPS)):
-            enc.stdin.write(app.frame40(i / FPS).tobytes())
+            enc.stdin.write(app.frame40(unscreen(i / FPS)).tobytes())
             if i % 30 == 0: print(i, flush=True)
         enc.stdin.close(); assert enc.wait() == 0

@@ -451,6 +451,13 @@ def cast(g, t):
     return g.flame, g.ice
 
 
+ARM_NEAR, ARM_FAR = "ff4a46", "8a1022"
+
+
+def rgb_(c):
+    return V(*[int(c[i : i + 2], 16) for i in (0, 2, 4)])
+
+
 def gatling(g, t, A, B):
     if not 2.66 < t < 7.12:
         return
@@ -458,23 +465,50 @@ def gatling(g, t, A, B):
         a = (t + j * 0.023) % 1
         q = red(t - a * 0.49) + V(-1.55 * a, 0.45 + 1.1 * a, 0.74 * cos(j * 2.4))
         g.spark(q, 0.22 + 0.29 * a, "ffdfcf", 0.47 * (1 - a), 6)
-    for j in range(30):
+    for j in range(23):
         k = 4.29 + 0.062 * j
         f = t - k
         if not -0.52 < f < 0.62:
             continue
         side = (-1) ** j
-        root = A + V(0.17, -0.14, side * 0.55)
+        # each arm grows out of the hand on its own side of the body, low on the flank and behind the face
+        paw = getattr(g, "paws", {}).get((0, -side), A + V(0.4, -0.2, side * 0.9))
+        ahead = blue(t) - A
+        ahead = unit(V(ahead[0], 0, ahead[2]))
+        flank = V(-ahead[2], 0, ahead[0])
+        out = flank * (1.0 if np.dot(paw - A, flank) >= 0 else -1.0)
+        root = A + out * 1.02 - ahead * 0.16 - UP * 0.4
+        opening_shot = t < 4.22      # the side-on close-up: fists fly from behind her, across the lens
+        if opening_shot:
+            root = A + V(0.17, -0.34, side * 0.66)
         aim = blue(k) + V(-0.98, 0.76 * sin(2.4 * j), 1.12 * cos(2.4 * j))
         if j % 4 == 0:
             aim = blue(k) - SIDE * 1.18
         d = unit(aim - root)
         q = window(f, -0.51, 0, 0.04, 0.51)
-        p = blend(root - d * 1.8, aim, q) + V(0, 0.48 * sin(j), side * 1.76) * sin(q * pi)
-        size = (0.84 + 0.43 * (j % 4 == 0)) * window(f, -0.52, -0.33, 0.29, 0.51)
+        p = blend(root + out * 0.6 - d * 0.4, aim, q) + V(0, 0.48 * sin(j), side * 1.76) * sin(q * pi)
+        size = (0.84 + 0.43 * (j % 4 == 0)) * window(f, -0.52, -0.33, 0.29, 0.51) * (0.42 + 0.58 * smooth(0.0, 0.4, q))
+        clear = 1 - smooth(5.72, 5.86, t)                # they snap back before the last, single fist
+        size *= clear
+        if opening_shot:
+            p = blend(root - d * 1.8, aim, q) + V(0, 0.48 * sin(j), side * 1.76) * sin(q * pi)
+            size = (0.84 + 0.43 * (j % 4 == 0)) * window(f, -0.52, -0.33, 0.29, 0.51)
         if size > 0.01:
-            line(g, root, p, 0.16 * size, "a91322", 91, "log")
-            line(g, root + UP * 0.09, p + UP * 0.09, 0.036 * size, FIRE)
+            bend = root + (p - root) * 0.24 + out * 0.7 * q - UP * 0.2 * q      # out to the side first, then at him
+            if opening_shot:
+                bend = (root + p) * 0.5
+            # one piece of rubber: the slime's own red at the shoulder, deepening into the glove's red
+            thin = 0.7 if opening_shot else 1.0
+            g.geom("orb", root, V(0.3, 0.26, 0.3) * min(1.0, size + 0.2) * thin, ARM_NEAR, 94)
+            last = root
+            segments = 48 if opening_shot else 20           # close to the lens the joins would show
+            for n in range(1, segments + 1):
+                u = n / segments
+                q_ = root * (1 - u) ** 2 + bend * 2 * u * (1 - u) + p * u * u
+                c = blend(rgb_(ARM_NEAR), rgb_(ARM_FAR), smooth(0.08, 0.9, u - 0.025))
+                radius = (0.2 * min(1.0, size + 0.2) * (1 - u) + 0.17 * size * u - 0.03 * size * sin(u * pi)) * thin
+                line(g, last - (q_ - last) * 0.04, q_, radius, "%02x%02x%02x" % tuple(int(x + 0.5) for x in c), 94, "cyl")
+                last = q_
             fist(g, t, p, d, size, side * 2.04 + f * 2.25)
             if -0.31 < f < 0.18:
                 ring(g, p - d * 0.64, (1.15 + 1.92 * f) * size, WHITE, fit(d) @ X(1.57))
@@ -628,12 +662,9 @@ def hands(t, p, i, s, d):
                 window(t, 19.3, 20.91, 21.97, 22.29) * (0.85 if s == 1 else 0.95),
             )
         if t > 30:
-            q = (
-                p
-                + V(-0.51, -0.11, 0.52)
-                + V(1.09 * s, 0.68 * s, 0.41) * (1 - smooth(31.76, 32.68, t))
-                - SIDE * 0.58 * smooth(32.36, 32.82, t)
-            )
+            held = V(-0.3, -0.38, 1.14 * s)                   # out to the side, below the eyes
+            joined = V(-0.82, -0.44, 0.46 + 0.42 * s)         # both under the merged sphere
+            q = p + blend(held, joined, smooth(31.76, 32.68, t)) - SIDE * 0.3 * smooth(32.36, 32.82, t)
             d = blend(d, q, window(t, 30.08, 30.57, 32.99, 33.51))
     else:
         if s == 1:
@@ -658,6 +689,7 @@ def twin(j, t):
     return blend(q, dest, k) + UP * (sin(pi * k) * (2.21 + cos(a)))
 
 
+HIDE_BLADE = [lambda o, t: False]          # the director clears blades out of a close-up
 def bloom(g, t, A):
     if t < 10.67:
         f = smooth(9.39, 9.85, t)
@@ -681,12 +713,12 @@ def bloom(g, t, A):
             continue
         for s in [-1, 1]:
             o = W(-13.97 + j * 0.96, 0.018, (5.7 + 0.63 * sin(j * 0.35)) * s)
+            if HIDE_BLADE[0](o, t):
+                continue
             h = (6.81 + 1.06 * sin(j * 0.55)) * f
-            g.geom("log", o + UP * h * 0.45, V(0.15, h * 0.45, 0.022), "6c6296", 3, Y(0.28 * s))
-            g.geom("shard", o + UP * h * 0.97, V(0.17, h * 0.17, 0.028), "ff9ed0", 8, Z(-0.11))
-            for side in [-1, 1]:
-                b = o + SIDE * 0.2 * side
-                line(g, b, b + UP * h * 0.9, 0.014, ROSE, 7, "log")
+            R = Y(0.28 * s) @ Z(0.035 * sin(j * 2.3))
+            h = h + 0.84 * f                        # bare blades rise straight out of the water, no hilts
+            g.geom("katana", o + R @ (UP * h * 0.5), V(0.2, h * 0.5, 0.05), "ff8cc6", 95, R)
             g.spark(o + UP * h, 0.58, SAKURA, 1.54, 1, a)
             ring(g, o, 0.27 + a * 0.52, ROSE, X(1.57))
 
@@ -823,12 +855,94 @@ def sentinel(t):
 holder = None        # set by the director: (rotation, wrists) while the guardian holds something
 
 
+SHOUT = [lambda t: 0.0]        # how wide the guardian's mouth is open, set by the director
+
+
+def armoured_slime(g, t, r, rot, f, G, A, power, held):
+    """The guardian: a great golden slime in gilded knight's armour, with gel arms and armoured fists."""
+    gel, gold, pale, dark, gem = "ffd21a", "c07c06", "ffd85a", "16281c", "04702f"
+    shout = SHOUT[0](t)
+    g.mood[2] = V(0.0, 1.0, 0.10 + 0.80 * shout, 0.0)
+    g.gaze[2] = V(0.0, 0.02, 0.92, 0.0)
+
+    def plate(pos, size, R=I, col=gold, edge=pale):
+        r.add(pos, size, col, 97, R, "plate")
+        r.add(pos, size, edge, 97, R, "moulding")
+
+    def jewel(pos, w, R=I):
+        r.add(pos, (w * 1.45, w * 1.75, w * 0.7), pale, 97, R, "gem")
+        r.add((pos[0], pos[1], pos[2] + w * 0.45), (w * 1.15, w * 1.45, w * 0.8), gem, 7, R, "gem")
+        g.spark(r.world(V(pos[0], pos[1], pos[2] + w * 1.3)), w * f * G * 1.5, "4dff9a", 0.55)
+
+    # the body is the same living jelly as the two fighters, face and all
+    r.joint((0, 0.66, 0), S(1.16, 1.04, 1.06)).add(O, 1.0, gel, 42, m="jelly")
+    # waist and a floating tail of gel
+    r.add((0, -0.52, -0.02), (0.66, 0.46, 0.58), gel, 44)
+    for k, (y, w) in enumerate(((-1.22, 0.42), (-1.66, 0.29), (-2.01, 0.17))):
+        r.add((0.05 * sin(5 * t + k), y, -0.06 * k + 0.04 * sin(4 * t + k * 2)), (w, w * 1.2, w), gel, 44, m="drop")
+    # breastplate below the chin, a belt and three hanging plates
+    plate((0, -0.14, 0.02), (1.12, 0.52, 1.13))
+    jewel((0, -0.20, 1.18), 0.16)
+    plate((0, -0.66, 0.0), (0.82, 0.22, 0.74), col=dark)
+    jewel((0, -0.68, 0.76), 0.09)
+    plate((0, -1.00, 0.20), (0.36, 0.46, 0.50), X(-0.16))
+    for side in [-1, 1]:
+        plate((side * 0.52, -0.96, 0.02), (0.42, 0.50, 0.55), Z(side * 0.36) @ Y(side * 0.95), dark)
+    # crowned helm: a brow band that stays above the eyes, cheek guards, a crest and two swept horns
+    plate((0, 1.40, 0.02), (1.00, 0.30, 1.00), X(-0.10))
+    jewel((0, 1.36, 1.02), 0.11, X(-0.12))
+    for side in [-1, 1]:
+        plate((side * 0.80, 0.62, 0.18), (0.36, 0.52, 0.50), Z(side * 0.12) @ Y(side * 1.28))
+        r.add((side * 0.60, 1.88, -0.12), (0.13, 0.62, 0.16), pale, 97, Z(-side * 0.55) @ X(-0.45), "shard")
+        r.add((side * 0.90, 1.62, -0.22), (0.10, 0.45, 0.13), dark, 97, Z(-side * 0.95) @ X(-0.55), "shard")
+    r.add((0, 2.02, -0.12), (0.16, 0.66, 0.34), "f16f21", 97, X(-0.42), "shard")
+    r.add((0, 1.84, -0.10), (0.21, 0.42, 0.24), pale, 97, X(-0.42), "shard")
+    for side in [-1, 1]:
+        # two layered shoulder guards with a spike
+        plate((side * 1.30, 0.74, 0.02), (0.78, 0.66, 0.80), Z(side * 0.62) @ Y(side * 1.30))
+        plate((side * 1.50, 0.34, 0.04), (0.60, 0.46, 0.64), Z(side * 0.30) @ Y(side * 1.30), dark)
+        r.add((side * 1.72, 1.34, -0.04), (0.14, 0.60, 0.17), pale, 97, Z(-side * 0.70), "shard")
+        jewel((side * 1.36, 0.76, 0.74), 0.11, Y(side * 0.55))
+        # back blades, fanned behind the shoulders
+        for k in range(5):
+            r.add((side * (1.02 + 0.22 * k), 0.50 + 0.25 * k, -0.78), (0.17, 1.02 - 0.05 * k, 0.10),
+                  pale if k % 2 else gold, 97, Z(-side * (1.55 - 0.22 * k)), "shard")
+        # arms: gel from the shoulder, an armoured forearm and a great fist
+        shoulder = r.world((side * 1.26, 0.42, 0.10))
+        wrist = r.world((side * 1.42, -0.55, 1.06))
+        if held:
+            wrist = held[1][side]
+        elbow = blend(shoulder, wrist, 0.46) + rot @ V(0.38 * side, -0.80, -0.19) * f
+        line(g, shoulder, elbow, 0.31 * f * G, gel, 44, "orb")
+        d = wrist - elbow
+        length = np.linalg.norm(d)
+        n = fit(d)
+        g.geom("orb", elbow, V(0.34, 0.34, 0.34) * f * G, gold, 97, n)
+        g.geom("log", elbow + d * 0.46, V(0.34 * f * G, length * 0.46, 0.34 * f * G), dark, 97, n)
+        for k, (at, w) in enumerate(((0.28, 0.44), (0.56, 0.47))):
+            for turn in (0.0, pi):
+                q = n @ Y(turn)
+                size = V(w * f * G, length * 0.17, w * f * G)
+                g.geom("plate", elbow + d * at, size, gold, 97, q)
+                g.geom("moulding", elbow + d * at, size, pale, 97, q)
+        g.geom("halo", elbow + d * 0.80, 0.46 * f * G, pale, 7, n @ X(pi * 0.5))
+        g.geom("orb", wrist + n @ V(0, 0.16, 0) * f * G, V(0.50, 0.52, 0.46) * f * G, gel, 44, n)
+        back = n @ X(-pi * 0.5)
+        g.geom("plate", wrist + n @ V(0, 0.22, 0) * f * G, V(0.56, 0.54, 0.54) * f * G, gold, 97, back)
+        g.geom("moulding", wrist + n @ V(0, 0.22, 0) * f * G, V(0.56, 0.54, 0.54) * f * G, pale, 97, back)
+        for m in range(4):
+            g.geom("gem", wrist + n @ V((m - 1.5) * 0.21, 0.68, 0.10) * f * G, V(0.11, 0.13, 0.11) * f * G, pale, 97, n)
+        g.geom("halo", wrist - n @ V(0, 0.16, 0) * f * G, 0.52 * f * G, GOLD, 7, n @ X(pi * 0.5))
+
+
 def stand(g, t, A, B):
     if t > 19:
         return
-    f = window(t, 14.13, 14.81, 18.04, 18.48)
+    f = window(t, 14.13, 14.81, 18.50, 18.74)
     c = blue(14.77) + V(0.84, 1.03, -2.45)
+    clock_ = window(t, 14.13, 14.81, 18.04, 18.40)
     if f > 0.01:
+        f, keep_ = clock_, f
         R = Y(-0.34) @ Z(0.39)
         for rad in [3.69, 3.53, 2.74]:
             ring(g, c, rad * f, GOLD, R)
@@ -846,8 +960,9 @@ def stand(g, t, A, B):
         for k in [2.3, -0.68]:
             d = R @ Z(k + 8 * (world_time(t) - 14.77))
             line(g, c, c + d @ (UP * 3 * f), 0.058 * f, WHITE)
+        f = keep_
         p = sentinel(t)
-        power = window(t, 16.37, 16.69, 17.93, 18.24)
+        power = 0.0        # no punches from a distance: the arms would stretch into long rods
         rot = Y(-0.54 - 0.62 * smooth(15.41, 16.39, t) + 0.19 * sin(36 * t) * power) @ X(
             0.13 + 0.32 * power
         )
@@ -856,59 +971,7 @@ def stand(g, t, A, B):
         if held:
             rot, power = held[0], 0.0
         r = Rig(g, p, rot @ S(f * G))
-        # Original gilded falcon sentinel, floating pauldrons and articulated gauntlets.
-        brass = "f4a333"
-        dark = "362247"
-        sun = "ffe393"
-        r.add((0, 0, 0), (0.92, 1.04, 0.55), dark, 3, m="gem")
-        for k in range(4):
-            r.add((0, -0.37 - 0.26 * k, 0), (0.78 - 0.13 * k, 0.47, 0.44 - 0.066 * k), brass, 3, m="gem")
-        r.add((0, 0.98, 0.01), (0.57, 0.69, 0.54), brass, 3, m="gem")
-        r.add((0, 1.01, 0.27), (0.53, 0.47, 0.35), dark, 3, m="gem")
-        r.add((0, 0.85, 0.56), (0.16, 0.38, 0.21), sun, 3, X(-0.33), "shard")
-        r.add((0, 1.57, -0.04), (0.18, 0.65, 0.23), "f16f21", 3, X(-0.59), "shard")
-        r.add((0, 0.14, 0.59), (0.33, 0.46, 0.19), dark, 3, m="gem")
-        r.add((0, 0.14, 0.71), (0.22, 0.31, 0.12), "45fff2", 8, m="shard")
-        for side in [-1, 1]:
-            r.add((side * 0.23, 1.11, 0.565), (0.207, 0.063, 0.051), "74ffff", 7, Z(side * 0.28), "gem")
-            r.add((side * 0.33, 1.37, 0.29), (0.24, 0.68, 0.18), sun, 3, Z(-0.6 * side), "shard")
-            r.add((side * 0.51, 0.33, 0.24), (0.69, 0.45, 0.51), brass, 3, Z(side * 0.32), "gem")
-            r.add((side * 1.13, 0.35, 0), (0.61, 0.64, 0.67), sun, 3, m="gem")
-            for k in range(6):
-                r.add(
-                    (side * (1.19 + 0.17 * k), 0.08 + 0.24 * k, -0.59),
-                    (0.198, 1.24, 0.14),
-                    sun if k % 2 else brass,
-                    3,
-                    Z(-side * (1.99 - 0.24 * k)),
-                    "shard",
-                )
-            shoulder = r.world((side * 1.05, 0.31, 0.13))
-            jab = 0.5 + 0.5 * sin((t - 16.57) * pi / 0.096 + pi * (side > 0))
-            wrist = r.world((side * 1.21, -0.58, 1.02))
-            target = A + V(2.15, 0.26 * side, 0.24 * sin(22 * t))
-            wrist = blend(wrist, target, power * jab)
-            if held:
-                wrist = held[1][side]
-            elbow = (
-                blend(shoulder, wrist, 0.46) + rot @ V(0.35 * side, -0.84 + 0.71 * power * jab, -0.19) * f
-            )
-            line(g, shoulder, elbow, 0.335 * f * G, dark, 3, "orb")
-            line(g, elbow, wrist, 0.398 * f * G, brass, 3, "log")
-            n = fit(wrist - elbow)
-            g.geom("gem", wrist, V(0.43, 0.53, 0.41) * f * G, brass, 3, n)
-            for m in range(4):
-                g.geom(
-                    "orb",
-                    wrist + n @ V((m - 1.5) * 0.188, 0.27, 0.09) * f * G,
-                    V(0.134, 0.23, 0.26) * f * G,
-                    sun,
-                    3,
-                    n,
-                )
-            ring(g, wrist, 0.45 * f * G, GOLD, n @ X(pi * 0.5))
-            if power > 0.1:
-                streak(g, t, [wrist, elbow, shoulder], 0.137 * power, GOLD, WHITE)
+        armoured_slime(g, t, r, rot, f, G, A, power, held)
         light(g, p, 0.97 * f)
     boom(g, t, c, 17.96, (WHITE, GOLD), 2.4, 103)
     boom(g, t, red(17.96), 17.96, (GOLD, FIRE, WHITE), 2.6, 144)
@@ -993,11 +1056,15 @@ def disc(t):
     return blend(disc(22.13), red(t) + V(3.72, 0.11, -0.16), a) + V(0, -2.56, 2.21) * sin(pi * a)
 
 
+CLONE_OFF = [lambda t, s: V(-0.92, 0.32 + 0.42 * sin(8 * t + s), s * 1.84)]
+DISC_SIZE = [lambda t: 1.0]
+SPIN = [lambda t: 0.]                   # extra turn of the blade while time is nearly stopped
+HIDE_DISC = [lambda t: False]           # keeps its vanes from sweeping across a close-up
 def cyclone(g, t, p):
     if not 19.07 < t < 25.37:
         return
     for s in [-1, 1]:
-        q = blue(t) + V(-0.92, 0.32 + 0.42 * sin(8 * t + s), s * 1.84)
+        q = blue(t) + CLONE_OFF[0](t, s)
         clone(g, t, q, 0.81 * window(t, 19.17, 19.59, 20.54, 20.93), s)
         poof(g, q, t - 19.19, 0.86)
         poof(g, q, t - 20.73, 0.88)
@@ -1014,10 +1081,13 @@ def cyclone(g, t, p):
                     2,
                 )
     f = window(t, 19.19, 21.21, 24.92, 25.31)
-    r = (0.87 + 0.61 * smooth(21.47, 22.37, t)) * f
+    r = (0.87 + 0.61 * smooth(21.47, 22.37, t)) * f * DISC_SIZE[0](t)
     if r < 0.009:
         return
-    a = 11.8 * (t - 24.08) + pi
+    if HIDE_DISC[0](t):
+        light(g, p, 1.19, 0.84)
+        return
+    a = 11.8 * (t - 24.08) + pi + SPIN[0](t)
     if t > 23.41:
         # Ease into the incoming edge. Each cut meets the root of the next vane.
         a = blend(a, pi + 0.35 - 1.5 * pi * (24.08 - t) / 0.263, smooth(23.41, 24.04, t))
@@ -1032,7 +1102,7 @@ def cyclone(g, t, p):
     g.spark(p, r * 2.46, CYAN, 0.69)
     for j in range(4):
         hit = STRIKES[j]
-        length = (3.7 - 2.04 * smooth(23.41, 23.98, t)) * window(t, 20.02, 21.99, hit, hit + 0.15)
+        length = (3.7 - 2.04 * smooth(23.41, 23.98, t)) * window(t, 20.02, 21.99, hit, hit + 0.15) * DISC_SIZE[0](t)
         if length <= 0.004:
             continue
         m = R @ Z(a + j * pi * 0.5)
@@ -1055,7 +1125,7 @@ def cyclone(g, t, p):
             ]
             streak(g, t, pts, 0.114 * f, CYAN, WHITE)
         for j in range(8):
-            start = 22.66 + j * 0.158
+            start = 23.46 + j * 0.08
             spray(g, lake(disc(start)), t - start, 1.77, False, False, j, True)
     light(g, p, 1.19, 0.84)
 
@@ -1063,6 +1133,8 @@ def cyclone(g, t, p):
 def hilt(t, s):
     a = sum(pulse(t, k, 0.146) for j, k in enumerate(STRIKES) if (-1) ** j == s)
     d = V(0.33 + 0.43 * a, -0.18 + 0.26 * cos(t * 6) * s, 0.76 * s * (1 - 0.76 * a))
+    guard = window(t, 22.25, 22.45, 23.65, 23.9)                # both swords drawn, one on each side
+    d = blend(d, V(0.45 if s > 0 else 1.1, -0.12, 1.3 * s), guard)
     d = blend(d, V(-0.79, -0.56, s * 0.69), window(t, 29.41, 30.07, 33.25, 33.82))
     d = blend(d, V(0.79, 0.05, 0.19 * s), smooth(33.66, 34.05, t))
     return red(t) + d
@@ -1087,6 +1159,7 @@ def blade_pose(t, s):
     angle = 1.49 * s * (1 - 2 * smooth(-rate, rate, delta))
     m = X(0.44 * sin(j * 2.4)) @ Z(angle) @ X(-0.44 * sin(j * 2.4)) @ fit(direction)
     rest = unit(V(-0.82, 0.52, 0.33 * s))
+    rest = unit(blend(rest, unit(V(-0.2, 0.78, 0.62 * s)), window(t, 22.25, 22.45, 23.65, 23.9)))
     if 29.49 < t < 33.81:
         rest = unit(V(-1, -0.24, 0.18 * s))
     d = unit(blend(rest, m @ UP, smooth(0.42, 0.18, abs(delta))))
@@ -1097,8 +1170,8 @@ def blade_pose(t, s):
 
 
 def blades(g, t):
-    f = window(t, 22.61, 23.42, 35.46, 35.86)
-    if f < 0.002:
+    f = window(t, 22.35, 22.72, 35.46, 35.86)
+    if f < 0.002 or 33.12 <= t < 33.66:          # nothing in front of her eyes in the close-up
         return
     for s in (-1, 1):
         o, R = blade_pose(t, s)
@@ -1123,10 +1196,15 @@ def blades(g, t):
             + [window(t, 33.61, 33.99, 34.16, 34.52)]
         )
         if strength > 0.01:
-            history = [blade_pose(t - k * 0.013, s) for k in range(13)]
-            for k in range(4):
-                pts = [w + n @ (UP * (2.67 - 0.31 * k)) for w, n in history]
-                streak(g, t, pts, (0.107 - 0.014 * k) * strength, edge, WHITE)
+            history = [blade_pose(t - k * 0.008, s) for k in range(23, -1, -1)]      # oldest first
+            tips = np.array([w + n @ (UP * (2.95 * f * reach)) for w, n in history])
+            roots = np.array([w + n @ (UP * (0.75 * f * reach)) for w, n in history])
+            across = tips - roots
+            half = np.linalg.norm(across, axis=1) * 0.5
+            across = across / np.maximum(np.linalg.norm(across, axis=1)[:, None], 1e-6)
+            age = np.linspace(0, 1, len(history))
+            wide = half * age ** 0.9
+            g.ribbon(tips - across * wide[:, None], across, wide, edge, min(strength, 1.0) * 0.95, 3.7 * s)
     for j, k in enumerate(STRIKES):
         p = cutpoint(j, k)
         if False:
@@ -1252,10 +1330,7 @@ def purple(g, t, A, B):
                 x = u0 if s > 0 else 1 - u0
                 w = V(cos(a), sin(a), 0.65 * cos(a * 2.7 + j))
                 pos = q + w * r * (0.69 + 2.31 * x)
-                if not j % 5:
-                    g.geom("stone", pos, V(0.091, 0.156, 0.104) * r, ROCK[j % 5], 6, Z(a))
-                else:
-                    g.spark(pos, 0.067 * r, col, 1.62, 3, a, 4.13)
+                g.spark(pos, (0.11 if not j % 5 else 0.067) * r, col, 1.62, 3, a, 4.13)   # glowing motes only: no solid chunks across its face
             if s > 0 and t < 31.74:
                 ring(g, q, 2.92 * window(t, 30.98, 31.48, 31.52, 31.74), col, X(0.81))
         if merge > 0.03:
@@ -1263,8 +1338,8 @@ def purple(g, t, A, B):
                 bolt(
                     g,
                     t,
-                    p,
-                    p + V(cos(j * 1.57 + t * 6), sin(j * 1.57 + t * 6), 0) * 2.6,
+                    p + V(cos(j * 1.57 + t * 6), sin(j * 1.57 + t * 6), 0) * 1.35,
+                    p + V(cos(j * 1.57 + t * 6), sin(j * 1.57 + t * 6), 0) * 2.9,
                     VIOLET,
                     0.018,
                     0.19,

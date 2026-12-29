@@ -10,11 +10,24 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
             mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+1.),f.x),f.y),f.z);}
 float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+7.1;a*=.5;}return s;}
 """
+AERIAL = """
+// Aerial perspective: blue-violet haze with distance, golden toward the sun, thicker in the low valleys.
+vec3 aerial(vec3 col,vec3 eye,vec3 P,float worldY,vec3 sun,float dark){
+ vec3 d=P-eye;float dist=length(d);vec3 dir=d/max(dist,1e-4);
+ float low=exp(-max(worldY+22.,0.)*.13)+exp(-abs(worldY)*.45)*.25;
+ float f=1.-exp(-max(dist-12.,0.)*(.0030+.0042*low));
+ float s=max(dot(dir,sun),0.);
+ vec3 haze=mix(vec3(.46,.40,.66),vec3(.86,.52,.55),smoothstep(-.1,.6,s));
+ haze=mix(haze,vec3(1.45,.80,.40),pow(s,5.));
+ haze=mix(haze,vec3(.13,.07,.24),dark);
+ return mix(col,haze,f*.93);}
+"""
+
 # Rock: every input triangle becomes a closed prism, so a shattered pillar has
 # solid chunks. All triangles of one chunk share a centre and fly together.
 ROCK_VS = """#version 330
-in vec3 pos,nrm,chunk;in float seed,cap;out vec3 vP,vN,vC;out float vS,vK;
-void main(){vP=pos;vN=nrm;vC=chunk;vS=seed;vK=cap;}"""
+in vec3 pos,nrm,chunk;in float seed,cap;out vec3 vP,vN,vC;out float vS,vK;uniform vec3 off;
+void main(){vP=pos-off;vN=nrm;vC=chunk-off;vS=seed;vK=cap;}"""
 ROCK_GS = """#version 330
 layout(triangles) in; layout(triangle_strip,max_vertices=18) out;
 in vec3 vP[],vN[],vC[];in float vS[],vK[];
@@ -30,7 +43,8 @@ void face(int a,int b,int c,float k){
 void main(){
  vec3 c=vC[0];float s=vS[0];float age=0.;vec3 vel=vec3(0);
  vec3 ab=lensB-lensA;float u=clamp(dot(c-lensA,ab)/dot(ab,ab),0.,1.);
- if(u<.82&&distance(c,lensA+ab*u)<2.6)return;
+ if((vK[0]>-.5||vK[0]<-1.5)&&u<.82&&distance(c,lensA+ab*u)<2.6)return;                // -1: rocks meant to cross the lens
+ if(vK[0]<-1.5&&t<21.45)return;                                                        // -2: peaks that only stand once the chase has arrived
  for(int i=0;i<14;i++){
   float d=distance(c,blast[i].xyz);float reach=reach_[i];
   float a=t-blast[i].w-d/26.;
@@ -44,65 +58,66 @@ void main(){
  for(int i=0;i<3;i++){
   vec3 top=vP[i];vec3 back=vP[i]-vN[i]*(.25+.35*s);
   float shrink=age>0.?.92:1.;
-  out_[i]=c+rot((top-c)*shrink,axis,ang)+move;
-  out_[i+3]=c+rot((back-c)*shrink,axis,ang)+move;}
+  vec3 a0=rot((top-c)*shrink,axis,ang),a1=rot((back-c)*shrink,axis,ang);
+  out_[i]=c+a0+move;
+  out_[i+3]=c+a1+move;}
  H=age;
  face(0,1,2,vK[0]);
- if(age>0.){ face(3,5,4,2.);
-  face(0,3,4,2.);face(0,4,1,2.);face(1,4,5,2.);face(1,5,2,2.);face(2,5,3,2.);}
+ if(age>0.){float kb=2.;face(3,5,4,kb);
+  face(0,3,4,kb);face(0,4,1,kb);face(1,4,5,kb);face(1,5,2,kb);face(2,5,3,kb);}
 }"""
 ROCK_FS = """#version 330
-in vec3 P,N;in float K,H;out vec4 o;uniform vec3 eye,sun;uniform vec4 glow;uniform float dark;uniform mat4 sunmap;uniform sampler2D shade;
-""" + NOISE + """
+in vec3 P,N;in float K,H;out vec4 o;uniform vec3 eye,sun;uniform vec4 glow;uniform float dark;uniform mat4 sunmap;uniform sampler2D shade,rockn;uniform vec3 off;
+""" + NOISE + AERIAL + """
 void main(){
  vec3 n=normalize(N);vec3 view=normalize(eye-P);if(dot(n,view)<0.)n=-n;
- float e=.04;float b=fbm(P*1.9);
- vec3 bump=vec3(fbm((P+vec3(e,0,0))*1.9),fbm((P+vec3(0,e,0))*1.9),fbm((P+vec3(0,0,e))*1.9))-b;
+ vec3 W=P+off;float e=.04;float b=fbm(W*1.9);
+ vec3 bump=vec3(fbm((W+vec3(e,0,0))*1.9),fbm((W+vec3(0,e,0))*1.9),fbm((W+vec3(0,0,e))*1.9))-b;
+ vec3 tw=pow(abs(n),vec3(4.));tw/=tw.x+tw.y+tw.z;
+ vec3 dn=(texture(rockn,W.zy*.16).rgb*tw.x+texture(rockn,W.xz*.16).rgb*tw.y+texture(rockn,W.xy*.16).rgb*tw.z)*2.-1.;
+ n=normalize(n+vec3(dn.x,0.,dn.y)*.55);
  n=normalize(n-bump*9.);
- float strata=.5+.5*sin(P.y*2.7+3.*vn(P*.7));
+ float strata=.5+.5*sin(W.y*2.7+3.*vn(W*.7));
  vec3 alb=mix(vec3(.13,.085,.12),vec3(.36,.22,.21),strata*.6+b*.5);
- alb*=.72+.55*fbm(P*vec3(.6,5.,.6));
- alb=mix(alb,vec3(.10,.17,.09),smoothstep(.55,.9,n.y)*smoothstep(.42,.62,fbm(P*.9)));
- alb*=mix(.42,1.,smoothstep(.05,1.3,P.y));
+ alb*=.72+.55*fbm(W*vec3(.6,5.,.6));
+ float red=smoothstep(-38.,-52.,W.x);
+ alb=mix(alb,mix(vec3(.30,.10,.07),vec3(.74,.40,.21),strata*.8+b*.3)*(.7+.6*fbm(W*vec3(.4,4.,.4))),red);
+ float level=length(vec2((W.x+5.)/1.25,W.z))<47.?0.:-22.;
+ alb=mix(alb,vec3(.10,.17,.09),smoothstep(.55,.9,n.y)*smoothstep(.42,.62,fbm(W*.9))*(1.-red));
+ alb*=mix(.42,1.,smoothstep(.05,1.3,W.y-level));
  if(K>.5&&K<1.5)alb=mix(vec3(.11,.23,.12),vec3(.34,.42,.16),b);
  if(K>1.5)alb*=.62;
  float nl=max(dot(n,sun),0.);vec3 sp=(sunmap*vec4(P+n*.25,1)).xyz*.5+.5;float lit=1.;
  if(all(lessThan(abs(sp.xy-.5),vec2(.49)))){lit=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)
    lit+=step(sp.z-.0025,texture(shade,sp.xy+vec2(x,y)/1400.).r)/9.;}
  float dif=mix(nl,smoothstep(.04,.14,nl)*.5+smoothstep(.42,.58,nl)*.5,.4)*lit;float sky=.5+.5*n.y;
- vec3 col=alb*(vec3(1.9,1.05,.62)*dif+vec3(.40,.34,.70)*sky+vec3(.14,.09,.10));
+ vec3 col=alb*(vec3(2.3,1.30,.74)*dif+vec3(.46,.42,.82)*sky+vec3(.20,.13,.13));
  col+=vec3(1.,.45,.35)*pow(1.-max(dot(n,view),0.),4.)*max(dot(-view,sun)+.6,0.)*.45;
  vec3 l=glow.xyz-P;float d=length(l);
  col+=alb*vec3(.75,.2,1.6)*glow.w*max(dot(n,l/d),0.)*14./(2.+d*d*.25);
  col*=mix(1.,.42,dark);
- if(H>0.&&K>1.5)col+=vec3(2.2,.5,.12)*exp(-H*4.5)*smoothstep(.60,.82,vn(P*4.));
- float fog=1.-exp(-distance(eye,P)*.012);
- col=mix(col,mix(vec3(.72,.40,.45),vec3(.13,.07,.24),dark),fog*(.55+.45*exp(-max(P.y,0.)*.12)));
- o=vec4(col,1);}"""
+ if(H>0.&&K>1.5&&K<3.5)col+=vec3(2.2,.5,.12)*exp(-H*4.5)*smoothstep(.60,.82,vn(P*4.));
+ if(K>3.5)col+=vec3(.5,1.7,2.6)*exp(-H*6.)*(.35+smoothstep(.45,.8,vn(P*3.)));     // freshly cut by wind: a blue-white burn
+ o=vec4(aerial(col,eye,P,W.y,sun,dark),1);}"""
 SKY_VS = """#version 330
 out vec2 st;void main(){st=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(2.*st-1.,0,1);}"""
 SKY_FS = """#version 330
-in vec2 st;out vec4 o;uniform mat4 inv;uniform vec3 eye,sun;uniform float dark,t,domk;uniform vec3 domc;
+in vec2 st;out vec4 o;uniform mat4 inv;uniform vec3 eye,sun;uniform float dark,t,domk,beams;uniform vec3 domc;uniform sampler2D pano;
 """ + NOISE + """
 void main(){
  vec4 q=inv*vec4(st*2.-1.,1,1);vec3 d=normalize(q.xyz/q.w-eye);
  float h=max(d.y,0.);
- vec3 col=mix(vec3(1.05,.55,.36),vec3(.46,.24,.50),smoothstep(0.,.22,h));
- col=mix(col,vec3(.07,.07,.24),smoothstep(.18,.75,h));
- vec2 uv=d.xz/(d.y+.16);
- float c=fbm(vec3(uv*1.3+vec2(t*.04,0),.3));
- float c2=fbm(vec3(uv*1.3+vec2(t*.04,0)+sun.xz*.12,.3));
- float cover=smoothstep(.45,.72,c)*smoothstep(-.01,.12,d.y);
- vec3 lit=mix(vec3(.30,.16,.36),vec3(1.5,.72,.46),clamp(.5+(c-c2)*7.,0.,1.));
- col=mix(col,lit,cover*.9);
+ float el=asin(clamp(d.y,-.11,1.));float v_=pow(clamp((el+.12)/1.69,0.,1.),1./1.5);
+ vec3 col=texture(pano,vec2(atan(d.z,d.x)/6.28318+.5,v_)).rgb;
  float s=max(dot(d,sun),0.);
- col+=vec3(4.,2.5,1.4)*smoothstep(.9993,.9996,s)+vec3(.9,.42,.2)*pow(s,24.)+vec3(.3,.12,.1)*pow(s,4.);
+ float open_=smoothstep(.55,1.15,col.b/max(col.r,.05)+.35);      // the disc hides behind the clouds
+ col+=vec3(5.,3.2,1.7)*smoothstep(.9992,.9996,s)*open_+vec3(.55,.26,.10)*pow(s,90.);
  col*=mix(vec3(1),vec3(.30,.22,.55),dark);
  if(domk>0.){
   float ang=acos(clamp(dot(d,normalize(vec3(0,0,-1))),-1.,1.));float front=domk*3.5-ang;
   vec3 b=mix(domc*.62,vec3(.008,.004,.025),smoothstep(0.,.55,h));
   float az=atan(d.z,d.x);
-  b+=domc*pow(vn(vec3(az*18.,d.y*4.-t*2.2,1.)),4.)*1.3*smoothstep(-.05,.3,d.y);
+  b+=domc*pow(vn(vec3(az*18.,d.y*4.-t*2.2,1.)),4.)*1.3*smoothstep(-.05,.3,d.y)*beams;
   b+=domc*pow(fbm(vec3(d.xz*3.+vec2(t*.15,0),d.y*5.)),3.)*1.4;
   float s=acos(clamp(dot(d,sun),-1.,1.));
   b*=smoothstep(.085,.097,s);b+=domc*3.*exp(-pow((s-.105)*55.,2.))+domc*.7*exp(-s*6.)*step(.097,s);
@@ -178,14 +193,14 @@ void main(){
 # Grass: the geometry shader grows one curved blade from every root point and
 # flattens it while a shock front passes over.
 GRASS_VS = """#version 330
-in vec3 pos;in float seed;out float S;void main(){S=seed;gl_Position=vec4(pos,1);}"""
+in vec3 pos;in float seed;out float S;uniform vec3 off;void main(){S=seed;gl_Position=vec4(pos+off,1);}"""
 GRASS_GS = """#version 330
 layout(points) in;layout(triangle_strip,max_vertices=9) out;
 in float S[];uniform mat4 vp;uniform vec3 eye;uniform float t,flip;uniform vec4 blast[14];uniform vec4 crat[7];out vec3 P;out float H;
 void main(){
  vec3 r=gl_in[0].gl_Position.xyz;float s=S[0];
  for(int i=0;i<7;i++){float a=t-crat[i].w;if(a>0.){if(distance(r.xz,crat[i].xy)<crat[i].z*1.55)return;}}
- vec3 bend=vec3(.10*sin(t*2.6+r.x*1.7+s*6.),0,.08*cos(t*2.1+r.z*1.3));
+ vec3 bend=vec3(.10*sin(t*2.6+s*23.),0,.08*cos(t*2.1+s*17.));
  for(int i=0;i<14;i++){vec2 d=r.xz-blast[i].xz;float a=t-blast[i].w-length(d)/26.;
   if(a>0.&&a<2.)bend.xz+=normalize(d+1e-3)*min(a*12.,1.)*exp(-a*2.2)*.6*(1.+.3*sin(a*22.+s*9.));}
  vec3 side=normalize(cross(vec3(0,1,0),eye-r))*(.030+.02*s);float h=.30+.34*s;
@@ -250,10 +265,70 @@ void main(){
     sum+=trans*a*mix(smoke,fire,smoothstep(.05,.4,heat));trans*=1.-a;}}}
  o=vec4(sum,trans);}"""
 # Film finish: shock refraction, motion blur, bloom, grade, impact frames.
+# A thick layer of cumulus, marched at half size: lit from the sun side, shadowed underneath.
+CLOUD_FS = """#version 330
+in vec2 st;out vec4 o;uniform mat4 cinv;uniform vec3 ceye,ctint,sun;uniform float t,cbase,ctop;
+uniform vec4 holes[4];uniform sampler2D depth;uniform sampler3D puffs;uniform vec3 drift;
+float dens(vec3 p,bool fine){
+ float h=(p.y-cbase)/(ctop-cbase);if(h<0.||h>1.)return 0.;
+ vec3 wind=vec3(t*.9,0.,t*.3)+vec3(drift.x,0.,drift.z);vec3 q=p+wind;
+ float w=textureLod(puffs,vec3(q.x*.0085,.31,q.z*.0085),0.).r;
+ float b=textureLod(puffs,q*vec3(.034,.052,.034),0.).r;
+ float shape=w*.75+b*.75-.62*h*h-.30*(1.-smoothstep(0.,.22,h));
+ if(fine){float e=textureLod(puffs,(q+vec3(0.,-t*.5,0.))*.125,0.).g;shape-=(e-.5)*.30;}
+ float d=smoothstep(.52,.70,shape);
+ for(int i=0;i<4;i++){if(holes[i].w<=0.)continue;float r=distance(p.xz,holes[i].xy)+(b-.5)*4.;
+  d*=mix(1.,smoothstep(holes[i].z-1.0,holes[i].z+1.8,r),min(holes[i].w*1.5,1.));}
+ return d;}
+void main(){
+ float z=texture(depth,st).r;
+ vec4 q=cinv*vec4(st*2.-1.,z*2.-1.,1.);vec3 d=q.xyz/q.w-ceye;float far=length(d);d/=far;
+ if(z>.999999)far=1e5;
+ float dy=abs(d.y)<1e-4?1e-4:d.y;
+ float a0=(cbase-ceye.y)/dy,a1=(ctop-ceye.y)/dy;
+ float t0=max(min(a0,a1),1.5),t1=min(min(max(a0,a1),far),420.);
+ o=vec4(0.);if(t1<=t0)return;
+ float jit=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+ float dt=clamp((t1-t0)/32.,.4,1.05);float s=t0+dt*jit;
+ vec3 acc=vec3(0.);float al=0.;
+ float mu=max(dot(d,sun),0.);
+ for(int i=0;i<56&&s<t1;i++){
+  vec3 p=ceye+d*s;float rho=dens(p,s<90.);
+  if(rho>.002){
+   float shade=dens(p+sun*1.3,false)+dens(p+sun*3.6,false)*.8;
+   float h=(p.y-cbase)/(ctop-cbase);
+   float lit=exp(-shade*1.5);
+   vec3 c=mix(vec3(.34,.21,.46),vec3(1.34,.86,.66),lit);
+   c+=vec3(.16,.12,.14)*h*h+vec3(.75,.42,.20)*pow(mu,9.)*lit+vec3(.30,.10,.16)*(1.-h)*(1.-lit)*.6;
+   float rim=0.;for(int k=0;k<4;k++)if(holes[k].w>0.)rim+=exp(-pow((distance(p.xz,holes[k].xy)-holes[k].z-1.)*.6,2.))*holes[k].w;
+   c=mix(c,vec3(1.5,1.25,1.15),min(rim,1.)*.7);
+   c=mix(c,c*ctint*1.7,clamp(length(vec3(1.)-ctint),0.,1.)*.75);
+   c=mix(vec3(1.0,.60,.52)*ctint,c,exp(-s/300.));
+   float a=(1.-exp(-rho*dt*1.25))*smoothstep(1.5,11.,s)*exp(-max(s-170.,0.)/150.);
+   acc+=(1.-al)*a*c;al+=(1.-al)*a;
+   if(al>.97)break;
+  }
+  s+=dt;dt=max(dt,s*.035);
+ }
+ o=vec4(acc,al);}"""
+def puff_noise(n=64):
+    """Tileable 3D noise: red holds round billows, green the fine cauliflower breakup."""
+    rng = np.random.default_rng(5)
+    def value(f):
+        g = rng.random((f, f, f))
+        x = np.arange(n) * f / n; i = x.astype(int); u = x - i; u = u * u * (3 - 2 * u); j = (i + 1) % f
+        a = g[i] * (1 - u)[:, None, None] + g[j] * u[:, None, None]
+        a = a[:, i] * (1 - u)[None, :, None] + a[:, j] * u[None, :, None]
+        return a[:, :, i] * (1 - u)[None, None, :] + a[:, :, j] * u[None, None, :]
+    def stretch(a):
+        lo, hi = np.percentile(a, (2, 98)); return np.clip((a - lo) / (hi - lo), 0, 1)
+    billow = stretch(.55 * value(4) + .3 * value(8) + .15 * value(16))
+    fine = stretch(.6 * np.abs(value(8) * 2 - 1) + .4 * np.abs(value(16) * 2 - 1))
+    return (np.stack([billow, fine], -1) * 255 + .5).astype("u1").tobytes()
 POST_FS = """#version 330
-in vec2 st;out vec4 o;uniform sampler2D img,vol;uniform float t,flash,aberr,dark,lines,speed;
+in vec2 st;out vec4 o;uniform sampler2D img,vol;uniform float t,flash,aberr,dark,lines,speed;uniform int smoke;
 uniform vec4 shock;uniform vec2 focus,pan,sunpos;uniform int impact;uniform vec3 inkcol;uniform sampler2D depth;uniform float shaft,stop_,white,dof,fz;uniform vec4 world,bubble;
-uniform mat4 cinv;uniform vec3 ceye,ctint;uniform float clouds,calt;uniform vec4 holes[4];
+uniform sampler2D cloudtex;uniform float smear,near_;uniform mat4 vinv,pvp;uniform vec3 travel,veye;uniform vec3 ceye;uniform float clouds,calt,inside_k;uniform vec4 holes[4];
 """ + NOISE + """
 float iz(vec2 uv){return max(1.-texture(depth,uv).r,1e-6);}
 float ink(vec2 uv){float c=iz(uv);vec2 p=vec2(1.3/1280.,1.3/720.);
@@ -264,29 +339,16 @@ vec3 lens_(vec2 uv){vec3 base=texture(img,uv).rgb;if(dof<=0.)return base;
  vec3 s=vec3(0);vec2 p=vec2(1./1280.,1./720.)*(2.+11.*b);
  for(int i=0;i<8;i++){float a=float(i)*.7854+.4;s+=textureLod(img,uv+vec2(cos(a),sin(a))*p*(i%2==0?1.:.55),1.+1.6*b).rgb;}
  return mix(base,s/8.,smoothstep(0.,.25,b));}
-vec3 scene(vec2 uv){vec4 v=texture(vol,uv);return mix(lens_(uv),vec3(.055,.02,.09),ink(uv)*.8*(1.-step(.8,dot(texture(img,uv).rgb,vec3(.33))))*(1.-min(dof,1.)))*v.a+v.rgb;}
+vec3 scene(vec2 uv){vec4 v=texture(vol,uv);return mix(lens_(uv),vec3(.055,.02,.09),ink(uv)*.8*(smoke==1?smoothstep(.6,.95,texture(img,uv).a):1.)*(1.-step(.8,dot(texture(img,uv).rgb,vec3(.33))))*(1.-min(dof,1.)))*v.a+v.rgb;}
 float fb3(vec2 p){return .57*vn(vec3(p,.7))+.29*vn(vec3(p*2.13,1.9))+.14*vn(vec3(p*4.7,3.1));}
 vec3 cloudlayer(vec3 col,vec2 uv){
- vec4 q=cinv*vec4(uv*2.-1.,texture(depth,uv).r*2.-1.,1.);vec3 p=q.xyz/q.w;vec3 d=p-ceye;float far=length(d);d/=far;
- if(texture(depth,uv).r>.999999)far=1e5;
- for(int k=2;k>=0;k--){
-  int kk=ceye.y>calt?2-k:k;float y=calt+float(kk-1)*1.3;
-  float s=(y-ceye.y)/(abs(d.y)<1e-4?1e-4:d.y);if(s<=0.||s>far)continue;
-  vec3 h=ceye+d*s;vec2 w=h.xz*.085+vec2(t*.12,float(kk)*3.7);
-  float n=fb3(w+.6*vec2(vn(vec3(w*.7,2.)),vn(vec3(w*.7,5.))));
-  float dens=smoothstep(.40,.72,n)*exp(-max(s-60.,0.)/260.);
-  float rim=0.;
-  for(int i=0;i<4;i++){if(holes[i].w<=0.)continue;float r=distance(h.xz,holes[i].xy)+(n-.5)*2.2;
-   float edge=exp(-pow((r-holes[i].z)*.8,2.))*holes[i].w;rim+=edge;
-   dens*=mix(1.,smoothstep(holes[i].z-1.2,holes[i].z+.6,r),min(holes[i].w*1.5,1.));}
-  float lit=clamp(.45+(n-fb3(w+vec2(-.25,-.18)))*3.2,0.,1.);
-  vec3 c=mix(mix(vec3(.46,.27,.50),vec3(1.30,.84,.70),lit),vec3(1.5,1.25,1.15),min(rim,1.));
-  c=mix(c,c*ctint*1.7,clamp(length(vec3(1.)-ctint),0.,1.)*.75);
-  float near=smoothstep(0.,5.,s);
-  col=mix(col,c,clamp((dens*.82+rim*.55)*clouds*near*smoothstep(.0,.06,abs(d.y))*(d.y>0.?.55:1.),0.,1.));}
- float inside=exp(-pow((ceye.y-calt)*1.0,2.))*clouds;
+ vec2 px=vec2(1./640.,1./360.);
+ vec4 c=texture(cloudtex,uv)*.28+(texture(cloudtex,uv+px*vec2(1.1,.5))+texture(cloudtex,uv+px*vec2(-.5,1.1))
+   +texture(cloudtex,uv+px*vec2(-1.1,-.5))+texture(cloudtex,uv+px*vec2(.5,-1.1)))*.18;
+ col=col*(1.-c.a*clouds)+c.rgb*clouds;
  float hole=0.;for(int i=0;i<4;i++)if(holes[i].w>0.)hole=max(hole,1.-smoothstep(holes[i].z-1.,holes[i].z+1.,distance(ceye.xz,holes[i].xy)));
- return mix(col,vec3(1.08,.92,.95)+.18*(fb3(uv*vec2(5.,3.)+vec2(0.,t*4.))-.5),inside*(1.-hole)*.6);}
+ float inside=exp(-pow((ceye.y-calt)*.22,2.))*clouds*inside_k*(1.-hole);
+ return mix(col,vec3(1.08,.92,.95)+.18*(fb3(uv*vec2(5.,3.)+vec2(0.,t*4.))-.5),inside*.55);}
 void main(){
  vec2 uv=st;vec2 asp=vec2(16./9.,1);
  if(shock.z>0.){vec2 d=(uv-shock.xy)*asp;float r=length(d);float x=(r-shock.z)/.06;
@@ -295,9 +357,17 @@ void main(){
  if(bubble.w>0.){vec2 d=(uv-bubble.xy)*asp;br=length(d)/bubble.z;
   if(br<1.){uv=bubble.xy+d*(1.-.2*(1.-br*br)*bubble.w)/asp;}}
  vec2 rad=uv-focus;vec3 col=vec3(0);
- for(int i=0;i<9;i++){float s=float(i)/8.-.5;vec2 off=pan*s+rad*speed*s;
+ vec2 mv=vec2(0);
+ if(smear>0.){float z=texture(depth,uv).r;vec4 q=vinv*vec4(uv*2.-1.,z*2.-1.,1.);vec3 wp=q.xyz/q.w;
+  if(z<.999999&&length(wp-veye)>near_){vec4 pr=pvp*vec4(wp+travel,1.);
+   if(pr.w>.1){mv=(uv-(pr.xy/pr.w*.5+.5))*.8*smear;float L=length(mv);if(L>.085)mv*=.085/L;}}}
+ // enough taps for the length of the blur, with a per-pixel offset, so thin lines smear instead of splitting into stripes
+ float span=length((pan+rad*speed+mv)*vec2(1280,720));
+ int taps=int(clamp(span/3.5,9.,27.));
+ float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+ for(int i=0;i<taps;i++){float s=clamp((float(i)+jit)/float(taps-1),0.,1.)-.5;vec2 off=pan*s+rad*speed*s+mv*s;
   col.r+=scene(uv+off+rad*aberr).r;col.g+=scene(uv+off).g;col.b+=scene(uv+off-rad*aberr).b;}
- col/=9.;
+ col/=float(taps);
  if(clouds>0.)col=cloudlayer(col,uv);
  vec3 glow=vec3(0);float wsum=0.;
  for(int m=2;m<=6;m++){float px=exp2(float(m));
@@ -369,14 +439,17 @@ def icosphere(n):
     return tris
 
 def pillar(rng, base, radius, height, taper=.55, maxrows=999):
-    """Jagged rock column with a grass cap; triangles are grouped into chunks."""
-    sides, rows = 11, min(maxrows, max(5, int(height * 1.5)))
-    jag = rng.uniform(.72, 1.22, (rows + 1, sides))
-    lean = rng.uniform(-.08, .08, 2)
+    """Weathered rock column: fluted sides, ledges between the strata, a grass cap."""
+    sides, rows = 13, min(maxrows, max(6, int(height * 1.5)))
+    flute = rng.uniform(.80, 1.18, sides); flute = (flute * 2 + np.roll(flute, 1)) / 3      # runs the whole height
+    swell = np.interp(np.linspace(0, 4, rows + 1), np.arange(5), rng.uniform(.82, 1.14, 5))  # bulges and waists
+    band = np.cumsum(rng.uniform(1.6, 3.4, 40)); hard = rng.uniform(.88, 1.13, 41)            # strata: hard ones stick out
+    jag = rng.uniform(.92, 1.08, (rows + 1, sides))
+    lean = rng.uniform(-.07, .07, 2)
     def pt(r, s):
-        u = r / rows; a = 2 * pi * (s % sides) / sides
-        rr = radius * jag[r, s % sides] * (1.15 - taper * u)
-        return v(base[0] + cos(a) * rr + lean[0] * u * height, u * height - .4 + (jag[r, (s + 3) % sides] - .97) * height / rows * (0 < r < rows),
+        u = r / rows; k = s % sides; a = 2 * pi * k / sides + .12 * sin(u * 5 + radius)
+        rr = radius * flute[k] * swell[r] * hard[np.searchsorted(band, u * height + .25 * sin(k * 1.9))] * jag[r, k] * (1.18 - taper * u ** 1.3)
+        return v(base[0] + cos(a) * rr + lean[0] * u * height, u * height - .4 + (jag[r, (s + 3) % sides] - 1) * 2. * (0 < r < rows),
                  base[1] + sin(a) * rr + lean[1] * u * height)
     tris = []
     for r in range(rows):
@@ -413,3 +486,42 @@ def battlefield():
         data += pillar(rng, (cos(a) * d, sin(a) * d), rng.uniform(2.5, 6), rng.uniform(7, 24))
     return np.array(data, 'f4')
 
+
+
+# Sword light. Every segment arrives as one point; the geometry shader opens it into a strip
+# of the blade's width, and the fragment shader paints a white-hot core, a torn inner side,
+# running filaments and a thin dark contour that makes the stroke read against a bright sky.
+RIBBON_VS = """#version 330
+in vec3 a,b,sa,sb;in vec4 shape;in vec4 tint;in float seed;
+out vec3 A,B,SA,SB;out vec4 W,T;out float S;
+void main(){A=a;B=b;SA=sa;SB=sb;W=shape;T=tint;S=seed;}"""
+SLASH_GS = """#version 330
+layout(points) in;layout(triangle_strip,max_vertices=4) out;
+in vec3 A[],B[],SA[],SB[];in vec4 W[],T[];in float S[];
+out vec2 uv;out vec4 col;out float sd;
+uniform mat4 vp;
+void corner(vec3 p,float u,float v){uv=vec2(u,v);col=T[0];sd=S[0];gl_Position=vp*vec4(p,1.);EmitVertex();}
+void main(){
+ corner(A[0]-SA[0]*W[0].x,W[0].z,-1.);corner(A[0]+SA[0]*W[0].x,W[0].z,1.);
+ corner(B[0]-SB[0]*W[0].y,W[0].w,-1.);corner(B[0]+SB[0]*W[0].y,W[0].w,1.);
+ EndPrimitive();}"""
+RIBBON_FS = """#version 330
+in vec2 uv;in vec4 col;in float sd;out vec4 o;uniform float t;
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+void main(){
+ float u=uv.x,v=uv.y;
+ float n=vn(vec2(u*9.-t*14.+sd,v*3.+sd))*.65+vn(vec2(u*23.-t*25.,v*7.-sd))*.35;
+ float outer=smoothstep(.90,.70,v);
+ float inner=smoothstep(-1.,.35,v+(n-.55)*1.15);
+ float body=outer*inner;
+ float core=exp(-pow((v-.50)*7.0,2.));
+ float thread=pow(vn(vec2(u*4.-t*9.,v*13.+sd*3.)),4.)*smoothstep(-1.,-.2,v)*outer;
+ vec3 hue=col.rgb;
+ vec3 c=hue*(body*(.28+.80*smoothstep(-.6,.6,v))+thread*1.5)+mix(hue,vec3(1.),.80)*core*1.65;
+ c+=hue*exp(-pow((v-.45)*1.7,2.))*.16;
+ float edge=smoothstep(.72,.86,v)*smoothstep(1.,.90,v);
+ float ends=smoothstep(0.,.05,u)*smoothstep(1.,.94,u);
+ float a=col.a*ends;
+ o=vec4(c*a,edge*.55*a);}"""
