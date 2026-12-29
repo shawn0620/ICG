@@ -49,7 +49,8 @@ RTX 4050 Laptop（6 GB）每格約 3 到 4 秒，程序約佔 4 GB 記憶體，�
 
 - 材質：Poly Haven（CC0，https://polyhaven.com ），名稱列在 `fetch_textures.py`
 - 降噪：Intel Open Image Denoise（Apache-2.0，https://www.openimagedenoise.org ），經由 pyoidn
-- 對白：edge-tts（https://github.com/rany2/edge-tts ），使用 Microsoft 線上語音合成（只有台詞文字會送出；已產生的聲音存在 `audio/`，重新合成影片不需要網路）
+- 角色對白（メタモン）：真人錄音，由 `audio/takes.py` 剪輯並加速變聲，成品在 `audio/takes/`；原始錄音不公開，重新混音不需要它
+- 旁白與結尾的 Huss：edge-tts（https://github.com/rany2/edge-tts ），使用 Microsoft 線上語音合成（只有台詞文字會送出；已產生的聲音存在 `audio/raw/`，重新合成影片不需要網路）
 - ACES 色調擬合：Stephen Hill，BakingLab（https://github.com/TheRealMJP/BakingLab ）
 - Marching cubes：Lorensen & Cline, SIGGRAPH 1987
 - GGX 微表面模型：Walter et al., EGSR 2007

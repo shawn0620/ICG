@@ -11,7 +11,7 @@ from timing import W, Wi
 from orchestra import Band, hall, hz, p, master
 SR, N = 48000, 40 * 48000
 T = lambda d: np.arange(int(d * SR)) / SR
-RAW, STEM = HERE / 'raw', HERE / 'stems'
+RAW, STEM = HERE / 'raw', HERE / 'stems'; os.chdir(HERE.parent)
 
 
 def rd(f):
@@ -47,13 +47,19 @@ def room(y, d=1.4, k=.25, seed=3, hi=5000):
     return out
 
 
+def creature(k):
+    """a creature line: the recorded voice from takes.py (without it the online voice of voices.py), a clean-up of the spectrum and a light hand on the level"""
+    from voices import CREATURE, take
+    f = HERE / 'takes' / f'{k}.wav'; y = filt(rd(f)[:, 0] if f.exists() else take(k, 2 ** (CREATURE[k][2] / 12)), 120, 15000); u = np.arange(len(y)); y = y * np.minimum(1, np.minimum(u / 200, (len(y) - u) / 1400)); c = np.convolve(np.abs(y), np.ones(1920) / 1920, 'same'); return norm(y / (c + .2 * c.max()) ** .20, .5)
+
+
 LINES = {}
 def warp(*k): a, b = zip(*k); return [W(x) for x in a], b
 def dialogue():
     b = np.zeros((N, 2)); say = lambda n, at, y, k, d, w, pan=0., end=None: (at := W(at), end := end and W(end), LINES.__setitem__(n, (at, at + len(y) / SR, end)), put(b, at, room(y, d, w), k * (1 - .0 * pan)))
-    say('b1', 5.92, voice('b1', -1.0, 1.24, .10), 1.0, 1.0, .16, end=7.10); say('b2', 7.12, voice('b2', -1.6, 1.0, .14), 1.6, 1.6, .22, end=8.20)
-    say('p1', 12.22, voice('p1', 2., 1.05), .75, .5, .10, end=12.6); say('p2', 13.32, voice('p2', 1.0, 1.09, .12), 1.05, .7, .14, end=14.70); say('b3', 16.06, voice('b3', -1.0, .96), 1.2, .6, .12, end=16.80)
-    say('p3', 19.24, voice('p3', 1.4, 1.06, .16), .88, .45, .10, end=20.80); say('c1', 27.92, voice('c1', 0., 1.21, .14), .95, 3.2, .55, end=29.30); say('n1', 34.14, voice('n1', -1., .92), 1.05, .35, .05, end=36.50)
+    say('b1', 5.92, creature('b1'), .95, 1.0, .16, end=7.10); say('b2', 7.12, creature('b2'), 1.15, 1.6, .22, end=8.20)
+    say('p1', 12.22, creature('p1'), .95, .5, .10, end=12.6); say('p2', 13.32, creature('p2'), 1.35, .7, .14, end=14.70); say('b3', 16.06, creature('b3'), .72, .6, .12, end=16.80)
+    say('p3', 19.24, creature('p3'), .95, .45, .10, end=20.80); say('c1', 27.92, creature('c1'), .80, 3.2, .55, end=29.30); say('n1', 34.14, voice('n1', -1., .92), 1.05, .35, .05, end=36.50)
     for i, (at, s) in enumerate(((39.14, 4.2), (39.39, 5.0), (39.64, 7.4))): y = voice('h1', s, 1.45); y = y[:int(.235 * SR)]; y = y * np.clip((len(y) - np.arange(len(y))) / (.05 * SR), 0, 1); say(f'h{i}', at, y, (.95, .92, 1.08)[i], .25, .05)
     return b
 
