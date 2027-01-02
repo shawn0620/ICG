@@ -198,7 +198,10 @@ def mix(voices=True):
         hit(k, 0.65 + 0.19 * (j > 7) + 0.31 * (j == 14), side * 0.27)
         ping(k, 1380 + 336 * side, 0.139, 0.33 * side, 0.46)
         ping(k + 0.016, 2471 + 171 * side, 0.076, 0.28 * side, 0.31)
-    hit(24.94, 1.09)
+    whoosh(24.86, 0.13, 0.9, 0.9, 5300)        # the last stroke through the core
+    hit(24.968, 0.7, 0.2)
+    ping(24.95, 1716, 0.16, 0.3, 0.6)
+    hit(25.125, 1.09)                          # and the burst
     whoosh(25.61, 1.32, 0.49, 1)
     whoosh(29.27, 0.76, 0.84, 1)
     power(30.17, 1.9, 182, 0.43, -0.54)

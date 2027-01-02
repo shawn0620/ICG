@@ -5,9 +5,12 @@ if __name__ == "__main__":
 
     main()
     raise SystemExit
+from types import SimpleNamespace
+import compat  # noqa: F401  (must come before any shader is compiled)
 import realm
 import numpy as np, moderngl as gl, imageio_ffmpeg as iof, subprocess, sys, os, argparse
 from math import pi, cos, sin, atan2, sqrt, exp, radians, floor
+import sculpt
 from pathlib import Path
 from PIL import Image
 
@@ -254,7 +257,98 @@ def plate_mesh(border):
     return np.concatenate(verts).astype("f"), np.concatenate(idx).ravel().astype("i")
 
 
+def rock_mesh(seed=5, levels=2):
+    """A broken rock: a finely divided ball cut back by random fracture planes, then pitted."""
+    t = (1 + 5 ** 0.5) / 2
+    pts = [np.array(p, "f8") / np.linalg.norm(p) for p in
+           ((-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+            (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1))]
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2),
+             (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5),
+             (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    tris = [[pts[i] for i in f] for f in faces]
+    for _ in range(levels):
+        split = []
+        for a, b, c in tris:
+            ab, bc, ca = [(p + q) / np.linalg.norm(p + q) for p, q in ((a, b), (b, c), (c, a))]
+            split += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+        tris = split
+    rng = np.random.default_rng(seed)
+    p = np.array(tris).reshape(-1, 3)
+    for _ in range(11):                                   # each cut leaves one flat broken face
+        n = rng.normal(size=3); n /= np.linalg.norm(n)
+        over = p @ n - rng.uniform(.52, .80)
+        p = p - np.maximum(over, 0)[:, None] * n
+    for freq, amp in ((3.1, .13), (7.3, .06)):            # pitting; a function of position, so no seams open
+        wave = np.sin(p * freq + np.array((1.7, 4.2, 2.9))) * np.sin(p[:, [1, 2, 0]] * freq * 1.31 + .6)
+        p = p * (1 + amp * wave.sum(1))[:, None]
+    if levels > 2:                                        # a second round of chips and a gritty broken surface
+        for _ in range(9):
+            n = rng.normal(size=3); n /= np.linalg.norm(n)
+            over = p @ n - rng.uniform(.72, .90)
+            p = p - np.maximum(over, 0)[:, None] * n * .9
+        for freq, amp in ((13.7, .035), (29.0, .018)):
+            wave = np.sin(p * freq + np.array((.4, 2.2, 5.1))) * np.sin(p[:, [2, 0, 1]] * freq * .83 + 1.9)
+            p = p * (1 + amp * wave.sum(1))[:, None]
+    p *= 1.12
+    q = p.reshape(-1, 3, 3)
+    normal = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+    normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-8)
+    normal *= np.where((normal * q.mean(1)).sum(1, keepdims=True) < 0, -1, 1)
+    return (np.hstack([q.reshape(-1, 3), np.repeat(normal, 3, axis=0)]).astype("f"),
+            np.arange(len(q) * 3, dtype="i"))
+
+
+def torn_mesh(seed):
+    """A panel ripped off a machine: thick sheet metal, crumpled, one corner curled back, with an uneven torn outline."""
+    rng = np.random.default_rng(seed)
+    v, u = np.meshgrid(np.linspace(-1, 1, 11), np.linspace(-1, 1, 15))
+    u, v = u.copy(), v.copy()
+    def tear(n):                     # a wandering line with one or two deep rips, never a row of even teeth
+        line = np.interp(np.arange(n), np.linspace(0, n - 1, 4), rng.uniform(0, .22, 4)) + rng.uniform(0, .05, n)
+        for at in rng.choice(np.arange(1, n - 1), 2, replace=False): line[at] += rng.uniform(.16, .40)
+        return line
+    u[0] += tear(11); u[-1] -= tear(11); v[:, 0] += tear(15); v[:, -1] -= tear(15)
+    fold = rng.uniform(-.5, .5, 2)
+    y = (.22 * u * u + .30 * np.abs(v - .30 * u - .1) - .24 + .22 * np.abs(u + .55 * v - fold[0]) - .10
+         + .075 * np.sin(u * 5.3 + fold[1] * 9) * np.cos(v * 4.1 + u * 1.7) + .85 * np.maximum(u * .7 + v * .7 - .55, 0) ** 2)
+    p = np.stack([u, y, v], -1)
+    du, dv = np.gradient(p, axis=(0, 1))
+    n = np.cross(dv, du)
+    n /= np.maximum(1e-8, np.linalg.norm(n, axis=-1, keepdims=True))
+    cell = (np.arange(14)[:, None] * 11 + np.arange(10)).reshape(-1, 1)
+    top = cell + np.array([0, 1, 11, 11, 1, 12])
+    low = p - n * .11
+    verts = np.concatenate([np.concatenate([p, n], -1).reshape(-1, 6), np.concatenate([low, -n], -1).reshape(-1, 6)])
+    idx = [top.ravel(), (top[:, [0, 2, 1, 3, 5, 4]] + 165).ravel()]
+    rim = [j for j in range(11)] + [i * 11 + 10 for i in range(1, 15)] + [154 + j for j in range(9, -1, -1)] + [i * 11 for i in range(13, 0, -1)]
+    edge = []
+    for a, b in zip(rim, rim[1:] + rim[:1]):                 # the torn thickness, so no edge is paper thin
+        pa, pb = verts[a, :3], verts[b, :3]; la, lb = verts[a + 165, :3], verts[b + 165, :3]
+        out = np.cross(pb - pa, la - pa); out /= max(1e-8, np.linalg.norm(out))
+        if out @ (pa + pb) < 0: out = -out
+        base = len(verts) + len(edge)
+        edge += [(*q, *out) for q in (pa, pb, lb, la)]
+        idx.append(np.array([base, base + 1, base + 2, base, base + 2, base + 3]))
+    return np.concatenate([verts, np.array(edge)]).astype("f"), np.concatenate(idx).astype("i")
+
+
 def geometry(shape):
+    if shape in ("torn", "torn2"):
+        return torn_mesh(3 if shape == "torn" else 11)
+    if shape == "fist":
+        return sculpt.fist_mesh()
+    if shape == "tsuba":
+        return sculpt.tsuba_mesh()
+    if shape in ("swordblade", "swordguard", "swordgrip"):
+        return {"swordblade": sculpt.sword_blade_mesh, "swordguard": sculpt.sword_guard_mesh,
+                "swordgrip": sculpt.sword_grip_mesh}[shape]()
+    if shape == "hose":
+        return sculpt.hose_mesh()
+    if shape == "stone":
+        return rock_mesh(5, 3)
+    if shape in ("splinter", "crag"):
+        return spall_mesh(shape == "crag")
     if shape in ("plate", "moulding"):
         return plate_mesh(shape == "moulding")
     if shape == "spire":
@@ -264,7 +358,7 @@ def geometry(shape):
     if shape == "windfin":
         # Twisted crescent with double bevel, swept around the core in combat.py.
         v, u = np.meshgrid(np.linspace(-1, 1, 11), np.linspace(0, 1, 45))
-        w = (0.105 + 0.213 * np.sin(np.pi * u) ** 0.69) * (1 - u**3) + 0.002
+        w = 0.34 * (1 - u) ** 0.9 * (0.72 + 0.28 * np.minimum(u * 7, 1)) + 0.002      # broad at the root, a needle tip
         a = 0.32 + 1.61 * u
         b = -0.12 + 0.91 * u**2 - 0.31 * u
         p = np.stack([a, b + w * v, 0.103 * np.sin(4 * u) + 0.19 * w * (1 - v * v) + 0.31 * u * v * w], -1)
@@ -315,12 +409,13 @@ def geometry(shape):
     # Rings and surface patches are indexed. Slimes use a fuller, flatter base.
     if shape == "halo":
         u, v = np.meshgrid(np.arange(97) / 96 * 2 * pi, np.arange(9) / 8 * 2 * pi)
-        ring = 1.0 + 0.012 * np.cos(v)
+        brush = 0.10 + 1.30 * (0.5 + 0.5 * np.cos(u - 2.2)) ** 2.2 + 0.45 * (0.5 + 0.5 * np.cos(2 * u + 1.0)) ** 5
+        ring = 1.0 + 0.012 * brush * np.cos(v)
         verts = np.stack(
             [
                 np.cos(u) * ring,
                 np.sin(u) * ring,
-                0.012 * np.sin(v),
+                0.012 * brush * np.sin(v),
                 np.cos(u) * np.cos(v),
                 np.sin(u) * np.cos(v),
                 np.sin(v),
@@ -335,7 +430,7 @@ def geometry(shape):
         "drop": (24, 16),
         "bud": (32, 24),
         "head": (96, 64),
-        "orb": (32, 20),
+        "orb": (72, 44),
         "gem": (14, 10),
         "bead": (10, 7),
         "fine": (54, 40),
@@ -428,6 +523,9 @@ def geometry(shape):
     if shape in ["leaf", "petal"]:
         x *= 0.83 + 0.26 * y
         z = z * 0.17 + 0.31 * y * y + 0.17 * x * x
+    if shape == "petal":                                  # a blossom petal: narrow at the stalk, notched at the tip
+        x *= 1.14 * (0.26 + 0.74 * np.clip((y + 1.0) / 1.35, 0.0, 1.0) ** 0.75)
+        y = y - 0.30 * np.exp(-((x / 0.27) ** 2)) * np.clip((y - 0.30) / 0.65, 0.0, 1.0)
     if shape == "thorn":
         x = cs(a) * (1 - v) ** 0.82
         z = sn(a) * (1 - v) ** 0.82
@@ -476,6 +574,25 @@ def geometry(shape):
     return np.dstack([p, normal]).astype("f"), idx.astype("i")
 
 
+def spall_mesh(tall=False):
+    """A wedge of broken stone, thinning towards one end; the tall one is a weathered crag with ledges."""
+    v, idx = rock_mesh(31 if tall else 23, 3)
+    p = v[:, :3].astype("f8")
+    h = np.clip((p[:, 1] + 1.15) / 2.3, 0, 1)
+    taper = 1 - (0.62 if tall else 0.70) * h ** 1.3
+    swell = [taper * (1 + 0.22 * np.sin(p[:, 1] * 3.7 + 1.0)), taper * (1 + 0.20 * np.sin(p[:, 1] * 2.9 + 4.0))]
+    if tall:
+        ledge = 1 + 0.09 * np.tanh(5 * np.sin(p[:, 1] * 9.0 + np.sin(p[:, 0] * 2.0)))
+        swell = [s_ * ledge for s_ in swell]
+    p[:, 0] *= swell[0]
+    p[:, 2] *= swell[1]
+    q = p.reshape(-1, 3, 3)
+    normal = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+    normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-8)
+    normal *= np.where((normal * q.mean(1)).sum(1, keepdims=True) < 0, -1, 1)
+    return np.hstack([p, np.repeat(normal, 3, axis=0)]).astype("f"), idx
+
+
 pal = {}
 
 
@@ -489,9 +606,16 @@ class Scene:
     def __init__(self):
         self.parts = {}
         self.sparks = []
+        self.fires = []
+        self.lamps = []
         self.ribbons = []
         self.ripples = []
+        self.shocks = []
+        self.splashes = []
+        self.steam = []              # cold white vapour: (centre, radius, fill)
+        self.glint = np.zeros(3)     # discharge light falling on thrown water and vapour
         self.actors = []
+        self.ghosts = []             # (opacity, parts): see-through afterimages
         self.mood = np.zeros((3, 4), "f")
         self.gaze = np.tile(V(0, 0, 1, 0), (3, 1))
         self.eclipse = 0.0
@@ -499,6 +623,13 @@ class Scene:
     def geom(self, shape, pos, size, c, tag=0, R=I):
         A = R * size
         self.parts.setdefault(shape, []).append((*A[:, 0], *A[:, 1], *A[:, 2], *pos, *rgb(c), tag))
+
+    def ghost(self, alpha, draw):
+        """Whatever draw() models goes into its own see-through layer."""
+        kept, self.parts = self.parts, {}
+        draw()
+        self.ghosts.append((alpha, self.parts))
+        self.parts = kept
 
     def ribbon(self, pts, sides, widths, c, alpha=1.0, seed=0.0, u=None):
         """A strip of sword light along pts; sides point to its sharp edge, widths are half widths."""
@@ -552,15 +683,22 @@ in vec4 tint;
 out vec3 P,N,C,q,localView;
 uniform vec3 eye;
 flat out int k;
+flat out vec4 cut;                        // the plane a sliced body is cut by (none: all zero)
+uniform vec4 cutpl[16];
 uniform float bore,playhead;
 uniform vec4 spine[49];
 uniform mat4 vp;
 uniform float t;
+uniform int worn;                  // 1: leave out what the slimes wear, 2: draw only that
 
 uniform vec4 waves[4];
 void main(){
     mat3 m=mat3(col0,col1,col2);
     k=int(tint.w+.5);
+    float half_=tint.w-float(k);          // a part of a sliced body carries the number of its plane after the point
+    bool on_body=k>=200;
+    if(on_body)k-=200;
+    cut=half_>.004?cutpl[int(half_*100.+.5)-1]:vec4(0.);
     q=point;
     P=m*q+origin;
     localView=(k>=40&&k<=42)?inverse(m)*(P-eye):vec3(.0,.0,-1.);
@@ -586,6 +724,30 @@ void main(){
         float f=pow(.5+.5*q.y,1.7);
         float w=sin(6.45*t+q.y*4.+float(k));
         P+=m*vec3(.046*w*f,.038*(1.-q.y*q.y)*sin(q.x*5.+t*6.)*f,.029*w*f);
+    }
+    if(k==99){
+        // one unbroken length of rubber bent along a curve: origin, col0 and col1 give the curve, col2 its thickness
+        float u=point.x,iu=1.-u;
+        vec3 P0=origin,P1=origin+col0,P2=origin+col1;
+        vec3 at=P0*iu*iu+P1*2.*u*iu+P2*u*u;
+        vec3 along=normalize((P1-P0)*iu+(P2-P1)*u+vec3(1e-5));
+        vec3 side=normalize(cross(along,vec3(.13,1.,.07)));
+        vec3 over=cross(side,along);
+        float r=mix(col2.x,col2.y,u)-col2.z*sin(u*3.14159);
+        r*=1.+.04*sin(u*38.-t*46.)*smoothstep(.2,.4,u)*(1.-smoothstep(.75,.96,u));      // ripples running down the stretch
+        float s=u*2.*length(P1-P0)-.24;                                                  // distance out from the skin
+        float flare=.8*exp(-max(s,0.)/.16);                                             // the skin drawn out into the arm
+        float slope=s>0.?-r*flare/.16:0.;
+        r*=(1.+flare)*smoothstep(-.24,.34,s);                                            // inside it thins to nothing: no end to see
+        vec3 out_=side*point.y+over*point.z;
+        P=at+out_*r;
+        N=normalize(out_-along*slope);
+        N=normalize(mix(N,normalize(P1-P0),.75*exp(-max(s,0.)/.14)));                   // no bright lip round the mouth
+        // the body's own colour where it leaves the skin, then the arm's red, deepening into the glove's
+        C=mix(tint.rgb,vec3(1.,.29,.275),smoothstep(.10,.30,u));
+        C=mix(C,vec3(.541,.063,.133),smoothstep(.25,.92,u));
+        k=81;
+        q=vec3(u,point.yz);
     }
     if(k==47){
         // A closed, variable inner-radius torus. The opening is also present
@@ -628,16 +790,20 @@ void main(){
     }
     if(k==17)P.x+=.024*sin(t*3.+point.y*5.);
     gl_Position=vp*vec4(P,1);
+    if((worn==1&&on_body)||(worn==2&&!on_body))gl_Position=vec4(2.,2.,2.,1.);
 }
 """
 FRAG = """#version 330
 in vec3 P,N,C,q,localView;
 uniform vec4 pockets[44];
 flat in int k;
+flat in vec4 cut;
 uniform mat4 lightspace;
 uniform vec3 eye,sun,magic,red,ice,source0,source1;
+uniform vec4 press;
 uniform vec4 waves[4];
 uniform float t,shock,flare,blue,playhead;
+uniform vec3 keyw,fxc;uniform vec4 fxl;uniform float air;
 uniform int passid;
 uniform vec2 resolution;
 uniform sampler2D shadowTex,mirrorTex;
@@ -662,8 +828,18 @@ float fall(vec3 pos){return 1./(.7+dot(pos-P,pos-P));}
 uniform vec4 mood[3],gaze[3];
 uniform float seen;                 // how near the purple sphere is, as mirrored in the red one's eyes
 uniform sampler2D behind;
+uniform sampler2D rockn;
+// three-way projection of the rock normal map over one face (whiteout blend)
+vec3 rockbend(vec3 p,vec3 n,float sc,float k,inout float cav){
+    vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;
+    vec3 a=texture(rockn,p.zy*sc).xyz*2.-1.,b=texture(rockn,p.xz*sc+.37).xyz*2.-1.,c=texture(rockn,p.xy*sc+.71).xyz*2.-1.;
+    cav+=a.z*w.x+b.z*w.y+c.z*w.z;
+    a=vec3(a.xy*k+n.zy,abs(a.z)*n.x);b=vec3(b.xy*k+n.xz,abs(b.z)*n.y);c=vec3(c.xy*k+n.xy,abs(c.z)*n.z);
+    return normalize(a.zyx*w.x+b.xzy*w.y+c.xyz*w.z);
+}
 uniform mat4 vp;
 uniform float eclipsed;
+uniform float veil;                 // above zero while a see-through afterimage is drawn
 float disc(vec2 uv,float rad){return 1.-smoothstep(rad-.008,rad+.008,length(uv));}
 float ellipse(vec2 dp,vec2 radius){
     float d=length(dp/radius);
@@ -853,20 +1029,64 @@ vec3 mascot(vec3 h,vec3 p,int who){
             lens+=reflection*shine;
         }
         if(who==0 && seen>0.){
-            vec2 q=vec2(e.x*side,e.y)-mix(vec2(-.34,.20),vec2(0.,-.06),seen);
-            float R=.09+.60*seen*seen;
-            float d=length(q)/R, ang=atan(q.y,q.x);
-            float swirl=.5+.5*sin(ang*3.+d*9.-seen*38.);
-            vec3 ball=mix(vec3(2.6,1.9,3.2),vec3(.42,.04,1.35),smoothstep(.12,.78,d));
-            ball+=vec3(.9,.25,1.7)*swirl*smoothstep(.25,.6,d)*(1.-smoothstep(.8,1.,d));
-            lens=mix(lens,ball,1.-smoothstep(.9,1.06,d));
-            float halo=exp(-max(d-1.,0.)*3.2)*smoothstep(.9,1.05,d);
-            float bolt=pow(.5+.5*sin(ang*11.+noise(q*9.+seen*40.)*7.),14.);
-            lens+=vec3(.55,.10,1.5)*halo*(.55+1.4*bolt);
+            // the close-up: a deep wet eye, its iris fibred and lit from the side the technique is coming from,
+            // and the purple sphere itself standing in the cornea
+            vec2 m_=vec2(e.x*side,e.y);
+            vec2 at_=mix(vec2(-.34,.20),vec2(0.,-.04),seen);
+            float er=length(e);
+            float pr=.34*g.z;                                       // the pupil has shrunk
+            float ia=atan(off.y,off.x);vec2 iu=vec2(cos(ia),sin(ia));
+            float fibre=noise(iu*19.+rad*2.3)*.62+noise(iu*47.-rad*5.1)*.38;
+            float crypt=noise(off*13.+7.);
+            float ring=smoothstep(pr-.02,pr+.07,rad)*(1.-smoothstep(.70,.86,rad));
+            vec3 amber=mix(vec3(1.05,.46,.05),vec3(.46,.045,.03),smoothstep(pr,.82,rad));
+            amber*=(.34+1.15*smoothstep(.28,.82,fibre))*(.78+.44*crypt);
+            amber+=vec3(1.0,.62,.12)*exp(-pow((rad-pr-.075)/.035,2.))*(.35+.9*noise(iu*31.));   // the bright collar
+            vec3 eyeball=mix(vec3(.030,.006,.026),vec3(.085,.015,.050),smoothstep(.9,.3,er));
+            eyeball=mix(eyeball,amber*(.55+.75*smoothstep(.55,-.65,off.y)),ring);
+            eyeball=mix(eyeball,vec3(.004,.0,.010),1.-smoothstep(pr-.025,pr+.012,rad+(noise(iu*9.)-.5)*.012));
+            eyeball*=1.-.72*smoothstep(.68,.99,er);                 // the dark limbus
+            eyeball*=1.-.45*smoothstep(.25,1.05,e.y);               // shade of the lid
+            // what the cornea mirrors: a violet sky over the broken skyline
+            vec2 w=m_*(1.+.35*dot(e,e));
+            float ridge=-.34+.22*noise(vec2(w.x*5.,3.))+.16*step(.62,noise(vec2(w.x*11.,9.)))*noise(vec2(w.x*3.,1.));
+            vec3 sky=mix(vec3(.55,.20,.95),vec3(.07,.03,.22),smoothstep(ridge,.85,w.y));
+            float land=1.-smoothstep(ridge-.012,ridge+.012,w.y);
+            eyeball+=mix(sky*.34,vec3(-.012),land)*(1.-.6*ring)*(1.-smoothstep(.82,1.,er));
+            // the sphere: white-violet heart, boiling shell, lightning and matter dragged into it
+            vec2 q=w-at_;
+            float R=.08+.44*seen*seen;
+            float d=length(q)/R, ang=atan(q.y,q.x);vec2 au=vec2(cos(ang),sin(ang));
+            float tw=ang+3.4*(1.-min(d,1.))-seen*30.;vec2 tu=vec2(cos(tw),sin(tw));
+            float boil=noise(tu*3.1+d*4.)*.55+noise(tu*7.3-d*9.+seen*20.)*.30+noise(q/R*11.+seen*33.)*.15;
+            vec3 ball=mix(vec3(.10,.004,.36),vec3(.62,.07,1.55),smoothstep(.34,.72,boil));
+            ball+=vec3(1.5,.55,2.3)*pow(smoothstep(.55,.86,boil),2.)*smoothstep(.2,.7,d);
+            ball=mix(ball,vec3(3.4,2.7,4.2),exp(-d*d*9.));
+            ball+=vec3(1.5,.7,2.7)*exp(-pow((d-.93)/.07,2.));
+            float inside=1.-smoothstep(.97,1.05,d);
+            eyeball=mix(eyeball,ball,inside);
+            float out_=max(d-1.,0.);
+            eyeball+=vec3(.42,.06,1.15)*exp(-out_*2.6)*(1.-inside)*(.6+.4*ring*fibre*2.);
+            float zig=(noise(au*5.+d*3.+seen*47.)-.5)*.9+(noise(au*13.-d*9.+seen*61.)-.5)*.35;
+            float arcs=exp(-abs(sin((ang+zig)*4.+seen*19.))*19.)+.6*exp(-abs(sin((ang-zig*1.4)*7.-seen*27.))*34.);
+            eyeball+=vec3(1.35,.60,2.6)*arcs*smoothstep(.8,1.05,d)*exp(-out_*1.7)*smoothstep(.30,.60,noise(au*3.+seen*23.));
+            float drawn=smoothstep(.80,.97,noise(au*26.+vec2(0.,d*.9+seen*55.)));
+            eyeball+=vec3(.9,.55,2.0)*drawn*smoothstep(1.05,1.35,d)*(1.-smoothstep(1.6,2.9,d))*.85;
+            // crisp highlights of a wet surface, and the meniscus along the lower lid
+            vec2 h1=(e-vec2(-.34*side,.50))*vec2(1.,1.35);
+            eyeball+=vec3(1.5,1.45,1.6)*(1.-smoothstep(.115,.165,length(h1)+.03*noise(e*9.)));
+            eyeball+=vec3(1.2,1.1,1.5)*(1.-smoothstep(.030,.052,length(e-vec2(-.12*side,.36))));
+            eyeball+=vec3(.75,.45,1.1)*exp(-pow((er-.90)/.035,2.))*smoothstep(-.35,-.85,e.y)*(.55+.45*noise(e*14.));
+            lens=mix(lens,eyeball,smoothstep(.20,.34,seen));
         }
         col=mix(col,ink,ellipse(xy-vec2(0.,.008),sc+vec2(.009,.012))*mix(1.,lid,m.y));
         col=mix(col,lens,alive);
         col+=g.w*vec3(.037,.26,.46)*exp(-.34*dot(e,e));
+        if(who==0 && seen>0.){                                     // the light of it spilling onto the skin round the eye
+            float round_=max(length(e)-1.,0.);
+            col+=vec3(.30,.05,.85)*seen*seen*exp(-round_*2.4)*(1.-alive)*.55;
+            col+=vec3(1.,.55,.75)*exp(-pow((length(e*vec2(1.,.92)-vec2(0.,-.05))-1.17)/.045,2.))*smoothstep(-.2,-.9,e.y)*(1.-alive)*.22*smoothstep(.2,.34,seen);
+        }
     }
     if(blink>=.8 && pain>.5){
         vec2 c=xy-vec2(0.,.0);
@@ -953,6 +1173,32 @@ vec3 carbonation(vec3 gel){
     return mix(gel,gas,attenuation);
 }
 
+// Stretched slime outside the body: light is absorbed through the thick middle, leaks through the thin rim and
+// wraps through from behind (Barre-Brisebois translucency), under a wet coat that mirrors the sky.
+vec3 jelly(vec3 base,vec3 n,vec3 v,float dense,float lit){
+    n=faceforward(n,-v,n);
+    float nv=clamp(dot(n,v),0.,1.);
+    vec3 key=normalize(vec3(-.598,.969,.05));
+    vec3 h=base*exp(-vec3(.10,1.25,1.0)*pow(nv,1.5)*.62*dense)*(.66+.34*lit+.10*n.y);
+    h+=base*vec3(1.15,.95,.85)*pow(1.-nv,1.6)*.62;                                   // thin edges glow
+    h+=base*vec3(1.2,.8,.6)*pow(clamp(dot(v,-normalize(key+n*.55)),0.,1.),3.)*.85;   // light coming through
+    h+=base*.30*pow(clamp(dot(n,-key)*.5+.5,0.,1.),2.);                             // gathered on the far inner wall
+    if(passid==2){
+        // what stands behind shows through, bent by the curve of the surface and stained by the body
+        vec4 into=vp*vec4(P+refract(-v,n,.78)*.35,1.);
+        vec3 seen=texture(behind,clamp(into.xy/into.w*.5+.5,.004,.996)).rgb;
+        h=mix(h,seen*exp(-(vec3(1.)-base)*(.5+1.1*nv)*dense)+base*.20,clamp(.62-.22*dense,0.,1.)*(.55+.45*nv));
+    }
+    vec3 r=reflect(-v,n);
+    h=mix(h,atmosphere(r),.03+.40*pow(1.-nv,4.));
+    float g=max(0.,dot(r,key));
+    h+=vec3(1.,.97,.94)*(pow(g,26.)*.34+smoothstep(.972,.992,g)*.85);
+    h+=vec3(.8,.95,1.)*pow(max(dot(r,normalize(vec3(.61,.685,-.52))),0.),60.)*.55;
+    float bead=noise(P.xy*11.+P.z*6.3+vec2(0.,-t*.8))*noise(P.zy*9.-P.x*5.);
+    h+=vec3(1.,.82,.78)*smoothstep(.56,.70,bead)*nv*.45;                             // air caught inside
+    return h;
+}
+
 vec3 glassBody(vec3 n,vec3 v,float shadow){
     // Refract through an estimated chord of the soft body into the opaque scene.
     float nv=abs(dot(n,v));
@@ -1033,10 +1279,26 @@ vec3 glassBody(vec3 n,vec3 v,float shadow){
 }
 
 void main(){
+    bool sliced=cut!=vec4(0.);
+    if(sliced&&dot(P,cut.xyz)<cut.w)discard;
     if(passid==0){if(k==61||k==85)discard;pixel=vec4(0);return;}
     if(k==61){pixel=vec4(atmosphere(normalize(P-eye)),1.);return;}
     if(passid==1&&P.y<.008)discard;
     vec3 n=normalize(N),v=normalize(eye-P),l=normalize(sun);
+    float grit=1.;
+    if(k==6){
+        vec3 ox=dFdx(q),oy=dFdy(q),px=dFdx(P),py=dFdy(P);
+        vec3 m0=normalize(cross(ox,oy)+vec3(1e-9));
+        float cav=0.;
+        vec3 bend=(rockbend(q,m0,.80,1.25,cav)-m0)+(rockbend(q,m0,2.7,.85,cav)-m0)*.7;
+        bend-=m0*dot(bend,m0);
+        float a11=dot(px,px),a12=dot(px,py),a22=dot(py,py),det=a11*a22-a12*a12;
+        float bu=dot(bend,ox),bv=dot(bend,oy);
+        vec3 lifted=(px*(a22*bu-a12*bv)+py*(a11*bv-a12*bu))/max(det,1e-20);      // from the mesh's frame to the world
+        if(dot(lifted,lifted)>1e-12)n=normalize(n+normalize(lifted)*length(bend));
+        float mott=noise(q.xy*3.1+q.z*2.3)*.55+noise(q.yz*9.+q.x*7.)*.45;
+        grit=(.62+.70*mott)*mix(.62,1.14,smoothstep(.62,.97,cav*.5));
+    }
     float d=length(eye-P);
     float ndv=clamp(dot(n,v),0.,1.),f=1.-ndv;
     float sh=occ(n);
@@ -1046,9 +1308,11 @@ void main(){
     float fleck=noise(P.xz*15.+P.yy*9.);
     if(k==4)a*=.65+.31*noise(P.xz*vec2(35,18)+P.y*.6)+.18*fleck;
     if(k==5||k==6)a*=.86+.21*q.y+.15*fleck;
+    a*=grit;
     if(k==1||k==2)a*=.98+.045*fleck+.05*q.y;
     vec3 h=a*(vec3(.46,.51,.67)+.115*n.y+vec3(.72,.58,.34)*sh*dif);
     h+=vec3(1.,.53,.24)*pow(f,2.6)*(.16+.74*sh*dif);
+    if(k==6)h+=a*vec3(.34,.27,.30)+vec3(.34,.24,.18)*pow(f,1.7)*grit;      // dust-laden air fills and rims flying stone
     if(k==1||k==2||k==13||k==14||k==19||k==20||k==21){
         h+=vec3(1.,.87,.72)*(.05*pow(spec,17.)+.22*pow(f,3.5));
         h+=vec3(.09,.022,.016)*max(-n.y,0.);
@@ -1096,13 +1360,110 @@ void main(){
     if(k==25)h=mix(vec3(.045,.375,.455),vec3(.65,.97,1.),.77*pow(f,2.)+.22*q.y+.14)+.77*pow(spec,20.);
     if(k==5)h+=vec3(.07,.14,.04)*sh;
     if(k==3)h+=pow(spec,38.)*vec3(1.4,1.,.75)+.24*abs(sin(n.y*7.))*a;
+    if(k==84){
+        // a sword handle: silk cord crossed over pale ray skin, between a worked metal cap and collar
+        float an=atan(q.z,q.x);
+        float c1=abs(sin(q.y*9.+an*2.)),c2=abs(sin(q.y*9.-an*2.)),cord=max(c1,c2);
+        float band=step(-.66,q.y)*step(q.y,.935);
+        float bound=smoothstep(.56,.74,cord);
+        float weave=.82+.18*sin((c1>c2?q.y*9.-an*2.:q.y*9.+an*2.)*11.);
+        vec3 silk=C*(.55+.75*dif)*weave+mix(C,vec3(.55,.45,.85),.6)*pow(spec,7.)*.55+C*pow(f,2.)*1.4;
+        float pebble=noise(vec2(an*11.,q.y*34.));
+        vec3 skin=vec3(.86,.77,.62)*(.34+.62*dif)*(.72+.56*pebble)+vec3(1.,.95,.85)*pow(spec,30.)*step(.6,pebble);
+        skin*=.55+.45*smoothstep(.56,.20,cord);                                   // shade under the cord's edge
+        float brushed=noise(vec2(an*40.,q.y*5.));
+        vec3 metal=vec3(.55,.38,.15)*(.30+.70*dif)*(.8+.4*brushed)+vec3(1.3,1.0,.55)*(pow(spec,18.)*.9+pow(f,3.)*.6)
+            +vec3(.9,.7,.4)*smoothstep(.8,1.,abs(sin(an*6.)*sin(q.y*40.)))*.25;
+        h=mix(metal,mix(skin,silk,bound),band);
+    }
     if(k==16)h*=.91+.09*smoothstep(.0,.25,fract(q.y*2.75+.16*q.x*q.x));
+    if(k==87||k==107){                                                              // 107: a ripped-off sheet of it
+        // machinery paint: oily grime, chips down to the steel (mostly along edges), rust runs and a hard clear coat
+        vec3 w=q*4.6+C*7.;
+        float grime=noise(w.xy)*.45+noise(w.yz*2.3+3.)*.33+noise(w.zx*6.1+9.)*.22;
+        vec3 aq=abs(q);
+        float edge=smoothstep(.84,.99,max(min(aq.x,aq.y),max(min(aq.y,aq.z),min(aq.z,aq.x))));
+        float speck=noise(w.zx*2.1+7.)*.7+noise(w.xy*5.2+1.)*.3;
+        float chip=clamp(smoothstep(.77,.80,speck)+edge*smoothstep(.40,.55,speck),0.,1.);
+        float run=smoothstep(.58,.82,noise(vec2((q.x+q.z)*11.+C.g*9.,q.y*1.3)))*smoothstep(.5,-.9,q.y)*float(k==87);
+        float lamb=max(dot(n,l),0.)*sh;
+        h*=.98-.26*smoothstep(.38,.82,grime);
+        vec3 back=reflect(-v,n);                                                    // lacquered sheet metal mirrors sky and ground
+        float sky_=smoothstep(-.25,.65,back.y);
+        h*=.72+.46*sky_;
+        h+=vec3(1.05,.78,.66)*pow(sky_,4.)*.22+vec3(1.4,1.1,.8)*pow(max(dot(back,l),0.),18.)*.55*sh;
+        h=mix(h,vec3(.34,.31,.33)*(.30+.85*lamb)+vec3(1.5,1.2,.85)*pow(spec,46.),chip*.92);
+        h=mix(h,vec3(.25,.095,.030)*(.45+.75*lamb),run*.62*(1.-chip*.5));
+        h+=(vec3(1.35,1.15,.86)*pow(spec,90.)*1.1+vec3(.20,.26,.42)*pow(f,4.))*(1.-chip)*(1.-.6*run);
+        if(k==107){                          // torn sheets tumble in the glow of the burning fuel: never a black cut-out
+            float graze=pow(1.-abs(dot(n,v)),2.5);
+            float burnt=smoothstep(.40,.66,noise(w.xy*.62+11.)*.62+grime*.38);        // soot in broad ragged patches
+            float rim_=smoothstep(.62,.98,max(abs(q.x),max(abs(q.y),abs(q.z))));        // the torn edge still glows
+            h*=1.-.80*burnt;
+            h+=(C*.34+.035)*vec3(1.,.60,.34)*(.30+.95*max(-n.y,0.)+.40*abs(n.x))*(1.-.65*burnt);
+            h+=vec3(1.,.50,.16)*graze*.42;
+            h+=vec3(2.1,.62,.08)*rim_*smoothstep(.48,.74,noise(w.yz*2.4+5.))*1.15;
+            float bare=smoothstep(.54,.60,noise(w.zx*.85+23.)*.7+noise(w.xy*2.7+4.)*.3);   // paint peeled off in sheets
+            vec3 rb=reflect(-v,n);float sky2=smoothstep(-.35,.75,rb.y);
+            vec3 steel=mix(vec3(.045,.035,.055),vec3(.42,.38,.46),sky2*sky2)+vec3(1.,.48,.14)*pow(max(-rb.y,0.),1.5)*.55
+                       +mix(vec3(0),vec3(.05,.03,.16),smoothstep(.35,.75,noise(w.yx*1.9+31.)));   // temper colours from the fire
+            h=mix(h,steel+vec3(1.9,1.6,1.25)*pow(max(dot(rb,l),0.),40.)*sh,bare);
+            vec2 pl=q.xz;                                                              // on the sheet itself
+            float seam=1.-smoothstep(.018,.040,min(abs(pl.x-.34-.04*pl.y),abs(pl.y+.28)));
+            h*=1.-.62*seam;
+            h+=vec3(.55,.42,.34)*(1.-smoothstep(.040,.060,min(abs(pl.x-.34-.04*pl.y),abs(pl.y+.28))))*(1.-seam)*.22;
+            vec2 rv=vec2(pl.x-.34-.04*pl.y-.11,mod(pl.y+.1,.24)-.12),rw=vec2(mod(pl.x+.05,.24)-.12,pl.y+.28-.11);
+            float rd=min(length(rv),length(rw));
+            h*=1.-.55*(1.-smoothstep(.006,.014,abs(rd-.048)));
+            h+=vec3(1.5,1.2,.9)*(1.-smoothstep(.008,.022,length(vec2(rd<length(rv)+1e-4&&length(rw)<length(rv)?rw:rv)-vec2(-.014,.014))))*.7;
+            h+=vec3(1.6,1.35,1.05)*pow(spec,60.)*.8*(1.-burnt);
+        }
+    }
     if(k==15)h=mix(vec3(.96,.27,.022),vec3(1.02,.777,.14),.51+.44*q.y+.18*q.x)+.18*max(0.,q.z)+.14*pow(f,3.);
     if(k==90) {
-        float b=atan(q.z,q.x);
-        float u=cos(11.*b+19.*q.y+15.*t+3.*sin(5.*q.y-9.*t));
-        float w=pow(.5+.5*cos(5.*b-13.*q.y-17.*t+2.*u),3.);
-        h=C*(.62+.46*u+.49*w)+vec3(.54,.87,.97)*(w*.5+1.53*pow(f,2.3))+.2*spec;
+        // a ball of wind held in place: white-hot heart, three shells of fine streamlines spinning on their own axes
+        float face=abs(dot(n,normalize(eye-P)));
+        vec3 d=normalize(q);
+        float lines=0.;
+        for(int i=0;i<3;i++){
+            float fi=float(i);
+            vec3 ax=normalize(vec3(sin(fi*2.1+1.),cos(fi*3.7),sin(fi*5.3+2.)));
+            vec3 e1=normalize(cross(ax,vec3(0,1,.13))),e2=cross(ax,e1);
+            float lon=atan(dot(d,e2),dot(d,e1))+t*(13.+4.*fi)*(i==1?-1.:1.),lat=dot(d,ax);
+            // long arcs drawn round each axis, only slightly unsteady: the eye reads them as speed
+            lat+=(noise(d.xy*3.2+d.z*2.1+vec2(t*4.,fi*5.))-.5)*.20+(noise(d.zx*7.5+vec2(-t*6.,fi))-.5)*.07;
+            float band=noise(vec2(lat*(15.+5.*fi)+cos(lon)*.45+sin(lon)*.30,fi*9.+t*1.5));
+            float dash=noise(vec2(cos(lon)*1.5+fi*4.,sin(lon)*1.5+lat*3.));
+            lines+=smoothstep(.60,.78,band)*smoothstep(.30,.66,dash)*(1.-abs(lat)*.40);
+        }
+        // only the streamlines and a ragged white heart are solid: between them the eye sees into the whirl, so
+        // the ball never reads as a painted shell or a ring
+        float grain=noise(d.xy*11.+d.z*7.+vec2(t*11.,-t*6.));
+        if(lines<.17+.17*grain) discard;
+        float heart=pow(face,4.);                          // the strokes burn white where they cross the middle
+        h=C*.75+C*lines*1.5+vec3(.75,.95,1.)*lines*lines*1.4;
+        h=mix(h,vec3(2.5,3.0,3.3),heart*smoothstep(.15,.75,lines));
+        h+=C*pow(1.-face,2.)*.35;
+        h*=mix(.80,1.,smoothstep(2.,9.,length(eye-P)));
+    }
+    if(k==86) {
+        // a blade of compressed wind: streaks drawn along it, a white leading edge, the trailing side torn into ribbons
+        float u=clamp((q.x-.32)/1.61,0.,1.);
+        float mid=-.12+.91*u*u-.31*u, half_=.34*pow(max(1.-u,0.),.9)*(.72+.28*min(u*7.,1.))+.002;
+        float across=clamp((q.y-mid)/half_,-1.,1.);
+        float flow=u*3.2-t*9.;
+        float streak=noise(vec2(across*9.+noise(vec2(u*3.,across*2.))*1.5,flow))*.62+noise(vec2(across*23.,flow*2.3+7.))*.38;
+        float tail=smoothstep(.05,-.95,across);
+        // the silhouette stays whole and pointed; only the trailing lip is frayed by the wind
+        if(across<-.62 && streak<smoothstep(-.62,-1.,across)*.60) discard;
+        // drawn like a blade of an anime shuriken: a deep blue body, fine wind lines, a hard white cutting edge
+        h=mix(C*vec3(.06,.16,.55),C*.72,smoothstep(.50,.86,streak));
+        float lead=smoothstep(.50,.70,across);
+        h=mix(h,vec3(2.3,2.8,3.1),lead);
+        h=mix(h,C*1.5,exp(-pow((across+.80)*9.,2.)));                                     // thin lit trailing lip
+        h+=vec3(.9,1.35,1.8)*exp(-pow((across-.02)*14.,2.))*(1.-u*.7);                  // the hard spine of the blade
+        h+=vec3(.7,.95,1.)*smoothstep(.80,.94,streak)*(1.-lead)*.7;
+        h+=C*pow(1.-abs(dot(n,normalize(eye-P))),3.)*.6;
     }
     if(k==93){
         // Violet core. Twisted magnetic filaments and a bright limb at grazing angles.
@@ -1115,31 +1476,58 @@ void main(){
         h+=vec3(.72,.19,.98)*exp(-9.*(1.-f)*(1.-f));
     }
     if(k==91) {
-        h=mix(vec3(.041,.012,.078),C,.32+.16*dif+.52*f*f);
-        h+=vec3(.99,.41,.21)*pow(spec,31.)+vec3(1.,.09,.008)*pow(f,2.8);
+        h=jelly(C,n,v,1.55,dif);                                       // the same jelly, packed denser into a fist
+        h+=(C.r>C.g*3.&&C.r>C.b*2.?vec3(1.,.09,.008):C*1.1)*pow(f,2.8)*.7;   // each fist is rimmed in its own colour
     }
-    if(k==94) {
+    if(k==98) {
+        // a shock front: ragged, broken arcs of compressed air with a white-hot leading edge
+        float a=atan(q.y,q.x);vec2 d=vec2(cos(a),sin(a));
+        float n=noise(d*7.+C.rg*19.+vec2(t*2.1,-t*1.7))*.65+noise(d*19.+C.gb*7.-t*3.)*.35;
+        if(n<.50)discard;
+        h=mix(C,vec3(1.),.35+.5*smoothstep(.62,.85,n))*(1.05+1.3*smoothstep(.55,.85,n));
+    }
+    if(k==94||k==81) {
         // stretched slime: the body's colour, lit like the jelly it grows out of
-        h=C*(.78+.24*dif+.08*n.y)+vec3(.95,.55,.45)*pow(spec,24.)+(C*.5+vec3(.10,.02,.03))*pow(f,2.2);
+        h=jelly(C,n,v,1.,dif);
+        // wet rubber under tension: a hard highlight along the top, a second softer one beneath and a lit rim
+        h+=vec3(1.,.80,.74)*(pow(max(0.,dot(n,normalize(l+v))),42.)*1.15+pow(max(0.,dot(n,normalize(vec3(-.3,.9,.25)+v))),9.)*.22);
+        h+=vec3(1.,.36,.26)*pow(1.-abs(dot(n,v)),2.6)*.55;
+        // inside the stretched gel: streams running down the arm, tension creases and the bubbles it drags along
+        float flow=noise(q.yz*2.6+vec2(q.x*4.-t*9.,q.x*2.3));
+        float fine=noise(q.yz*7.+vec2(q.x*6.-t*15.,q.x*5.));
+        h*=.91+.18*flow;
+        h+=vec3(1.,.50,.40)*smoothstep(.62,.80,fine)*.10;
+        h*=1.-.07*smoothstep(.58,.80,noise(vec2(q.x*26.+q.y*1.5,q.z*1.5)));
+    }
+    if(k==81){
+        // near the mouth the arm is still body: shade it exactly as the skin it is drawn out of
+        float light=clamp(.47+.49*dot(-n,normalize(sun)),0.,1.), away=1.-clamp(abs(dot(n,v)),0.,1.);
+        vec3 syrup=vec3(.999,.42,.104);
+        vec3 skin=glassBody(n,v,sh)+syrup*(.21*light+.09*pow(away,1.6)+.03)+syrup*vec3(.713,.83,.93)*pow(away,3.35)*.5;
+        h=mix(skin,h,smoothstep(.02,.34,q.x));
     }
     if(k==92) {
         float vein=exp(-22.*abs(q.x+.04*sin(8.*q.y)));
-        h=C*(.8+.4*q.y)+vec3(.47,.23,.36)*(.72*f+vein+pow(spec,11.));
+        h=mix(C*.20+vec3(.98,.84,.88),C*(.82+.22*q.y),smoothstep(-.80,.45,q.y))*(.74+.36*dif)+vec3(.47,.23,.36)*(.62*f+.55*vein+pow(spec,11.));   // pale at the stalk, shaded so the flutter reads
     }
     if(k==95){
-        // polished steel: mirrored sky, a wavy temper line, a bright edge and a glint running up the blade
+        // forged steel: a dark mirror with hard strip-light reflections, a frosted temper line and a razor of light
         float s=clamp(q.y*.5+.5,0.,1.), across=q.x+1.6*s*s;
         vec3 r=reflect(-v,n);
-        vec3 env=mix(vec3(.035,.022,.075),vec3(.42,.30,.55),smoothstep(-.55,.25,r.y));
-        env=mix(env,vec3(1.25,.80,.82),smoothstep(.12,.62,r.y));
-        env+=vec3(.9,.8,1.)*pow(max(0.,1.-abs(r.x*.8+r.y-.35)*3.2),6.);
-        float wave=.22+.16*sin(s*41.)+.08*sin(s*97.+2.);
-        float temper=smoothstep(wave-.07,wave+.07,across);
-        h=mix(env*mix(vec3(.62,.58,.74),C,.18),env*.55+vec3(.88,.80,.96),temper*.82);
-        h+=C*(.20+1.7*smoothstep(.72,.97,across))+C*pow(f,3.)*1.4;
-        h+=vec3(1.,.93,.98)*pow(spec,60.)*2.2;
-        h+=vec3(1.3,1.0,1.15)*exp(-pow((s-fract(t*.62+P.x*.13))*16.,2.))*.9;
-        h+=vec3(.5,.45,.6)*smoothstep(.07,.0,abs(across+.24));
+        vec3 env=mix(vec3(.040,.030,.075),vec3(.20,.165,.31),smoothstep(-.55,.15,r.y));
+        env=mix(env,vec3(.46,.36,.52),smoothstep(.22,.75,r.y));
+        env+=vec3(.85,.78,.95)*pow(max(0.,1.-abs(r.x*.8+r.y-.35)*5.),4.)+vec3(.9,.5,.6)*pow(max(0.,1.-abs(r.x*.6-r.z*.5+r.y+.30)*7.),4.);
+        float wave=.26+.13*sin(s*41.+P.x*3.)+.07*sin(s*97.+2.)+.035*sin(s*233.);
+        float temper=smoothstep(wave-.025,wave+.025,across);
+        float grain=.86+.28*noise(vec2(across*9.+P.x*3.,s*190.));
+        float along=.55+.45*sin(s*5.2-t*1.3+P.x*.7);                               // the reflection slides as it rises
+        h=mix(env*mix(vec3(.80,.78,.90),C,.10)*grain*(.7+.6*along),(env*.5+vec3(.34,.31,.44))*grain*(.6+.8*along),temper);
+        h+=vec3(.9,.85,1.)*exp(-pow((across-wave)*26.,2.))*.55;                    // the bright line of the temper
+        h+=mix(C,vec3(1.),.35)*smoothstep(.90,.985,across)*2.3;                    // the honed edge
+        h+=C*pow(f,4.)*.7;
+        h+=vec3(1.,.93,.98)*pow(spec,90.)*3.5;
+        h+=vec3(1.6,1.3,1.45)*exp(-pow((s-fract(t*.62+P.x*.47+P.z*.31))*48.,2.))*.6;
+        h+=vec3(.45,.40,.55)*smoothstep(.05,.0,abs(across+.24));                   // ridge line
     }
     if(k==97){
         // gilded armour: a mirrored sunset in the gold, engraved scrollwork and a travelling glint
@@ -1148,14 +1536,58 @@ void main(){
         vec3 env=mix(vec3(.10,.045,.16),vec3(.55,.30,.34),smoothstep(-.6,.2,r.y));
         env=mix(env,vec3(1.35,1.06,.70),smoothstep(.10,.70,r.y));
         env+=vec3(1.2,.95,.65)*pow(max(0.,1.-abs(r.x*.7+r.y-.42)*3.),5.);
-        float scroll=sin(13.*q.x+3.2*sin(9.*q.y))*sin(11.*q.y+2.6*sin(8.*q.x));
-        float cut=smoothstep(.10,.02,abs(scroll))*smoothstep(.95,.55,abs(q.x));
+        float bw=max(fwidth(q.y),.004);
+        float band=min(abs(abs(q.y)-.56),abs(abs(q.y)-.43)*1.7);
+        float cut=1.-smoothstep(.016,.016+bw*1.5,band);
         h=C*(.22+.42*dif*sh+.62*env)+env*C*.35;
         h*=1.-.42*cut;
         h+=vec3(1.,.86,.55)*cut*pow(max(0.,r.y),2.)*.55;
         h+=vec3(1.,.93,.78)*pow(max(0.,dot(rn,normalize(l+v))),70.)*1.7;
         h+=vec3(.62,.50,1.)*pow(1.-abs(dot(rn,v)),3.)*.75;
         h+=vec3(1.3,1.05,.7)*exp(-pow((fract(q.x*.35+q.y*.22-t*.55)-.5)*14.,2.))*.35;
+    }
+    if(k==88||k==89){
+        // sword steel: 89 is the black blade (dark mirror), 88 the pale crystal one; C is the colour of the light it holds
+        float u=clamp(q.y*.5+.5,0.,1.), a=abs(q.x)/max(.05,(1.-.12*u));
+        vec3 r=reflect(-v,n);
+        vec3 env=mix(vec3(.05,.04,.09),vec3(.30,.24,.42),smoothstep(-.5,.2,r.y));
+        env=mix(env,vec3(.85,.66,.80),smoothstep(.25,.8,r.y));
+        env+=vec3(1.,.92,1.)*pow(max(0.,1.-abs(r.x*.7+r.y-.3)*4.),5.);
+        float grain=.88+.24*noise(vec2(q.x*7.,u*170.));
+        h=k==89? env*vec3(.22,.20,.30)*grain+vec3(.006,.004,.014)
+               : mix(env*.75,vec3(.62,.84,1.),.45)*grain+C*.10;
+        float fuller=1.-smoothstep(.10,.22,abs(q.x));
+        h*=1.-.30*fuller;
+        h+=C*fuller*(.20+.22*sin(u*38.-t*5.))*step(.03,u)*(1.-smoothstep(.62,.74,u));     // light running up the groove
+        h+=C*smoothstep(.62,.99,a)*(1.5+.35*sin(u*21.+t*7.));                             // the glowing edges
+        h+=C*pow(f,3.)*1.1+vec3(1.)*pow(spec,80.)*2.6;
+        h+=vec3(1.3,1.15,1.35)*exp(-pow((u-fract(t*.55+P.x*.23))*34.,2.))*.7;             // a glint sliding along
+    }
+    if(k==101){
+        // sword furniture: a winged cross guard in bevelled steel, engraved scrollwork inlaid with the blade's light
+        float ax=min(abs(q.x),1.), lift=.62*pow(ax,2.6);
+        float half_=.50*pow(1.-ax,.8)+.13*(1.-ax*ax)+.035+.10*exp(-pow((ax-.82)/.09,2.));
+        float w_=(q.y-lift)/max(half_,.03);
+        float black=1.-step(.5,C.r);
+        vec3 inlay=mix(vec3(.25,.92,1.),vec3(.66,.36,1.),black);
+        vec3 r=reflect(-v,n);
+        vec3 env=mix(vec3(.06,.045,.10),vec3(.34,.27,.45),smoothstep(-.55,.15,r.y));
+        env=mix(env,vec3(1.02,.80,.74),smoothstep(.15,.75,r.y));
+        env+=vec3(1.,.94,.96)*pow(max(0.,1.-abs(r.x*.8+r.y-.35)*3.6),4.)*1.1;
+        float brushed=.86+.28*noise(vec2(q.x*150.,w_*5.+q.z*4.));
+        float pits=.90+.20*noise(vec2(q.x*31.,w_*17.+q.z*9.));
+        vec3 steel=env*mix(vec3(.80,.86,.98),vec3(.24,.21,.32),black)*brushed*pits*(.66+.70*dif)+mix(vec3(.05,.07,.13),vec3(.02,.01,.04),black);
+        vec3 gold=(dot(env,vec3(.3,.6,.1))*.85+.12)*vec3(1.38,.92,.30)*(.50+.80*dif)*(.85+.15*brushed)+vec3(.09,.04,.005);
+        float bevel=smoothstep(.56,.66,abs(w_))+smoothstep(.80,.86,ax);
+        float seam=exp(-pow((abs(w_)-.56)*16.,2.))+exp(-pow((ax-.80)*40.,2.));
+        float swirl=sin(q.x*19.+2.4*sin(w_*5.5+q.x*6.))*sin(w_*6.5-2.0*sin(q.x*13.));
+        float groove=(1.-smoothstep(.05,.17,abs(swirl)))*(1.-clamp(bevel,0.,1.))*smoothstep(.10,.20,ax);
+        h=mix(steel,gold,clamp(bevel,0.,1.));
+        h*=1.-.45*clamp(seam,0.,1.);
+        h=mix(h,inlay*(.55+.35*sin(t*5.-ax*9.)),groove*.85);
+        h+=inlay*exp(-ax*ax*9.)*smoothstep(-.3,1.,w_)*.55;                      // the blade's light spilling onto the throat
+        h+=mix(vec3(1.),vec3(1.,.82,.5),clamp(bevel,0.,1.))*(pow(spec,70.)*2.2+pow(spec,12.)*.14);
+        h+=mix(vec3(.55,.62,1.),inlay,.5)*pow(f,3.)*.75;
     }
     if(k==96){
         // silk-wrapped grip: dark braid with the pale diamonds showing through
@@ -1245,10 +1677,6 @@ void main(){
         h+=vec3(.168,.603,.714)*pow(1.-abs(dot(n,v)),1.91);
         h+=vec3(.514,.68,.88)*(glint+smoothstep(.811,1.,bubbles)*.61);
         h=mix(h,vec3(.788,1.192,1.4),crest*.92);
-    }
-    if(k==63){
-        float wave=sin(P.x*7.+P.y*5.+t*13.);
-        h=C*(.88+.146*wave)+vec3(.153,.22,.35)*pow(f,1.3)+vec3(.18,.24,.32)*smoothstep(.51,.99,q.y);
     }
     if(k==64){
         float flame=fb(P.xy*vec2(1.48,.65)+vec2(P.z+t*1.55,-t*5.41));
@@ -1345,10 +1773,12 @@ void main(){
         h*=1.-.43*eclipsed;
         n=vec3(0.,1.,0.);
     }
-    if(k<100&&k!=11&&k!=15&&k!=9&&k!=7&&k!=18&&k!=24&&k!=25){
-        h+=vec3(1.,.51,.13)*flare*fall(magic)*(.15+.45*max(0.,dot(n,normalize(magic-P))));
-        h+=vec3(1.,.19,.034)*blue*fall(red)*(.24+.68*max(0.,dot(n,normalize(red-P))));
-        h+=vec3(.07,.59,.96)*blue*fall(ice)*.58;
+    if((k<100||k==107)&&k!=86&&k!=90&&k!=11&&k!=15&&k!=9&&k!=7&&k!=18&&k!=24&&k!=25){
+        // loose stone takes a technique's light only on the faces turned to it, so its own colour and shadow stay
+        float loose=k==6?1.:0.;
+        h+=vec3(1.,.51,.13)*flare*fall(magic)*mix(.15+.45*max(0.,dot(n,normalize(magic-P))),.26*pow(max(0.,dot(n,normalize(magic-P))),3.),loose);
+        h+=vec3(1.,.19,.034)*blue*fall(red)*mix(.24+.68*max(0.,dot(n,normalize(red-P))),.30*pow(max(0.,dot(n,normalize(red-P))),3.),loose);
+        h+=vec3(.07,.59,.96)*blue*fall(ice)*mix(.58,.14,loose);
     }
     if(k==12 && playhead>11.49 && playhead<14.887){
         vec2 umbra=P.xz-vec2(-13.+12.*smoothstep(11.49,14.21,playhead),-.1);
@@ -1360,6 +1790,16 @@ void main(){
         h*=1.-.44*exp(-dot(d1,d1)*3.6-1.53*max(0.,source0.y-P.y-.4))-.39*exp(-dot(d2,d2)*3.65-1.53*max(0.,source1.y-P.y-.4));
     }
     if(k>=40&&k<=47)h=glassBody(n,v,sh);
+    if(k==40&&press.w>0.){
+        // squeezed under the drum: shaded where it meets the ground, dense where the weight sits, swollen and
+        // glossy to either side, with folds in the skin running away from the load
+        float off_=q.x+.15, load=exp(-off_*off_/.16), side_=smoothstep(.18,.34,abs(off_))*(1.-smoothstep(.55,.82,abs(off_)));
+        float fold=pow(.5+.5*sin(abs(off_)*30.+q.y*6.),3.)*side_;
+        float form=(.40+.56*smoothstep(-.45,.60,q.y))*(1.-.46*load)*(1.-.22*fold);
+        h*=mix(1.,form,press.w);
+        float crest=exp(-pow((q.y-.50)/.10,2.))*smoothstep(.34,.62,abs(off_))*(1.-smoothstep(.72,.92,abs(off_)));
+        h+=vec3(1.,.72,.64)*crest*.42*press.w;
+    }
     if(k==47){
         h+=vec3(.128,.347,.461)*pow(1.-abs(dot(n,v)),1.45);
         h=mascot(h,q,1);
@@ -1384,13 +1824,27 @@ void main(){
         h=sheen*(1.04+.46*ridge)+vec3(.537,.264,.593)*pow(1.-facing,6.);
     }
     if(k==62)fog*=.21;
-    if(k>=40&&k<=46)fog*=.41;
+    if(k==81||k>=40&&k<=46)fog*=.41;
     if(k==11||k==7||k==24)fog*=.62;
-    h*=1.-.53*eclipsed*float(k<=6||k==9||k==17);
+    h*=1.-.53*eclipsed*float(k<=6||k==9||k==17||k==87||k==107);
+    if(k==1||k==2||k==3||k==13||k==14||k==15||k==16||k==19||k==20||k==21||k==84||k==87||k==107||k==101||k==81||(k>=40&&k<=47)){
+        float key=dot(n,keyw),edge=clamp(f,0.,1.);
+        h*=mix(vec3(1.),mix(vec3(.73,.70,.93),vec3(1.04,1.01,.98),smoothstep(-.75,.45,n.y*.7+key*.55)),air);   // cool underside
+        h+=vec3(1.45,.68,.28)*pow(edge,2.1)*smoothstep(-.30,.45,key)*1.2*air;        // sunset rim
+        h+=vec3(.20,.32,.98)*pow(edge,2.4)*smoothstep(.0,-.7,key)*.40*air;          // sky filling the far side
+        vec3 L=fxl.xyz-P;float ld=max(length(L),1e-3),face=dot(n,L/ld);
+        h+=fxc*fxl.w*(.22*max(face,0.)+1.2*pow(edge,1.8)*max(face+.35,0.))*9./(3.+ld*ld*.5);
+    }
     h=mix(h,mist*(1.-.64*eclipsed),fog);
     if(k==12&&d>12.)h=mix(h,atmosphere(normalize(P-eye)),smoothstep(24.,42.,d));
     if(any(isnan(h)) || any(isinf(h))) h=vec3(.24,.49,.71);
+    if(sliced){
+        float edge=exp(-(dot(P,cut.xyz)-cut.w)*17.);                       // the cut glows along its outline
+        if(dot(N,eye-P)<0.)h=mix(vec3(.30,.62,1.05),vec3(.80,.95,1.15),edge)+edge*.9;      // and shows solid jelly inside
+        else h+=vec3(.80,.95,1.2)*edge*3.4;
+    }
     pixel=vec4(clamp(h,vec3(0.),vec3(36.)),1);
+    if(veil>0.) pixel*=veil;
 }
 """
 PV = """#version 330
@@ -1427,17 +1881,20 @@ in vec3 info[];
 out vec2 uv;
 flat out vec4 c;
 flat out int kind;
+flat out float seed;
+flat out float rad;
 uniform float zoom;
 void main(){
     vec4 p=gl_in[0].gl_Position;
     if(p.w<.08)return;
-    float a=info[0].y;
+    int k9=int(info[0].x+.5);
+    float sd=info[0].y,a=k9==9?0.:info[0].y;      // a dust cloud keeps its light side up; its angle is a shape seed
     mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a));
     for(int j=0;j<4;j++){
         uv=vec2((j&1)*2-1,(j>>1)*2-1);
         vec2 xy=m*(uv*vec2(info[0].z,1.))*gl_in[0].gl_PointSize*zoom;
         gl_Position=p+vec4(xy*vec2(.5625,1.),0,0);
-        c=col[0];kind=int(info[0].x+.5);
+        c=col[0];kind=k9;seed=sd;rad=gl_in[0].gl_PointSize;
         EmitVertex();
     }
     EndPrimitive();
@@ -1447,11 +1904,68 @@ PF = """#version 330
 in vec2 uv;
 flat in vec4 c;
 flat in int kind;
+flat in float seed;
+uniform vec3 sunv;
 out vec4 pixel;
+float hs(float n){return fract(sin(n)*43758.5453);}
+float vn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float n=i.x+i.y*57.;
+    return mix(mix(hs(n),hs(n+1.),f.x),mix(hs(n+57.),hs(n+58.),f.x),f.y);}
+flat in float rad;
+uniform sampler2D landz;uniform vec2 res;uniform float soft;
+// Impact smoke ray marched through the sprite as a ball of turbulent vapour: it shades itself toward
+// the sun, glows thin at its lit edges, and melts into the ground it meets.
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float n=i.x+i.y*57.+i.z*113.;
+    return mix(mix(mix(hs(n),hs(n+1.),f.x),mix(hs(n+57.),hs(n+58.),f.x),f.y),
+               mix(mix(hs(n+113.),hs(n+114.),f.x),mix(hs(n+170.),hs(n+171.),f.x),f.y),f.z);}
+float vapour(vec3 p,vec3 so,float age,bool fine){
+    float r=length(p);if(r>=1.)return 0.;
+    vec3 q=p*2.3+so+vec3(0.,-age*1.2,age*.8);
+    vec3 warp=vec3(n3(q*.8),n3(q*.8+5.2),n3(q*.8+9.7))-.5;
+    q+=warp*1.7;
+    float f=n3(q)*.56+n3(q*2.13+7.)*.29;
+    f+=fine?n3(q*4.7+19.)*.15:.075;
+    float body=1.-length(p+warp*.5)*1.15;
+    return clamp((body+(f-.5)*2.5-age*.45)*2.6,0.,1.)*(1.-smoothstep(.80,1.,r));
+}
+vec4 dust(){
+    float r2=dot(uv,uv);if(r2>=1.)discard;
+    float age=1.-clamp(c.a,0.,1.),fade=clamp(c.a*1.5,0.,1.);
+    if(soft>.5){                                                     // no hard seam where smoke meets stone
+        float z=texture(landz,gl_FragCoord.xy/res).r;
+        float gap=.07/(1.-z*.999)-.07/(1.-gl_FragCoord.z*.999);
+        fade*=smoothstep(-rad*.55,rad*.35,gap);}
+    if(fade<.01)discard;
+    vec3 so=vec3(seed*19.7,seed*7.3,seed*13.1);
+    vec3 L=normalize(sunv+vec3(0.,.8,.35));
+    float half_=sqrt(1.-r2),dt=2.*half_/18.;
+    float jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+seed)*43758.5453);
+    vec3 shade=c.rgb*vec3(.20,.15,.23),lit=c.rgb*vec3(1.12,.90,.70),sum=vec3(0.);
+    float T=1.;
+    for(int i=0;i<18;i++){
+        vec3 p=vec3(uv,half_-(float(i)+jit)*dt);
+        float d=vapour(p,so,age,true);if(d<.004)continue;
+        float od=vapour(p+L*.16,so,age,false)*.20+vapour(p+L*.44,so,age,false)*.34;
+        float light=exp(-od*5.5);
+        vec3 col=mix(shade,lit,light)*(.72+.28*(1.-exp(-d*5.)));
+        col+=c.rgb*vec3(.05,.09,.20)*clamp(.5+.6*p.y,0.,1.);         // cool sky from above
+        float a=1.-exp(-d*dt*6.5);
+        sum+=T*a*col;T*=1.-a;if(T<.03)break;
+    }
+    float alpha=(1.-T)*fade*.96;
+    if(alpha<.008)discard;
+    sum*=fade*.96;
+    sum+=c.rgb*vec3(.50,.32,.18)*T*alpha*(.35+.65*clamp(-sunv.z,0.,1.));   // light coming through the thin edge
+    return vec4(sum,alpha);
+}
 void main(){
+    if(kind==9){pixel=dust();return;}
     float r=length(uv);if(r>1.)discard;
     float a=exp(-5.*r*r)*(1.-r);
-    if(kind==1)a+=2.*pow(max(1.-sqrt(abs(uv.x))-sqrt(abs(uv.y)),0.),1.8)+.44*exp(-68.*r*r);
+    if(kind==1){                                          // a glint: hot centre and four tapering needles of light
+        float w=max(.028,fwidth(uv.y)*1.1),h=max(.028,fwidth(uv.x)*1.1);
+        a+=1.25*(exp(-uv.y*uv.y/(w*w))*pow(max(1.-abs(uv.x),0.),2.6)+exp(-uv.x*uv.x/(h*h))*pow(max(1.-abs(uv.y),0.),2.6))
+          +.44*exp(-68.*r*r)+.30*exp(-16.*r*r);
+    }
     if(kind==2)a=.71*smoothstep(1.,.8,r)+.31*exp(-85.*(r-.83)*(r-.83));
     if(kind==3)a=exp(-90.*uv.y*uv.y)*(1.-abs(uv.x));
     if(kind==4){
@@ -1513,9 +2027,9 @@ void main(){
               +.863*smoothstep(30.01,30.67,play)*(1.-smoothstep(34.31,34.96,play));
     vec2 uv=st-lens*pressure*.143;
     if(heat>.0){
-        vec2 freq=vec2(42.,89.)*st+play*vec2(2.8,-15.);
+        vec2 freq=vec2(13.,23.)*st+play*vec2(1.6,-7.);
         vec2 shimmer=vec2(sin(freq.y+2.4*sin(freq.x)),cos(freq.x+2.91*cos(freq.y)));
-        uv+=heat*vec2(.00119,.00172)*shimmer*smoothstep(.21,.69,st.y)*smoothstep(1.2,4.7,d);
+        uv+=heat*vec2(.00030,.00042)*shimmer*smoothstep(.21,.69,st.y)*smoothstep(1.2,4.7,d);
     }
     uv=clamp(uv,.001,.999);
     vec3 r=textureLod(img,uv,blur).rgb;
@@ -1991,6 +2505,22 @@ class Render:
                 self.aa.use()
                 self.world.use(3)
             draw("fg", scene, True)
+            if j == 2 and scene.ghosts:
+                # Each afterimage: its depth first, so only its near surface is blended, once.
+                for i, (alpha, parts) in enumerate(scene.ghosts):
+                    layer = SimpleNamespace(parts=parts)
+                    self.upload(layer, "gh%d_" % i)
+                    m["veil"] = float(alpha)
+                    self.aa.color_mask = False, False, False, False
+                    draw("gh%d_" % i, layer, False)
+                    self.aa.color_mask = True, True, True, True
+                    g.enable(gl.BLEND)
+                    g.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
+                    g.depth_func = "<="
+                    draw("gh%d_" % i, layer, False)
+                    g.depth_func = "<"
+                    g.disable(gl.BLEND)
+                m["veil"] = 0.0
         count = 0
         if effects and scene.sparks:
             g.enable(gl.BLEND)
@@ -2058,7 +2588,20 @@ def blink(t, *times):
     return max([window(t, q - 0.085, q - 0.021, q + 0.031, q + 0.135) for q in times] + [0.0])
 
 
-def jelly(
+def jelly(g, *a, **kw):
+    """One slime. Its fins, ears and ornaments are marked as worn on the body (tag + 200), so that they can be left out
+    of the picture other bodies are seen through: there they would float inside the jelly with no slime round them."""
+    had = {name: len(parts) for name, parts in g.parts.items()}
+    body = _slime(g, *a, **kw)
+    for name, parts in g.parts.items():
+        if name in ("jelly", "drop"):
+            continue
+        for i in range(had.get(name, 0), len(parts)):
+            parts[i] = (*parts[i][:-1], parts[i][-1] + 200)
+    return body
+
+
+def _slime(
     g,
     t,
     who,
@@ -2155,7 +2698,8 @@ def jelly(
         tuft.add((0, 0.166, 0), (0.136, 0.25, 0.152), "ff5718", 7, m="drop")
         tuft.add((-0.042, 0.112, 0.112), (0.088, 0.176, 0.082), "ffcf38", 7, m="drop")
         tuft.add((-0.163, 0.115, 0), (0.054, 0.11, 0.063), "ff9427", 7, Z(0.43), m="drop")
-        g.spark(tuft.world((0, 0.19, 0.06)), 0.35 * size, "ff672d", 0.6)
+        if not getattr(g, "pressed", False):
+            g.spark(tuft.world((0, 0.19, 0.06)), 0.35 * size, "ff672d", 0.6)
         body.add((0, 0.526, 0.759), (0.097, 0.106, 0.059), "ffb652", 3, m="star")
     elif who == 1:
         for side in (-1, 1):
@@ -2251,9 +2795,14 @@ def line(g, a, b, r, c, mat=7, mesh="gem"):
         g.geom(mesh, (a + b) * 0.5, V(r, length * 0.521, r), c, mat, fit(d))
 
 
-def ring(g, o, r, c, R=I, k=7):
+def ring(g, o, r, c, R=I, k=98):
+    """A shock front (torn light that also bends the air behind it), or with k=7 a clean magic circle."""
     if r > 0.007:
-        g.geom("halo", o, r, c, k, R)
+        if k == 98:                       # no solid geometry: the film pass bends and lights the air itself
+            g.shocks.append((np.asarray(o, "f8"), np.asarray(R, "f8")[:, 0] * r, np.asarray(R, "f8")[:, 1] * r, r,
+                             rgb(c)))
+        else:
+            g.geom("halo", o, r, c, k, R)
 
 
 def seal(g, t, o, r, warm, R=I, complexity=10):
@@ -2262,7 +2811,7 @@ def seal(g, t, o, r, warm, R=I, complexity=10):
     a, b = (GOLD, FIRE) if warm else (MOON, CYAN)
     m = R @ Z((0.766 if warm else -0.691) * t)
     for scale, c in [(1.0, b), (0.936, a), (0.788, b), (0.61, a), (0.37, b)]:
-        ring(g, o, r * scale, c, m)
+        ring(g, o, r * scale, c, m, 7)
     for j in range(complexity):
         rad = j * 2 * pi / complexity
         d = m @ Z(rad)
@@ -2296,12 +2845,29 @@ def streak(g, t, points, w, c, hot, fluid=False):
         return
     if not fluid:
         pts = np.array(points)
+        for _ in range(3):                                    # round off the corners where the path turned sharply
+            pts[1:-1] = 0.25 * pts[:-2] + 0.5 * pts[1:-1] + 0.25 * pts[2:]
         side = np.cross(np.gradient(pts, axis=0), VIEW[0][None] - pts)
         side /= np.maximum(np.linalg.norm(side, axis=1)[:, None], 1e-6)
         u = np.linspace(0, 1, len(pts))
         wide = w * 1.9 * np.minimum(1, u * 7 + 0.08) * (1 - u) ** 0.8 + 0.001
-        g.ribbon(pts, side, wide, c, 0.8, float(pts[0][1]) * 3.1)
-        g.ribbon(pts, side, wide * 0.3, hot, 0.9, float(pts[0][0]) * 1.7)
+        # a path running straight up or down would stack into one pillar of light: fade it and splay the strands
+        run = pts[0] - pts[-1]
+        plumb = smooth(0.75, 0.95, abs(run[1]) / max(np.linalg.norm(run), 1e-6))
+        g.ribbon(pts, side, wide, c, 0.32 * (1 - 0.6 * plumb), float(pts[0][1]) * 3.1)
+        # over the soft body, a few dry brush strokes fanned apart and of unequal length: one solid core would read as a cable
+        fan = w * 2.6 * np.sin(np.pi * np.clip(0.08 + 0.92 * u, 0, 1)) ** 0.7
+        for k, (off, thick, long) in enumerate(((-1.0, 0.34, 0.66), (-0.42, 0.20, 0.90), (0.10, 0.26, 1.0), (0.55, 0.17, 0.78), (1.1, 0.30, 0.52))):
+            n = max(3, int(round(len(pts) * long)))
+            n = max(3, int(n * (1 - 0.35 * plumb)))
+            strand = pts[:n] + side[:n] * (off * (fan[:n] * (1 + 1.5 * plumb) + w * 9.0 * plumb * u[:n]))[:, None]
+            # far away a hair thinner than a pixel would break into a row of dots: keep it about a pixel
+            # wide and make it fainter instead
+            thin = w * thick * (1.25 - 0.8 * u[:n]) + 0.001
+            least = np.linalg.norm(VIEW[0][None] - strand, axis=1) * 0.0013
+            cover = float(np.mean(np.minimum(1.0, thin / np.maximum(least, 1e-6))))
+            g.ribbon(strand, np.zeros_like(strand), np.maximum(thin, least), hot if k == 2 else c,
+                     (0.42 if k == 2 else 0.6) * (1 - 0.45 * plumb) * cover, 2000.0 + k * 13.7 + abs(float(pts[0][0])) % 9.0, np.linspace(1.0, 0.0, n))
         g.spark(pts[0], w * 3.0, c, 0.35)
         return
     for j, (a, b) in enumerate(zip(points, points[1:])):
@@ -2316,51 +2882,66 @@ def streak(g, t, points, w, c, hot, fluid=False):
             g.spark(a + V(0, width * 0.67, 0.021), 0.088, hot, 0.88, 3, 0.16 * sin(j + t), 2.1)
 
 
-def bolt(g, t, a, b, c=CYAN, w=0.018, amp=0.16, seed=0):
-    prev = a
-    step = int(t * 21) * 5.74 + seed
-    for j in range(1, 12):
-        f = j / 11
-        p = blend(a, b, f) + V(sin(26.23 * j + step), cos(j * 36.1 + step), 0.48 * cos(24 * j + step)) * (
-            amp * sin(f * pi)
-        )
-        line(g, prev, p, w, c)
-        line(g, prev + V(0, 0, w), p + V(0, 0, w), w * 0.56, "efffff")
-        g.spark(p, 0.145 if t < 23.2 else 0.086, c, 1.27 if t < 23.2 else 0.73)
-        prev = p
+def bolt(g, t, a, b, c=CYAN, w=0.018, amp=0.16, seed=0, flat=False):
+    """A branching discharge: a fractal trunk refined by midpoint displacement, forks (and forks off those) that thin
+    out as they leave it, a white-hot core inside a coloured glow, and light thrown on whatever stands near."""
+    a, b = np.asarray(a, "f8"), np.asarray(b, "f8")
+    length = np.linalg.norm(b - a)
+    if length < 1e-4 or w < 0.0008:
+        return
+    rng = np.random.default_rng(int(t * 24) * 131 + int(abs(seed) * 977) % 100003)
+
+    def path(p, q, spread, levels):
+        pts = np.array([p, q])
+        for _ in range(levels):
+            out = np.empty((2 * len(pts) - 1, 3))
+            out[0::2] = pts
+            jolt = rng.normal(0.0, spread, (len(pts) - 1, 3))
+            if flat: jolt[:, 1] = 0.0                          # crawling over water: it kinks sideways only
+            out[1::2] = (pts[:-1] + pts[1:]) * 0.5 + jolt
+            pts, spread = out, spread * 0.57                   # every halving smaller: long sweeps, fine crackle
+        return pts
+
+    def swell(n, lo, hi):                                      # width wanders smoothly, never an even wire
+        knots = rng.uniform(lo, hi, n // 8 + 2)
+        return np.interp(np.linspace(0.0, 1.0, n), np.linspace(0.0, 1.0, len(knots)), knots)
+
+    trunk = path(a, b, max(amp, length * 0.11) * 0.72, 7)
+    n = len(trunk)
+    u = np.linspace(0.0, 1.0, n)
+    g.ribbon(trunk, np.zeros_like(trunk), w * 4.4 * swell(n, 0.5, 1.4) * (1.0 - 0.80 * u ** 1.3), c, 1.0,
+             1000.0 + seed % 97, u)
+    for j in range(7):                                         # forks, each splitting once more
+        k = int(rng.integers(n // 12, n - n // 6))
+        ahead = trunk[min(k + n // 5, n - 1)] - trunk[k]
+        reach = length * rng.uniform(0.10, 0.30) * (1.0 - 0.55 * k / n)
+        d = ahead / max(np.linalg.norm(ahead), 1e-6) + rng.normal(0.0, 0.65, 3)
+        if flat: d[1] = 0.0
+        d /= max(np.linalg.norm(d), 1e-6)
+        fork = path(trunk[k], trunk[k] + d * reach, reach * 0.12, 5)
+        v = np.linspace(0.0, 1.0, len(fork))
+        g.ribbon(fork, np.zeros_like(fork), w * 2.7 * (1.0 - 0.88 * v), c, 0.72, 1040.0 + j + seed % 57, v * 0.75)
+        if j < 4:
+            m = int(rng.integers(6, len(fork) - 8))
+            d2 = d + rng.normal(0.0, 0.8, 3)
+            if flat: d2[1] = 0.0
+            d2 /= max(np.linalg.norm(d2), 1e-6)
+            twig = path(fork[m], fork[m] + d2 * reach * 0.42, reach * 0.055, 4)
+            v2 = np.linspace(0.0, 1.0, len(twig))
+            g.ribbon(twig, np.zeros_like(twig), w * 1.5 * (1.0 - 0.85 * v2), c, 0.5, 1053.0 + j + seed % 41, v2 * 0.8)
+    if flat:
+        return
+    for end in (a, b):
+        g.spark(end, min(w * 9.0, 0.3), c, 0.75, 1)
+    g.lamps.append(((a + b) * 0.5, min(2.0 + length * 0.5, 6.0), np.array(rgb(c)) * min(w * 14.0, 0.6)))
 
 
 def spray(g, p, dt, power, warm=False, both=False, seed=0, small=False):
+    """Something hits a lake: rings run out over the surface and the renderer throws the water up."""
     if not 0.0 < dt < 1.68:
         return
     g.ripple(p, dt, power * 0.572)
-    for j in range(54 if small else 123):
-        d = dt - 0.112 * (j * 1.732 % 1)
-        if d < 0:
-            continue
-        a = 2.39996 * j + seed
-        s = 0.41 + 0.59 * (j * 0.613 % 1.0)
-        size = 0.023 + 0.024 * (j * 0.181 % 1.0)
-        vel = V(cos(a) * (1.46 + 2.66 * s), (1.4 + 4.57 * (1 - s)), sin(a) * (1.46 + 1.84 * s)) * power
-        isfire = warm if not both else j % 2
-        c = ("ff791c" if j % 3 else "ffe245") if isfire else ("74fcff" if j % 3 else "45aaef")
-        g.launch(p, vel, d, size * power, c, 1.33 * smooth(1.19, 0.47, d), 5 if isfire else 4)
-        if j % 4 == 0 and not small:
-            s1 = p + vel * ((1.0 - exp(-d * 0.84)) / 0.84) - V(0, 5.54 * d * d, 0.0)
-            if s1[1] > 0.028 and d < 0.95:
-                g.geom(
-                    "drop",
-                    s1,
-                    V(0.85, 1.84, 0.85) * (size * 1.63 * power),
-                    FIRE if isfire else CYAN,
-                    44,
-                    fit(vel - V(0, 11.0 * d, 0)),
-                )
-    if not small and dt < 0.53:
-        ht = power * dt * (4.21 - 7.87 * dt)
-        if ht > 0.002:
-            r = 0.21 + dt * power * 1.62
-            g.geom("crown", p, V(r, ht, r), FIRE if warm else CYAN, 63, Y(dt * 0.76))
+    g.splashes.append((np.array(p, "f8"), float(dt), float(power), int(seed), bool(small)))
 
 
 def blast(g, t, p, time, scale=1.0, dual=True):
@@ -2387,7 +2968,7 @@ def blast(g, t, p, time, scale=1.0, dual=True):
         if 0.002 < phase < 0.74:
             r = scale * (0.17 + phase * (8.67 + j * 0.74))
             R = X(0.48 + j * 0.48) @ Y(0.37 * j)
-            ring(g, p, r, (CYAN, GOLD, "ffedca")[j], R)
+            ring(g, p, r, (CYAN, GOLD, "ffedca")[j], R, 7)
             arc(g, p, r, (GOLD, CYAN, MOON)[j], 0.76 * env, R, 88, 0.15 * scale)
 
 
@@ -2637,7 +3218,7 @@ def finale(g, t):
             g.geom("jelly", collide, V(1.0, 1.1, 1.0) * r, "9118ff", 43, Y(t * 4.15))
             for j in range(4):
                 R = Z(j * 0.872 + t * 0.72) @ X(1.29)
-                ring(g, collide, 1.35 * r, CYAN if j % 2 else GOLD, R)
+                ring(g, collide, 1.35 * r, CYAN if j % 2 else GOLD, R, 7)
                 arc(g, collide, 1.35 * r, PINK if j % 2 else MOON, 0.661, R, 34, 0.18)
             g.spark(collide, r * 1.87, PINK, 0.67)
             g.star = collide
