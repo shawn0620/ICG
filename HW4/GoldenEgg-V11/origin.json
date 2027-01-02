@@ -1,0 +1,33 @@
+{
+  "commit": "9844e954dd4a987b38402f90cc8dfd90cb58b438",
+  "files": {
+    "HW4/SlimeDuel-Fight/README.md": "46acb89afb76b1f8d34c7edd9b557365a849c708f8224291cf78aef0241085f0",
+    "HW4/SlimeDuel-Fight/ambient.py": "fbaff1a79a3222693b59e1738c0b37049510bc6f1aedad85724e178522d2dfc1",
+    "HW4/SlimeDuel-Fight/assets/grass.png": "d4fe021bfb80d380912f77db43571e2b09999cd9f400efdd0a215d8a033b7240",
+    "HW4/SlimeDuel-Fight/assets/ground.jpg": "e3637cbd17d1f086f32ebdf21c8399b0bac9d6dccecae1bd2207482895e17678",
+    "HW4/SlimeDuel-Fight/assets/rockn.png": "5b83c0efce6352d6242c00ede9f1b3843a5f27a795e98bb77dc7fb69c009470e",
+    "HW4/SlimeDuel-Fight/assets/sand.jpg": "14e81b4cd4dad3d001bf647eef7139d0a89de38be8bd13d551e66e4eeb6b8ecd",
+    "HW4/SlimeDuel-Fight/assets/waternormals.jpg": "add9912b158a4fe9c12421745babe68c44c8af75631ac4837236cb2a03bc373f",
+    "HW4/SlimeDuel-Fight/bglight.py": "dec33e8f4d54bd803c93d402eebd02c5039be4855017283e0b61397be208b6db",
+    "HW4/SlimeDuel-Fight/combat.py": "81a88b91b5b0cf763ba4048fd4a7795646c242d0bf6ed5b932f9c8671f411ccf",
+    "HW4/SlimeDuel-Fight/compat.py": "4d8426112d7d05acdfd7c51b34e1f7e4b4f6352f1275c49bcea9ed7c2a25b5bc",
+    "HW4/SlimeDuel-Fight/fight.py": "e2b0e3bc5a0e2f70e41fd19b22e19fa3f7f3bc3fb707aac25e01e7291db9a265",
+    "HW4/SlimeDuel-Fight/film40.py": "bfdee35892791742caa88d04118c6357d025bdfe6069c18111dfe7eaaf8b14e4",
+    "HW4/SlimeDuel-Fight/foley.py": "92c19a8678aa1516a6bf0090d5c615436e6d5d7d30de8fe9928462396fadfd8c",
+    "HW4/SlimeDuel-Fight/fx.py": "64966125a2db8009834bedfaa39f81c28e51070a04718ef6bb1cdacf61e9de64",
+    "HW4/SlimeDuel-Fight/ground.py": "00164a58887cfe3576e13b76d18e786faf08ca5b763ffcdb81e3fdad46e1a15e",
+    "HW4/SlimeDuel-Fight/kit.py": "78e34905101c065367f977e6dce73b05a2d7d9ac256d8db1796980b6124be632",
+    "HW4/SlimeDuel-Fight/pyro.py": "6c3f815c641ca5d21ce3d62c6d2437eb95f829aa9fbdd19f4a207a2b7afb2210",
+    "HW4/SlimeDuel-Fight/realm.py": "a428f1be4631f646a2caf0f40a2bff29a6ee3da40e17854f5abff76922283aa2",
+    "HW4/SlimeDuel-Fight/render.py": "4945c7c67790041b344e3c0d06b7ddb1d2e6f636f12979e5362a0aa0268a0054",
+    "HW4/SlimeDuel-Fight/render_all.sh": "393f29ceb4d4ed6c154b8a689774a6357d96c3273f4995afdb3224f6ecbacf48",
+    "HW4/SlimeDuel-Fight/requirements.txt": "e01a9986669bbf1132658e4373e7be624fba65b6b0ff98f8016d8ff3246ba581",
+    "HW4/SlimeDuel-Fight/rockbreak.py": "fc952fdca6de2458893a83c83a2cfd3365bebb2b780336828465e3d4207ed9b0",
+    "HW4/SlimeDuel-Fight/sculpt.py": "eadb8750802150cdb5e3b39dcfe8b3c7013140a7599aab8ddca26b3bafaed69a",
+    "HW4/SlimeDuel-Fight/sheet.py": "2573125fc1878d1feab109d339f4b5edb5a750595e598896f46c9fbc90937a23",
+    "HW4/SlimeDuel-Fight/slime.py": "ff3ce68986bb63b2bc93c44aa5417947e5cb039ebc43f3b507b698a15fb25d7a",
+    "HW4/SlimeDuel-Fight/splashfx.py": "73d56f932826634a5ccb7fd3c3fc2eca6bc34603b852bbb99bcf145bf207beaf",
+    "HW4/SlimeDuel-Fight/volsmoke.py": "f2b02d79e3b5418d1fc7b79d8f090152bf1b2456266e07015892bf28668c610a",
+    "HW4/SlimeDuel-Fight/world.py": "bb45d46a709bb2859f1571b504b961bcaf96a464684eafdd25a9a65938bc2fce"
+  }
+}

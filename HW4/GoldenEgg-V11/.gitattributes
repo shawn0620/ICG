@@ -1,0 +1,5 @@
+*.py text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+# The original scene is verified byte for byte by still_pack.py.
+main/** -text

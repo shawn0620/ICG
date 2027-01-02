@@ -1,3 +1,15 @@
+# HW4 定稿 · 搶金蛋 V11
+
+紅藍兩隻史萊姆同時衝向金蛋。相撞後，金蛋落在紅色的皇冠上。藍色趁時間停止時奪走金蛋，紅色隨即展開反擊。
+
+**40 秒 · 1280 × 720 · 30 fps · OpenGL 3D 動畫**
+
+[原始碼與執行說明](HW4/GoldenEgg-V11/) · [40 秒完整影片](https://github.com/shawn0620/ICG/releases/download/golden-egg-v11/GoldenEgg_v11.mp4) · [13 秒開場](https://github.com/shawn0620/ICG/releases/download/golden-egg-v11/GoldenEgg_v11-opening.mp4) · [完整專案 ZIP](https://github.com/shawn0620/ICG/releases/download/golden-egg-v11/GoldenEgg_v11-source.zip)
+
+[組員原始場景](HW4/SlimeDuel-Fight/) · [定稿發行頁](https://github.com/shawn0620/ICG/releases/tag/golden-egg-v11)
+
+---
+
 # 史萊姆魔法大戰・餘暉 V11+
 
 **35 秒 · OpenGL 3D 動畫 · 1920 × 1080 · 60 fps**
